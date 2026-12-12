@@ -3,7 +3,10 @@
 # Test de fumée de bout en bout sur une instance vierge.
 # Usage : BASE=http://localhost:8080 PSQL="psql postgres://vigie:vigie@localhost:5432/vigie" scripts/smoke-test.sh
 # Prérequis : curl, python3, psql. L'instance doit être vierge (aucun utilisateur).
-set -euo pipefail
+# Pas de pipefail : « commande | grep -q motif » doit valoir le statut de grep.
+# grep -q ferme le tube dès la première occurrence, et curl, interrompu,
+# échouerait alors au hasard sur les pages longues.
+set -eu
 
 BASE="${BASE:-http://localhost:8080}"
 PSQL="${PSQL:-psql postgres://vigie:vigie@localhost:5432/vigie}"
