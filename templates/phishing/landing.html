@@ -1,25 +1,29 @@
 {% extends "base.html" %}
 {% block title %}Exercice de sensibilisation{% endblock %}
 {% block content %}
-<div class="narrow">
-  <div class="card landing">
-    {% if reported %}
-      <h1>Merci pour votre signalement !</h1>
-      <p>Ce message était un <strong>exercice de sensibilisation</strong> organisé par {{ brand.name }}. Vous avez eu le bon réflexe : signaler permet de protéger toute l'organisation.</p>
-    {% else %}
-      <h1>C'était un exercice de sensibilisation</h1>
-      <p>Pas d'inquiétude : ce message était une <strong>simulation de phishing</strong> organisée par {{ brand.name }}. Aucune donnée n'a été collectée et rien n'a été installé.</p>
-      <h2>Ce qui aurait dû vous alerter</h2>
+<div class="landing">
+  <p class="flag-line">
+    <svg class="flag" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#F2B800"/><circle cx="30" cy="20" r="10" fill="#12324A"/></svg>
+    Exercice de sensibilisation
+  </p>
+  {% if reported %}
+    <h1>Merci pour votre signalement !</h1>
+    <p>Ce message était un exercice de sensibilisation organisé par {{ brand.name }}. Vous avez eu le bon réflexe : signaler protège toute l'organisation.</p>
+  {% else %}
+    <h1>Pas d'inquiétude, c'était un exercice de sensibilisation</h1>
+    <p>Ce message était une simulation organisée par {{ brand.name }}. Rien n'a été collecté ni installé sur votre appareil.</p>
+    <section class="panel" aria-labelledby="h-signs">
+      <h2 id="h-signs">Ce qui aurait dû vous alerter</h2>
       <ul>
-        <li>Un ton urgent ou une menace (suspension, pénalités, délai très court).</li>
-        <li>Une demande inhabituelle : cliquer pour « conserver » un accès, régler une facture, ouvrir un document inattendu.</li>
-        <li>Un lien dont l'adresse réelle, visible au survol, ne correspond pas au site officiel.</li>
+        <li>Un ton urgent ou une menace : suspension, pénalités, délai très court.</li>
+        <li>Une demande inhabituelle : « conserver » un accès, régler une facture, ouvrir un document inattendu.</li>
+        <li>Une adresse de lien, visible au survol, étrangère au site attendu.</li>
       </ul>
-      <p>La prochaine fois, en cas de doute : ne cliquez pas, vérifiez par un autre canal et signalez le message.</p>
-    {% endif %}
-    {% if let Some(url) = course_url %}
-      <p><a class="btn" href="{{ url }}">Suivre le module de formation (5 à 10 min)</a></p>
-    {% endif %}
-  </div>
+      <p>En cas de doute : ne cliquez pas, vérifiez par un autre canal et signalez.</p>
+    </section>
+  {% endif %}
+  {% if let Some(url) = course_url %}
+    <a class="btn" href="{{ url }}">Suivre le module de formation</a>
+  {% endif %}
 </div>
 {% endblock %}

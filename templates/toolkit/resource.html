@@ -1,15 +1,19 @@
 {% extends "base.html" %}
 {% block title %}{{ title }}{% endblock %}
+{% block nav_toolkit %}aria-current="page"{% endblock %}
 {% block content %}
-<p><a href="/toolkit">← Boîte à outils</a></p>
-<article class="card prose">
-  <span class="badge">{{ category }}</span>
-  <h1>{{ title }}</h1>
-  <p class="muted">{{ summary }}</p>
-  {{ body_html|safe }}
-  {% if let Some(url) = external_url %}
-  <p><a class="btn" href="{{ url }}" target="_blank" rel="noopener noreferrer">Ouvrir la ressource</a></p>
-  {% endif %}
-  <p><button class="btn secondary" onclick="window.print()">Imprimer</button></p>
-</article>
+<div class="page narrow">
+  <a class="back no-print" href="/toolkit">Boîte à outils</a>
+  <article class="panel prose">
+    <p class="small muted">{{ category }}</p>
+    <h1>{{ title }}</h1>
+    <p class="lede">{{ summary }}</p>
+    {{ body_html|safe }}
+    <div class="actions no-print">
+      {% if let Some(url) = external_url %}<a class="btn" href="{{ url }}" target="_blank" rel="noopener noreferrer">Ouvrir la ressource</a>{% endif %}
+      <button class="btn ghost" type="button" data-print>Imprimer</button>
+    </div>
+  </article>
+</div>
 {% endblock %}
+{% block scripts %}<script src="/static/js/tools.js" defer></script>{% endblock %}

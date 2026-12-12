@@ -69,6 +69,7 @@ pub struct DeptRow {
     pub report: String,
     pub risk: i64,
     pub level: String,
+    pub level_label: String,
 }
 
 fn level(risk: i64) -> &'static str {
@@ -76,6 +77,14 @@ fn level(risk: i64) -> &'static str {
         0..=33 => "faible",
         34..=66 => "modere",
         _ => "eleve",
+    }
+}
+
+fn level_label(risk: i64) -> &'static str {
+    match level(risk) {
+        "faible" => "faible",
+        "modere" => "modéré",
+        _ => "élevé",
     }
 }
 
@@ -103,6 +112,7 @@ fn to_row(s: &Stats) -> DeptRow {
         },
         risk,
         level: level(risk).into(),
+        level_label: level_label(risk).into(),
     }
 }
 

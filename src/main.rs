@@ -54,6 +54,7 @@ fn router(state: AppState) -> Router {
     // Routes rattachées à un tenant (résolu à partir du domaine).
     let tenant_routes = Router::new()
         .route("/", get(views::home))
+        .route("/brand.css", get(views::brand_css))
         .merge(auth::routes())
         .merge(training::routes())
         .merge(phishing::routes())

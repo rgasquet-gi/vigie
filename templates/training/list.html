@@ -1,16 +1,21 @@
 {% extends "base.html" %}
 {% block title %}Formation{% endblock %}
+{% block nav_training %}aria-current="page"{% endblock %}
 {% block content %}
-<h1>Formation</h1>
-<p class="muted">{{ completed }} module(s) validé(s) sur {{ courses.len() }}.</p>
-<div class="grid">
-  {% for c in courses %}
-  <a class="card tile" href="/training/{{ c.id }}">
-    <span class="badge {% if c.done %}ok{% endif %}">{{ c.status_label }}</span>
-    <h2>{{ c.title }}</h2>
-    <p>{{ c.summary }}</p>
-    <p class="muted">{{ c.duration }} min</p>
-  </a>
-  {% endfor %}
+<div class="page">
+  <div class="page-head">
+    <div>
+      <h1>Formation</h1>
+      <p class="muted">{{ completed }} module(s) validé(s) sur {{ courses.len() }}.</p>
+    </div>
+  </div>
+  <ul class="list">
+    {% for c in courses %}
+    <li>
+      <span class="grow"><a class="title" href="/training/{{ c.id }}">{{ c.title }}</a><br><span class="small muted">{{ c.summary }} {{ c.duration }} min.</span></span>
+      <span class="badge {{ c.status_class }}">{{ c.status_label }}</span>
+    </li>
+    {% endfor %}
+  </ul>
 </div>
 {% endblock %}

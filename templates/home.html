@@ -1,50 +1,73 @@
 {% extends "base.html" %}
 {% block title %}Accueil{% endblock %}
+{% block nav_home %}aria-current="page"{% endblock %}
 {% block content %}
 {% if let Some(u) = user %}
-<h1>Bonjour {{ u.name }}</h1>
-<p class="muted">{{ u.role_label }}</p>
+<div class="page">
+  <h1>Bonjour {{ u.name }}</h1>
+  <p class="muted">{{ u.role_label }}, {{ department }}</p>
 
-{% if mfa_warning %}
-<div class="alert warn">
-  Votre rôle donne accès à des fonctions sensibles : <a href="/account/mfa">activez la double authentification</a>.
-</div>
-{% endif %}
+  {% if mfa_warning %}
+  <div class="alert warn">Votre rôle donne accès à des fonctions sensibles : <a href="/account/mfa">activez la double authentification</a>.</div>
+  {% endif %}
 
-<div class="grid">
-  <a class="card tile" href="/training">
-    <h2>Formation</h2>
-    <p>Des modules courts et des quiz pour adopter les bons réflexes.</p>
-  </a>
-  <a class="card tile" href="/toolkit">
-    <h2>Boîte à outils</h2>
-    <p>Guides, procédures et outils pour tester un mot de passe ou un lien.</p>
-  </a>
+  <div class="row stretch">
+    <section class="panel accent grow-2" aria-labelledby="h-next">
+      {% if let Some(c) = next %}
+        <h2 id="h-next" class="eyebrow">Votre prochain module</h2>
+        <p class="lede"><strong>{{ c.title }}</strong></p>
+        <p>{{ c.summary }} {{ c.duration }} minutes, puis un quiz.</p>
+        <a class="btn" href="/training/{{ c.id }}">Commencer le module</a>
+      {% else %}
+        <h2 id="h-next" class="eyebrow">Votre parcours</h2>
+        <p class="lede"><strong>Tous les modules sont validés. Bravo !</strong></p>
+        <p>Gardez les bons réflexes : la boîte à outils reste disponible au moindre doute.</p>
+        <a class="btn" href="/toolkit">Ouvrir la boîte à outils</a>
+      {% endif %}
+    </section>
+
+    <section class="panel grow-1" aria-labelledby="h-progress">
+      <h2 id="h-progress" class="eyebrow">Votre parcours</h2>
+      <p><span class="big-number">{{ completed }}</span> modules validés sur {{ courses.len() }}</p>
+      <progress value="{{ completed }}" max="{{ courses.len() }}" aria-label="Modules validés">{{ completed }} sur {{ courses.len() }}</progress>
+      <p class="small muted">Il faut 80 % de bonnes réponses au quiz pour valider un module.</p>
+    </section>
+  </div>
+
+  <section class="section" aria-labelledby="h-modules">
+    <h2 id="h-modules">Tous les modules</h2>
+    <ul class="list">
+      {% for c in courses %}
+      <li>
+        <span class="grow"><a class="title" href="/training/{{ c.id }}">{{ c.title }}</a><br><span class="small muted">{{ c.duration }} min</span></span>
+        <span class="badge {{ c.status_class }}">{{ c.status_label }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="section inline-links" aria-labelledby="h-doubt">
+    <h2 id="h-doubt">Un doute sur un message ?</h2>
+    <a href="/toolkit/tools/url">Analyser un lien avant de cliquer</a>
+    <a href="/toolkit">Que faire après un clic suspect</a>
+    {% if let Some(mail) = brand.support_email %}<a href="mailto:{{ mail }}">Écrire à l'équipe sécurité</a>{% endif %}
+  </section>
+
   {% if u.is_manager %}
-  <a class="card tile" href="/phishing">
-    <h2>Simulations de phishing</h2>
-    <p>Mesurez la vigilance des équipes avec des campagnes de sensibilisation.</p>
-  </a>
-  <a class="card tile" href="/dashboard">
-    <h2>Tableau de bord</h2>
-    <p>Indicateurs et score de risque par service, export CSV.</p>
-  </a>
-  {% endif %}
-  {% if u.is_admin %}
-  <a class="card tile" href="/admin/users">
-    <h2>Utilisateurs</h2>
-    <p>Ajout, import CSV et désactivation des comptes.</p>
-  </a>
-  <a class="card tile" href="/admin/branding">
-    <h2>Personnalisation</h2>
-    <p>Nom, logo, couleurs et domaines de votre espace.</p>
-  </a>
-  {% endif %}
-  {% if u.is_reseller_admin %}
-  <a class="card tile" href="/admin/tenants">
-    <h2>Espaces clients</h2>
-    <p>Créez et gérez les espaces de vos clients.</p>
-  </a>
+  <section class="section" aria-labelledby="h-admin">
+    <h2 id="h-admin">Pilotage</h2>
+    <div class="tiles">
+      <a class="tile" href="/dashboard"><strong>Tableau de bord</strong>Score de risque et indicateurs par service.</a>
+      <a class="tile" href="/phishing"><strong>Simulations de phishing</strong>Campagnes de sensibilisation et résultats.</a>
+      {% if u.is_admin %}
+      <a class="tile" href="/admin/users"><strong>Utilisateurs</strong>Ajout, import CSV et désactivation.</a>
+      <a class="tile" href="/admin/branding"><strong>Personnalisation</strong>Nom, logo, couleurs et domaines.</a>
+      {% endif %}
+      {% if u.is_reseller_admin %}
+      <a class="tile" href="/admin/tenants"><strong>Espaces clients</strong>Créer et suivre les espaces de vos clients.</a>
+      {% endif %}
+    </div>
+  </section>
   {% endif %}
 </div>
 {% endif %}

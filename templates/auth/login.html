@@ -1,18 +1,24 @@
 {% extends "base.html" %}
 {% block title %}Connexion{% endblock %}
 {% block content %}
-<div class="narrow">
-  <div class="card">
-    <h1>Connexion</h1>
-    {% if let Some(e) = error %}<div class="alert error">{{ e }}</div>{% endif %}
+<div class="auth">
+  <section class="panel" aria-labelledby="h-login">
+    <h1 id="h-login">Connexion</h1>
+    <p class="muted">Votre espace de sensibilisation à la sécurité.</p>
+    {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
     <form method="post" action="/login" class="form">
       <label>Adresse e-mail <input type="email" name="email" required autocomplete="username" autofocus></label>
       <label>Mot de passe <input type="password" name="password" required autocomplete="current-password"></label>
-      <button class="btn">Se connecter</button>
+      <div class="actions"><button class="btn">Se connecter</button></div>
     </form>
     {% if can_register %}
-    <p class="muted">Cet espace n'a encore aucun compte. <a href="/register">Créer le compte administrateur</a>.</p>
+    <p class="small">Cet espace n'a encore aucun compte. <a href="/register">Créer le compte administrateur</a>.</p>
     {% endif %}
-  </div>
+  </section>
+  <aside class="auth-tip" aria-labelledby="h-tip">
+    <h2 id="h-tip">Le réflexe du jour</h2>
+    <p class="tip">{{ tip }}</p>
+    {% if let Some(mail) = brand.support_email %}<p class="muted">Un doute ? Écrivez à <a href="mailto:{{ mail }}">{{ mail }}</a>.</p>{% endif %}
+  </aside>
 </div>
 {% endblock %}

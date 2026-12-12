@@ -1,13 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Analyseur de lien{% endblock %}
+{% block title %}Analyser un lien{% endblock %}
+{% block nav_toolkit %}aria-current="page"{% endblock %}
 {% block content %}
-<p><a href="/toolkit">← Boîte à outils</a></p>
-<div class="card narrow-wide">
-  <h1>Analyseur de lien</h1>
-  <p class="muted">Collez une adresse (copiée via clic droit, sans l'ouvrir). L'analyse est faite localement et ne visite jamais le lien. Elle repère des signaux d'alerte courants mais ne garantit pas qu'un lien est sûr.</p>
-  <label>Adresse à analyser <input type="text" id="url" autocomplete="off" spellcheck="false" placeholder="https://…"></label>
-  <p id="url-verdict" class="verdict"></p>
-  <ul id="url-findings"></ul>
+<div class="page narrow">
+  <a class="back" href="/toolkit">Boîte à outils</a>
+  <section class="panel">
+    <h1>Analyser un lien</h1>
+    <p class="muted">Copiez l'adresse (clic droit, « Copier le lien »), sans l'ouvrir, puis collez-la ici. L'analyse ne visite jamais le lien. Elle repère des signaux d'alerte courants, mais ne garantit pas qu'un lien est sûr.</p>
+    <label>Adresse à analyser <input type="text" id="url" autocomplete="off" spellcheck="false" placeholder="https://…"></label>
+    <p id="url-verdict" class="verdict section" aria-live="polite"></p>
+    <ul id="url-findings"></ul>
+  </section>
 </div>
-<script src="/static/js/tools.js" defer></script>
 {% endblock %}
+{% block scripts %}<script src="/static/js/tools.js" defer></script>{% endblock %}

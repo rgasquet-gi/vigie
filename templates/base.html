@@ -3,23 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}{{ brand.name }}{% endblock %} · {{ brand.name }}</title>
+  <title>{% block title %}Accueil{% endblock %} · {{ brand.name }}</title>
   <link rel="stylesheet" href="/static/css/app.css">
-  <style>:root { --primary: {{ brand.primary_color }}; --accent: {{ brand.accent_color }}; }</style>
+  <link rel="stylesheet" href="/brand.css">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 </head>
 <body>
+  <a class="skip" href="#contenu">Aller au contenu</a>
   <header class="topbar">
-    <div class="container topbar-inner">
+    <div class="topbar-inner">
       <a class="brand" href="/">
-        {% if let Some(logo) = brand.logo_url %}<img src="{{ logo }}" alt="" class="brand-logo">{% endif %}
+        {% if let Some(logo) = brand.logo_url %}<img class="brand-logo" src="{{ logo }}" alt="">{% else %}<span class="brand-mark" aria-hidden="true">{{ brand.initial() }}</span>{% endif %}
         <span>{{ brand.name }}</span>
       </a>
       {% if let Some(u) = user %}
-      <nav class="nav">
-        <a href="/training">Formation</a>
-        <a href="/toolkit">Boîte à outils</a>
-        {% if u.is_manager %}<a href="/phishing">Simulations</a><a href="/dashboard">Tableau de bord</a>{% endif %}
-        {% if u.is_admin %}<a href="/admin/users">Administration</a>{% endif %}
+      <nav class="nav" aria-label="Navigation principale">
+        <a href="/" {% block nav_home %}{% endblock %}>Accueil</a>
+        <a href="/training" {% block nav_training %}{% endblock %}>Formation</a>
+        <a href="/toolkit" {% block nav_toolkit %}{% endblock %}>Boîte à outils</a>
+        {% if u.is_manager %}
+        <a href="/phishing" {% block nav_phishing %}{% endblock %}>Simulations</a>
+        <a href="/dashboard" {% block nav_dashboard %}{% endblock %}>Tableau de bord</a>
+        {% endif %}
+        {% if u.is_admin %}<a href="/admin/users" {% block nav_admin %}{% endblock %}>Administration</a>{% endif %}
       </nav>
       <div class="account">
         <a href="/account/mfa" title="{{ u.email }}">{{ u.name }}</a>
@@ -28,12 +34,12 @@
       {% endif %}
     </div>
   </header>
-  <main class="container">
+  <main id="contenu">
     {% block content %}{% endblock %}
   </main>
-  <footer class="container footer">
-    {% if let Some(mail) = brand.support_email %}Support : <a href="mailto:{{ mail }}">{{ mail }}</a> · {% endif %}
-    Propulsé par Vigie, logiciel libre sous licence Apache 2.0
+  <footer class="footer">
+    {% if let Some(mail) = brand.support_email %}Une question, un doute : <a href="mailto:{{ mail }}">{{ mail }}</a>. {% endif %}Propulsé par Vigie, logiciel libre sous licence Apache 2.0.
   </footer>
+  {% block scripts %}{% endblock %}
 </body>
 </html>

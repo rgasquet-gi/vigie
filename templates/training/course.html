@@ -1,25 +1,31 @@
 {% extends "base.html" %}
 {% block title %}{{ title }}{% endblock %}
+{% block nav_training %}aria-current="page"{% endblock %}
 {% block content %}
-<p><a href="/training">← Tous les modules</a></p>
-<article class="card prose">
-  <h1>{{ title }}</h1>
-  <p class="muted">{{ duration }} min</p>
-  {{ content_html|safe }}
-</article>
+<div class="page narrow">
+  <a class="back" href="/training">Retour aux modules</a>
+  <article class="prose">
+    <p class="small muted">{{ duration }} minutes</p>
+    <h1>{{ title }}</h1>
+    {{ content_html|safe }}
+  </article>
 
-{% if !questions.is_empty() %}
-<form method="post" action="/training/{{ id }}/quiz" class="card quiz">
-  <h2>Quiz</h2>
-  {% for q in questions %}
-  <fieldset>
-    <legend>{{ loop.index }}. {{ q.prompt }}</legend>
-    {% for opt in q.options %}
-    <label class="option"><input type="radio" name="q_{{ q.id }}" value="{{ loop.index0 }}" required> {{ opt }}</label>
+  {% if !questions.is_empty() %}
+  <form method="post" action="/training/{{ id }}/quiz" class="panel quiz section" aria-labelledby="h-quiz">
+    <h2 id="h-quiz">Quiz</h2>
+    <p class="small muted">Il faut 80 % de bonnes réponses pour valider le module.</p>
+    {% for q in questions %}
+    <fieldset>
+      <legend>{{ loop.index }}. {{ q.prompt }}</legend>
+      <div class="options">
+        {% for opt in q.options %}
+        <label class="option"><input type="radio" name="q_{{ q.id }}" value="{{ loop.index0 }}" required><span>{{ opt }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
     {% endfor %}
-  </fieldset>
-  {% endfor %}
-  <button class="btn">Valider mes réponses</button>
-</form>
-{% endif %}
+    <div class="actions"><button class="btn">Valider mes réponses</button></div>
+  </form>
+  {% endif %}
+</div>
 {% endblock %}

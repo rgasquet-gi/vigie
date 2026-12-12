@@ -1,47 +1,78 @@
 {% extends "base.html" %}
 {% block title %}{{ name }}{% endblock %}
+{% block nav_phishing %}aria-current="page"{% endblock %}
 {% block content %}
-<p><a href="/phishing">← Campagnes</a></p>
-<div class="row-between">
-  <h1>{{ name }} <span class="badge status-{{ status }}">{{ status_label }}</span></h1>
+<div class="page">
+  <a class="back" href="/phishing">Toutes les campagnes</a>
+  <div class="page-head">
+    <div>
+      <h1>{{ name }}</h1>
+      <p class="muted">Modèle « {{ template_name }} ». {{ targets.len() }} destinataire(s).</p>
+    </div>
+    <span class="badge {{ status_class }}">{{ status_label }}</span>
+  </div>
+
+  {% if mail_mode == "log" %}
+  <div class="alert warn">Mode d'envoi « log » : les e-mails sont journalisés par le serveur, pas réellement envoyés.</div>
+  {% endif %}
+
   {% if let Some(u) = user %}{% if u.is_admin %}
     {% if status == "draft" %}
-    <form method="post" action="/phishing/{{ id }}/launch"><button class="btn">Lancer la campagne</button></form>
+    <section class="panel section-tight" aria-labelledby="h-launch">
+      <h2 id="h-launch">Prête à partir</h2>
+      <p>{{ targets.len() }} e-mail(s) seront envoyés. Chaque clic mène à la page pédagogique, qui ne contient aucun formulaire.</p>
+      <details class="confirm">
+        <summary class="btn">Lancer la campagne</summary>
+        <div class="confirm-box">
+          <p><strong>Lancer maintenant ? Les e-mails partent immédiatement et le lancement est journalisé.</strong></p>
+          <form method="post" action="/phishing/{{ id }}/launch" class="actions">
+            <button class="btn">Lancer les {{ targets.len() }} envois</button>
+          </form>
+        </div>
+      </details>
+    </section>
     {% else if status == "running" %}
-    <form method="post" action="/phishing/{{ id }}/complete"><button class="btn secondary">Clôturer</button></form>
+    <form method="post" action="/phishing/{{ id }}/complete" class="actions">
+      <button class="btn ghost">Clôturer la campagne</button>
+      <span class="small muted">Plus aucun événement ne sera enregistré après la clôture.</span>
+    </form>
     {% endif %}
   {% endif %}{% endif %}
+
+  <div class="kpis section">
+    <div class="kpi"><strong>{{ sent }}</strong>envoyés</div>
+    <div class="kpi"><strong>{{ opened }}</strong>ouvertures</div>
+    <div class="kpi bad"><strong>{{ clicked }}</strong>clics</div>
+    <div class="kpi good"><strong>{{ reported }}</strong>signalements</div>
+  </div>
+
+  <div class="row">
+    <section class="grow-2" aria-labelledby="h-targets">
+      <h2 id="h-targets">Résultats par personne</h2>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th scope="col">Collaborateur</th><th scope="col">Service</th><th scope="col">Envoyé</th><th scope="col">Ouvert</th><th scope="col">Cliqué</th><th scope="col">Signalé</th></tr></thead>
+          <tbody>
+          {% for t in targets %}
+          <tr>
+            <th scope="row">{{ t.name }}</th><td>{{ t.department }}</td>
+            <td>{% if t.sent %}Oui{% else %}Non{% endif %}</td>
+            <td>{% if t.opened %}Oui{% endif %}</td>
+            <td>{% if t.clicked %}<span class="badge ko">cliqué</span>{% endif %}</td>
+            <td>{% if t.reported %}<span class="badge ok">signalé</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="grow-1" aria-labelledby="h-preview">
+      <h2 id="h-preview">Message</h2>
+      <div class="mail-preview">
+        <header>De : {{ sender_name }}<br>Objet : {{ subject }}</header>
+        <div class="body">{{ preview_html|safe }}</div>
+      </div>
+    </section>
+  </div>
 </div>
-
-{% if mail_mode == "log" %}
-<div class="alert warn">Mode d'envoi « log » : les e-mails sont journalisés par le serveur, pas réellement envoyés.</div>
-{% endif %}
-
-<div class="kpis">
-  <div class="kpi"><span>{{ targets.len() }}</span>cibles</div>
-  <div class="kpi"><span>{{ sent }}</span>envoyés</div>
-  <div class="kpi"><span>{{ opened }}</span>ouvertures</div>
-  <div class="kpi"><span>{{ clicked }}</span>clics</div>
-  <div class="kpi"><span>{{ reported }}</span>signalements</div>
-</div>
-
-<div class="card">
-  <h2>Aperçu : {{ template_name }}</h2>
-  <p><strong>De :</strong> {{ sender_name }}<br><strong>Objet :</strong> {{ subject }}</p>
-  <div class="mail-preview">{{ preview_html|safe }}</div>
-</div>
-
-<table class="table">
-  <thead><tr><th>Collaborateur</th><th>Service</th><th>Envoyé</th><th>Ouvert</th><th>Cliqué</th><th>Signalé</th></tr></thead>
-  <tbody>
-  {% for t in targets %}
-  <tr>
-    <td>{{ t.name }}</td><td>{{ t.department }}</td>
-    <td>{% if t.sent %}✓{% endif %}</td><td>{% if t.opened %}✓{% endif %}</td>
-    <td>{% if t.clicked %}<span class="badge ko">cliqué</span>{% endif %}</td>
-    <td>{% if t.reported %}<span class="badge ok">signalé</span>{% endif %}</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
 {% endblock %}

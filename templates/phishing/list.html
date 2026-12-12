@@ -1,26 +1,39 @@
 {% extends "base.html" %}
 {% block title %}Simulations de phishing{% endblock %}
+{% block nav_phishing %}aria-current="page"{% endblock %}
 {% block content %}
-<div class="row-between">
-  <h1>Simulations de phishing</h1>
-  {% if let Some(u) = user %}{% if u.is_admin %}<a class="btn" href="/phishing/new">Nouvelle campagne</a>{% endif %}{% endif %}
+<div class="page">
+  <div class="page-head">
+    <div>
+      <h1>Simulations de phishing</h1>
+      <p class="muted">Des exercices adressés aux collaborateurs de votre organisation. Une personne qui clique apprend aussitôt que c'était un exercice.</p>
+    </div>
+    {% if let Some(u) = user %}{% if u.is_admin %}<a class="btn" href="/phishing/new">Nouvelle campagne</a>{% endif %}{% endif %}
+  </div>
+  {% if campaigns.is_empty() %}
+  <div class="panel">
+    <p><strong>Aucune campagne pour l'instant.</strong></p>
+    <p class="muted">Commencez par un modèle facile, adressé à un seul service, une fois que la formation a démarré.</p>
+  </div>
+  {% else %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr>
+        <th scope="col">Campagne</th><th scope="col">Modèle</th><th scope="col">Statut</th>
+        <th scope="col" class="num">Cibles</th><th scope="col" class="num">Envoyés</th><th scope="col" class="num">Clics</th><th scope="col" class="num">Signalements</th>
+      </tr></thead>
+      <tbody>
+      {% for c in campaigns %}
+        <tr>
+          <th scope="row"><a href="/phishing/{{ c.id }}">{{ c.name }}</a></th>
+          <td>{{ c.template_name }}</td>
+          <td><span class="badge {{ c.status_class }}">{{ c.status_label }}</span></td>
+          <td class="num">{{ c.targets }}</td><td class="num">{{ c.sent }}</td><td class="num">{{ c.click_pct }}</td><td class="num">{{ c.report_pct }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
 </div>
-<p class="muted">Campagnes de sensibilisation adressées aux collaborateurs de votre organisation. Une personne qui clique voit immédiatement une page pédagogique.</p>
-{% if campaigns.is_empty() %}
-<div class="card"><p>Aucune campagne pour le moment.</p></div>
-{% else %}
-<table class="table">
-  <thead><tr><th>Campagne</th><th>Modèle</th><th>Statut</th><th>Cibles</th><th>Envoyés</th><th>Clics</th><th>Signalements</th></tr></thead>
-  <tbody>
-  {% for c in campaigns %}
-    <tr>
-      <td><a href="/phishing/{{ c.id }}">{{ c.name }}</a></td>
-      <td>{{ c.template_name }}</td>
-      <td><span class="badge status-{{ c.status }}">{{ c.status_label }}</span></td>
-      <td>{{ c.targets }}</td><td>{{ c.sent }}</td><td>{{ c.click_pct }}</td><td>{{ c.report_pct }}</td>
-    </tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% endif %}
 {% endblock %}

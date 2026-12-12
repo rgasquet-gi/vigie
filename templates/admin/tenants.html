@@ -1,28 +1,39 @@
 {% extends "base.html" %}
 {% block title %}Espaces clients{% endblock %}
+{% block nav_admin %}aria-current="page"{% endblock %}
 {% block content %}
-<p><a href="/admin/users">← Administration</a></p>
-<h1>Espaces clients</h1>
-{% if let Some(m) = message %}<div class="alert success">{{ m }}</div>{% endif %}
-{% if let Some(e) = error %}<div class="alert error">{{ e }}</div>{% endif %}
+<div class="page">
+  <nav class="subnav" aria-label="Administration">
+    <a href="/admin/users">Utilisateurs</a>
+    <a href="/admin/branding">Personnalisation</a>
+    <a href="/admin/tenants" aria-current="page">Espaces clients</a>
+  </nav>
+  <h1>Espaces clients</h1>
+  {% if let Some(m) = message %}<div class="alert success" role="status">{{ m }}</div>{% endif %}
+  {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
 
-<div class="grid two">
-  <form method="post" action="/admin/tenants" class="card form">
-    <h2>Nouvel espace client</h2>
-    <label>Nom du client <input name="name" required></label>
-    <label>Identifiant <input name="slug" pattern="[a-z0-9][a-z0-9\-]{1,62}" placeholder="acme" required></label>
-    <label>Domaine <input name="domain" placeholder="securite.acme.fr" required></label>
-    <p class="muted">L'espace hérite de vos couleurs et de votre logo ; le client peut ensuite les personnaliser.</p>
-    <button class="btn">Créer l'espace</button>
-  </form>
-  <div class="card">
-    <h2>Vos clients</h2>
-    {% if children.is_empty() %}<p>Aucun espace client.</p>{% else %}
-    <table class="table compact">
-      <thead><tr><th>Client</th><th>Domaine</th><th>Utilisateurs</th></tr></thead>
-      <tbody>{% for c in children %}<tr><td>{{ c.name }} <span class="muted">({{ c.slug }})</span></td><td>{{ c.domain }}</td><td>{{ c.users }}</td></tr>{% endfor %}</tbody>
-    </table>
-    {% endif %}
+  <div class="row">
+    <form method="post" action="/admin/tenants" class="panel form grow-1">
+      <h2>Nouvel espace client</h2>
+      <label>Nom du client <input name="name" required></label>
+      <label>Identifiant <span class="hint">Minuscules, chiffres et tirets.</span><input name="slug" pattern="[a-z0-9][a-z0-9\-]{1,62}" placeholder="acme" required></label>
+      <label>Domaine <input name="domain" placeholder="securite.acme.fr" required></label>
+      <p class="small muted">L'espace hérite de vos couleurs et de votre logo ; le client les personnalise ensuite.</p>
+      <div class="actions"><button class="btn">Créer l'espace</button></div>
+    </form>
+    <section class="grow-2" aria-labelledby="h-clients">
+      <h2 id="h-clients">Vos clients</h2>
+      {% if children.is_empty() %}
+      <div class="panel"><p>Aucun espace client pour l'instant.</p></div>
+      {% else %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th scope="col">Client</th><th scope="col">Domaine</th><th scope="col" class="num">Utilisateurs</th></tr></thead>
+          <tbody>{% for c in children %}<tr><th scope="row">{{ c.name }} <span class="muted">({{ c.slug }})</span></th><td>{{ c.domain }}</td><td class="num">{{ c.users }}</td></tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      {% endif %}
+    </section>
   </div>
 </div>
 {% endblock %}

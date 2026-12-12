@@ -52,6 +52,22 @@ struct LoginTpl {
     user: Option<UserView>,
     error: Option<String>,
     can_register: bool,
+    tip: &'static str,
+}
+
+/// « Réflexe du jour » affiché sur la page de connexion.
+const TIPS: [&str; 6] = [
+    "Une demande de validation de connexion que vous n'avez pas lancée ? Refusez-la : quelqu'un connaît votre mot de passe.",
+    "Avant de cliquer, survolez le lien : l'adresse qui s'affiche doit être celle du site attendu.",
+    "Personne, pas même le support informatique, n'a besoin de votre mot de passe.",
+    "Un changement de coordonnées bancaires se vérifie toujours par téléphone, au numéro déjà connu.",
+    "Vous avez cliqué sur un lien douteux ? Prévenez tout de suite l'équipe sécurité : c'est le bon réflexe, pas une faute.",
+    "Une clé USB trouvée ne se branche pas : remettez-la au service informatique.",
+];
+
+fn tip_of_the_day() -> &'static str {
+    let day = chrono::Utc::now().timestamp() / 86_400;
+    TIPS[(day as usize) % TIPS.len()]
 }
 
 #[derive(Template)]
@@ -107,6 +123,7 @@ async fn login_page(
         user: None,
         error: None,
         can_register,
+        tip: tip_of_the_day(),
     }
     .into_response())
 }
@@ -142,6 +159,7 @@ async fn login_submit(
             user: None,
             error: Some("Identifiants incorrects.".into()),
             can_register: false,
+            tip: tip_of_the_day(),
         }
         .into_response());
     };
