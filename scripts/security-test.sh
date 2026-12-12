@@ -35,9 +35,9 @@ next_step() {
   while [ "$(( $(date +%s) / 30 ))" -le "$LAST_STEP" ]; do sleep 1; done
   LAST_STEP=$(( $(date +%s) / 30 ))
 }
-# Requêtes « navigateur » : même origine que le serveur.
-c()    { local jar=$1; shift; curl -s -b "$jar" -c "$jar" -H "Origin: $BASE" "$@"; }
-code() { local jar=$1; shift; curl -s -o /dev/null -w '%{http_code}' -b "$jar" -c "$jar" -H "Origin: $BASE" "$@"; }
+# Requêtes « navigateur » : en-têtes qu'envoie un navigateur pour une même origine.
+c()    { local jar=$1; shift; curl -s -b "$jar" -c "$jar" -H "Origin: $BASE" -H "Sec-Fetch-Site: same-origin" "$@"; }
+code() { local jar=$1; shift; curl -s -o /dev/null -w '%{http_code}' -b "$jar" -c "$jar" -H "Origin: $BASE" -H "Sec-Fetch-Site: same-origin" "$@"; }
 
 ADMIN="$TMP/admin"
 
@@ -53,7 +53,7 @@ H=$(curl -sI "$BASE/login")
 check "Content-Security-Policy sans unsafe-inline" '[[ "$H" == *"content-security-policy: default-src '"'"'none'"'"'"* && "$H" != *unsafe-inline* ]]'
 check "anti-clickjacking (frame-ancestors, X-Frame-Options)" 'grep -qi "x-frame-options: DENY" <<<"$H" && grep -qi "frame-ancestors '"'"'none'"'"'" <<<"$H"'
 check "X-Content-Type-Options: nosniff" 'grep -qi "x-content-type-options: nosniff" <<<"$H"'
-check "Referrer-Policy: no-referrer sur la page pédagogique" 'curl -sI "$BASE/t/c/$(printf "a%.0s" $(seq 64))" | grep -qi "referrer-policy: no-referrer"'
+check "Referrer-Policy: same-origin sur la page pédagogique" 'curl -sI "$BASE/t/c/$(printf "a%.0s" $(seq 64))" | grep -qi "referrer-policy: same-origin"'
 check "Permissions-Policy présente" 'grep -qi "permissions-policy:" <<<"$H"'
 check "COOP et COEP présents" 'grep -qi "cross-origin-opener-policy: same-origin" <<<"$H" && grep -qi "cross-origin-embedder-policy: credentialless" <<<"$H"'
 check "aucun style ni script en ligne sur l'accueil" '! c "$ADMIN" "$BASE/" | grep -qE "style=|<style|<script>|onclick="'

@@ -45,6 +45,14 @@ jobs:
           ./target/debug/vigie > vigie.log 2>&1 &
           for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
           BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" scripts/smoke-test.sh
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test dans un vrai navigateur (Chromium)
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" python3 scripts/browser-test.py
       - if: failure()
         run: cat vigie.log
 

@@ -59,7 +59,7 @@ Ce rapport présente le test d'intrusion mené sur Vigie avant sa première vers
 
 **Constat.** Aucun en-tête de sécurité n'était envoyé : l'application pouvait notamment être affichée dans un cadre par un site tiers (clickjacking).
 
-**Correctif.** Chaque réponse porte une politique CSP stricte (`default-src 'none'`, scripts et styles du seul domaine, sans `unsafe-inline` ; l'interface ne contient plus aucun style ni script en ligne), ainsi que `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `Cross-Origin-Opener-Policy` et, en HTTPS, `Strict-Transport-Security`.
+**Correctif.** Chaque réponse porte une politique CSP stricte (`default-src 'none'`, scripts et styles du seul domaine, sans `unsafe-inline` ; l'interface ne contient plus aucun style ni script en ligne), ainsi que `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `Permissions-Policy`, `Cross-Origin-Opener-Policy` et, en HTTPS, `Strict-Transport-Security`.
 
 ### V7 · Rejeu d'un code de double authentification (faible)
 
@@ -71,7 +71,9 @@ Ce rapport présente le test d'intrusion mené sur Vigie avant sa première vers
 
 **Constat.** La page affichée après un clic sur une simulation transmettait son adresse, et donc le jeton de suivi, aux sites ouverts ensuite.
 
-**Correctif.** `Referrer-Policy: no-referrer` sur toutes les réponses.
+**Correctif.** `Referrer-Policy: same-origin` sur toutes les réponses : aucun Referer n'est transmis à un autre site.
+
+Une première version utilisait `no-referrer`. Le test dans un vrai navigateur a montré que cette valeur conduit les navigateurs à envoyer `Origin: null` sur les formulaires, que la protection V5 refuse : tous les formulaires étaient bloqués. Les tests en ligne de commande ne pouvaient pas le voir. La CI exécute désormais aussi un test dans Chromium.
 
 ### V9 · Session non renouvelée (faible)
 
@@ -98,6 +100,7 @@ Ces attaques ont été tentées sans succès, et sont rejouées à chaque pull r
 | Job de CI | Ce qu'il vérifie |
 |---|---|
 | `securite` | Les attaques de cet audit et les contrôles conformes (`scripts/security-test.sh`) |
+| `ci` | Parcours dans un vrai navigateur (Chromium) : connexion, double authentification, formulaires, absence d'erreur et de violation CSP (`scripts/browser-test.py`) |
 | `deps` | Vulnérabilités connues (base RustSec) et licences des dépendances, avec cargo-deny |
 | `docker` | Vulnérabilités critiques et élevées corrigibles de l'image, avec Trivy (bloquant) |
 | `dast` | Scan dynamique OWASP ZAP (baseline), rapport joint à chaque exécution |

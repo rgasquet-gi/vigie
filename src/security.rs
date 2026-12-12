@@ -38,10 +38,13 @@ pub async fn security_headers(State(state): State<AppState>, req: Request, next:
         header::X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),
     );
-    // Aucun Referer : les liens de suivi des simulations contiennent un jeton.
+    // Pas de Referer vers d'autres sites : les liens de suivi des simulations
+    // contiennent un jeton. « same-origin » et non « no-referrer » : avec ce
+    // dernier, les navigateurs envoient « Origin: null » sur les formulaires,
+    // que la protection intersite refuse.
     h.insert(
         header::REFERRER_POLICY,
-        HeaderValue::from_static("no-referrer"),
+        HeaderValue::from_static("same-origin"),
     );
     h.insert(
         HeaderName::from_static("permissions-policy"),
