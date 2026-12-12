@@ -1,0 +1,44 @@
+[package]
+name = "vigie"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Plateforme open source et en marque blanche de sensibilisation à la cybersécurité : formation, simulations de phishing, boîte à outils et tableau de bord RSSI."
+repository = "https://github.com/rgasquet-gi/vigie"
+readme = "README.md"
+keywords = ["security-awareness", "phishing-simulation", "training", "white-label", "multi-tenant"]
+categories = ["web-programming"]
+rust-version = "1.80"
+
+[[bin]]
+name = "vigie"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+argon2 = "0.5"
+askama = { version = "0.12", features = ["with-axum"] }
+askama_axum = "0.4"
+axum = { version = "0.7", features = ["macros"] }
+axum-extra = { version = "0.9", features = ["cookie"] }
+chrono = { version = "0.4", features = ["serde"] }
+deadpool-postgres = "0.14"
+dotenvy = "0.15"
+rand = "0.8"
+hex = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "1"
+tokio = { version = "1", features = ["full"] }
+tokio-postgres = { version = "0.7", features = ["with-uuid-1", "with-chrono-0_4", "with-serde_json-1"] }
+totp-rs = { version = "5", features = ["otpauth", "gen_secret"] }
+tower-http = { version = "0.5", features = ["fs", "trace"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

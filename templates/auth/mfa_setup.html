@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Double authentification{% endblock %}
+{% block content %}
+<div class="narrow">
+  <div class="card">
+    <h1>Double authentification</h1>
+    {% if let Some(m) = message %}<div class="alert success">{{ m }}</div>{% endif %}
+    {% if let Some(e) = error %}<div class="alert error">{{ e }}</div>{% endif %}
+    {% if enabled %}
+      <p>La double authentification est <strong>active</strong> sur votre compte.</p>
+      <p><a href="/">Retour à l'accueil</a></p>
+    {% else %}
+      <ol>
+        <li>Ouvrez votre application d'authentification (Microsoft Authenticator, Google Authenticator, FreeOTP, Bitwarden…).</li>
+        <li>Sur mobile, <a href="{{ otpauth_url }}">touchez ce lien</a> ; sinon ajoutez un compte avec cette clé :
+          <code class="secret">{{ secret }}</code></li>
+        <li>Saisissez le code à 6 chiffres affiché pour confirmer.</li>
+      </ol>
+      <form method="post" action="/account/mfa" class="form">
+        <label>Code <input name="code" inputmode="numeric" pattern="[0-9 ]{6,7}" autocomplete="one-time-code" required></label>
+        <button class="btn">Activer</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

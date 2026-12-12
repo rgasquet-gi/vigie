@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Double authentification{% endblock %}
+{% block content %}
+<div class="narrow">
+  <div class="card">
+    <h1>Double authentification</h1>
+    <p>Saisissez le code à 6 chiffres affiché dans votre application d'authentification.</p>
+    {% if let Some(e) = error %}<div class="alert error">{{ e }}</div>{% endif %}
+    <form method="post" action="/login/mfa" class="form">
+      <label>Code <input name="code" inputmode="numeric" pattern="[0-9 ]{6,7}" autocomplete="one-time-code" required autofocus></label>
+      <button class="btn">Valider</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

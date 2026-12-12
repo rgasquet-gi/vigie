@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Utilisateurs{% endblock %}
+{% block content %}
+<div class="row-between">
+  <h1>Utilisateurs</h1>
+  <nav class="subnav">
+    <a href="/admin/branding">Personnalisation</a>
+    {% if let Some(u) = user %}{% if u.is_reseller_admin %}<a href="/admin/tenants">Espaces clients</a>{% endif %}{% endif %}
+  </nav>
+</div>
+
+{% if let Some(m) = message %}<div class="alert success">{{ m }}</div>{% endif %}
+{% if let Some(e) = error %}<div class="alert error">{{ e }}</div>{% endif %}
+
+{% if !created.is_empty() %}
+<div class="alert warn">
+  <p><strong>Mots de passe temporaires</strong> : ils ne seront plus affichés. Transmettez-les par un canal sûr.</p>
+  <table class="table compact">
+    {% for c in created %}<tr><td>{{ c.email }}</td><td><code>{{ c.temporary_password }}</code></td></tr>{% endfor %}
+  </table>
+</div>
+{% endif %}
+
+<div class="grid two">
+  <form method="post" action="/admin/users" class="card form">
+    <h2>Ajouter un utilisateur</h2>
+    <label>E-mail <input type="email" name="email" required></label>
+    <label>Nom <input name="name" required></label>
+    <label>Service <input name="department" placeholder="Général"></label>
+    <label>Rôle
+      <select name="role">
+        <option value="learner">Collaborateur</option>
+        <option value="manager">Responsable (lecture des indicateurs)</option>
+        <option value="admin">Administrateur</option>
+      </select>
+    </label>
+    <button class="btn">Ajouter</button>
+  </form>
+  <form method="post" action="/admin/users/import" class="card form">
+    <h2>Importer (CSV)</h2>
+    <p class="muted">Une ligne par personne : <code>email;nom;service;rôle</code>. Rôle : admin, manager ou learner (par défaut). Les comptes existants sont mis à jour.</p>
+    <textarea name="csv" rows="8" placeholder="email;nom;service;role&#10;alice@exemple.fr;Alice Martin;Finance;learner"></textarea>
+    <button class="btn">Importer</button>
+  </form>
+</div>
+
+<table class="table">
+  <thead><tr><th>Nom</th><th>E-mail</th><th>Service</th><th>Rôle</th><th>MFA</th><th>Statut</th><th></th></tr></thead>
+  <tbody>
+  {% for u in users %}
+  <tr class="{% if !u.active %}inactive{% endif %}">
+    <td>{{ u.name }}</td><td>{{ u.email }}</td><td>{{ u.department }}</td><td>{{ u.role }}</td>
+    <td>{% if u.mfa %}✓{% endif %}</td>
+    <td>{% if u.active %}Actif{% else %}Désactivé{% endif %}</td>
+    <td>{% if u.active %}<form method="post" action="/admin/users/{{ u.id }}/deactivate"><button class="link danger">Désactiver</button></form>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

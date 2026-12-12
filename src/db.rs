@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: Apache-2.0
+//! Pool PostgreSQL et migrations embarquées (appliquées au démarrage).
+
+use deadpool_postgres::{Config as PgConfig, Pool, Runtime};
+use tokio_postgres::NoTls;
+
+/// Migrations dans l'ordre d'application. Ne jamais modifier une migration
+/// déjà publiée : en ajouter une nouvelle.
+const MIGRATIONS: &[(&str, &str)] = &[
+    ("0001_init", include_str!("../migrations/0001_init.sql")),
+    (
+        "0002_catalog",
+        include_str!("../migrations/0002_catalog.sql"),
+    ),
+];
+
+pub fn connect(database_url: &str) -> anyhow::Result<Pool> {
+    let mut cfg = PgConfig::new();
+    cfg.url = Some(database_url.to_string());
+    Ok(cfg.create_pool(Some(Runtime::Tokio1), NoTls)?)
+}
+
+pub async fn migrate(pool: &Pool) -> anyhow::Result<()> {
+    let mut client = pool.get().await?;
+    client
+        .batch_execute(
+            "CREATE TABLE IF NOT EXISTS schema_migrations (
+                version TEXT PRIMARY KEY,
+                applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            )",
+        )
+        .await?;
+
+    for &(version, sql) in MIGRATIONS {
+        let applied = client
+            .query_opt(
+                "SELECT 1 FROM schema_migrations WHERE version = $1",
+                &[&version],
+            )
+            .await?
+            .is_some();
+        if applied {
+            continue;
+        }
+        let tx = client.transaction().await?;
+        tx.batch_execute(sql).await?;
+        tx.execute(
+            "INSERT INTO schema_migrations (version) VALUES ($1)",
+            &[&version],
+        )
+        .await?;
+        tx.commit().await?;
+        tracing::info!(version, "migration appliquée");
+    }
+    Ok(())
+}
+
+/// Trace une action sensible dans le journal d'audit (sans faire échouer la requête).
+pub async fn audit(
+    pool: &Pool,
+    tenant_id: uuid::Uuid,
+    user_id: Option<uuid::Uuid>,
+    action: &str,
+    detail: serde_json::Value,
+) {
+    let result = async {
+        let client = pool.get().await?;
+        client
+            .execute(
+                "INSERT INTO audit_log (tenant_id, user_id, action, detail) VALUES ($1, $2, $3, $4)",
+                &[&tenant_id, &user_id, &action, &detail],
+            )
+            .await?;
+        anyhow::Ok(())
+    }
+    .await;
+    if let Err(err) = result {
+        tracing::warn!(error = ?err, action, "échec d'écriture du journal d'audit");
+    }
+}

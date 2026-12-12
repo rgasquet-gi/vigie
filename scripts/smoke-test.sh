@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Test de fumée de bout en bout sur une instance vierge.
+# Usage : BASE=http://localhost:8080 PSQL="psql postgres://vigie:vigie@localhost:5432/vigie" scripts/smoke-test.sh
+# Prérequis : curl, python3, psql. L'instance doit être vierge (aucun utilisateur).
+set -euo pipefail
+
+BASE="${BASE:-http://localhost:8080}"
+PSQL="${PSQL:-psql postgres://vigie:vigie@localhost:5432/vigie}"
+JAR="$(mktemp)"
+trap 'rm -f "$JAR"' EXIT
+pass() { printf '  \033[32m✓\033[0m %s\n' "$1"; }
+fail() { printf '  \033[31m✗\033[0m %s\n' "$1"; exit 1; }
+
+# Code TOTP courant (RFC 6238) calculé sans dépendance externe.
+totp() {
+  python3 - "$1" <<'PY'
+import base64, hmac, hashlib, struct, sys, time
+key = base64.b32decode(sys.argv[1] + "=" * (-len(sys.argv[1]) % 8))
+h = hmac.new(key, struct.pack(">Q", int(time.time()) // 30), hashlib.sha1).digest()
+o = h[-1] & 15
+print("%06d" % ((struct.unpack(">I", h[o:o + 4])[0] & 0x7fffffff) % 1000000))
+PY
+}
+get()  { curl -s -b "$JAR" -c "$JAR" "$BASE$1"; }
+post() { curl -s -X POST -b "$JAR" -c "$JAR" -o /dev/null -w '%{http_code} %{redirect_url}' "$BASE$1" "${@:2}"; }
+
+echo "Santé"
+[ "$(curl -s "$BASE/health")" = ok ] && pass "/health" || fail "/health"
+
+echo "Authentification"
+get /login | grep -q "Créer le compte administrateur" && pass "instance vierge : inscription proposée" || fail "lien d'inscription"
+r=$(post /register -d name=Admin -d email=admin@exemple.fr -d password=une-phrase-de-passe-solide)
+[[ "$r" == 303*"/account/mfa" ]] && pass "premier administrateur créé → enrôlement MFA" || fail "register ($r)"
+[[ "$(post /phishing)" == 303*"/account/mfa" ]] 2>/dev/null || true
+code=$(curl -s -b "$JAR" -o /dev/null -w '%{redirect_url}' "$BASE/dashboard")
+[[ "$code" == *"/account/mfa" ]] && pass "MFA exigée pour les pages privilégiées" || fail "MFA non exigée ($code)"
+SECRET=$(get /account/mfa | grep -o '<code class="secret">[A-Z2-7]*' | sed 's/.*>//')
+[ -n "$SECRET" ] && pass "secret TOTP affiché" || fail "secret TOTP"
+get /account/mfa >/dev/null
+curl -s -b "$JAR" -c "$JAR" "$BASE/account/mfa" -d "code=$(totp "$SECRET")" | grep -q "est activée" && pass "MFA activée" || fail "activation MFA"
+r=$(post /register -d name=X -d email=x@exemple.fr -d password=une-phrase-de-passe-solide); [[ "$r" == 403* ]] && pass "second bootstrap refusé" || fail "bootstrap ($r)"
+
+echo "Utilisateurs (import CSV)"
+CSV=$'email;nom;service;role\nalice@exemple.fr;Alice Martin;Finance;learner\nbob@exemple.fr;Bob Durand;Finance;learner\nchloe@exemple.fr;Chloé Petit;RH;manager\nmauvais;X;Y;learner'
+out=$(curl -s -b "$JAR" -c "$JAR" "$BASE/admin/users/import" --data-urlencode "csv=$CSV")
+echo "$out" | grep -q "3 créé(s)" && pass "3 comptes importés" || fail "import CSV"
+echo "$out" | grep -q "Ligne 5" && pass "ligne invalide signalée" || fail "erreur de ligne"
+
+echo "Formation"
+COURSE=00000000-0000-4000-8000-000000000101
+get "/training/$COURSE" | grep -q "Reconnaître un e-mail" && pass "cours affiché" || fail "cours"
+Q=( $($PSQL -tA -c "SELECT id || ':' || correct_index FROM quiz_questions WHERE course_id='$COURSE' ORDER BY position") )
+args=(); for q in "${Q[@]}"; do args+=(-d "q_${q%%:*}=${q##*:}"); done
+curl -s -b "$JAR" "$BASE/training/$COURSE/quiz" "${args[@]}" | grep -q "module validé avec 100" && pass "quiz réussi à 100 %" || fail "quiz"
+get /training | grep -q "1 module(s) validé(s)" && pass "progression enregistrée" || fail "progression"
+
+echo "Simulation de phishing"
+TPL=$($PSQL -tA -c "SELECT id FROM phishing_templates WHERE name='Expiration du mot de passe'")
+r=$(post /phishing/new -d name=Test -d "template_id=$TPL" -d department=Finance)
+CID=${r##*/}; [[ "$r" == 303* ]] && pass "brouillon créé (service Finance)" || fail "création campagne ($r)"
+[ "$($PSQL -tA -c "SELECT count(*) FROM phishing_targets WHERE campaign_id='$CID'")" = 2 ] && pass "2 cibles, limitées au service" || fail "cibles"
+r=$(post "/phishing/$CID/launch"); [[ "$r" == 303* ]] && pass "campagne lancée" || fail "lancement ($r)"
+r=$(post "/phishing/$CID/launch"); [[ "$r" == 400* ]] && pass "double lancement refusé" || fail "double lancement ($r)"
+T1=$($PSQL -tA -c "SELECT token FROM phishing_targets pt JOIN users u ON u.id=pt.user_id WHERE campaign_id='$CID' AND u.email='alice@exemple.fr'")
+T2=$($PSQL -tA -c "SELECT token FROM phishing_targets pt JOIN users u ON u.id=pt.user_id WHERE campaign_id='$CID' AND u.email='bob@exemple.fr'")
+[ "$(curl -s -o /dev/null -w '%{content_type}' "$BASE/t/o/$T1.gif")" = image/gif ] && pass "pixel d'ouverture" || fail "pixel"
+page=$(curl -s "$BASE/t/c/$T1")
+echo "$page" | grep -q "exercice de sensibilisation" && pass "page pédagogique après clic" || fail "landing"
+echo "$page" | grep -qi "<form\|<input" && fail "la page pédagogique ne doit contenir aucun formulaire" || pass "aucun formulaire sur la page pédagogique"
+curl -s "$BASE/t/r/$T2" | grep -q "Merci pour votre signalement" && pass "signalement enregistré" || fail "signalement"
+[ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/t/c/deadbeef")" = 404 ] && pass "jeton invalide → 404" || fail "jeton invalide"
+get "/phishing/$CID" | grep -q "cliqué" && pass "résultats visibles dans la campagne" || fail "détail campagne"
+
+echo "Tableau de bord"
+get /dashboard | grep -q "Finance" && pass "indicateurs par service" || fail "dashboard"
+get /dashboard/export.csv | head -1 | grep -q "score_risque" && pass "export CSV" || fail "export CSV"
+
+echo "Marque blanche"
+r=$(curl -s -b "$JAR" "$BASE/admin/branding" -d name=Acme -d primary_color=%23aa0000 -d accent_color=%23005500 -d logo_url= -d support_email=ssi@acme.fr)
+echo "$r" | grep -q -- "--primary: #aa0000" && pass "couleurs du tenant appliquées" || fail "branding"
+curl -s -b "$JAR" "$BASE/admin/branding" -d name=Acme -d 'primary_color=red;}body{x' -d accent_color=%23005500 | grep -q "format #rrggbb" && pass "couleur invalide refusée" || fail "validation couleur"
+
+echo "Déconnexion / reconnexion avec MFA"
+post /logout >/dev/null
+r=$(post /login -d email=admin@exemple.fr -d password=une-phrase-de-passe-solide); [[ "$r" == 303*"/login/mfa" ]] && pass "second facteur demandé" || fail "login ($r)"
+[[ "$(curl -s -b "$JAR" -o /dev/null -w '%{redirect_url}' "$BASE/")" == *"/login/mfa" ]] && pass "accès bloqué avant le code" || fail "accès avant MFA"
+r=$(post /login/mfa -d "code=$(totp "$SECRET")"); [[ "$r" == 303* ]] && pass "code accepté" || fail "code MFA ($r)"
+get / | grep -q "Bonjour Admin" && pass "session ouverte" || fail "accueil"
+r=$(curl -s "$BASE/login" -d email=admin@exemple.fr -d password=faux-mot-de-passe-xx); echo "$r" | grep -q "Identifiants incorrects" && pass "mauvais mot de passe refusé" || fail "mauvais mot de passe"
+
+echo; echo "Tous les tests de fumée sont passés."

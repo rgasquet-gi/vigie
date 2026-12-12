@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Connexion{% endblock %}
+{% block content %}
+<div class="narrow">
+  <div class="card">
+    <h1>Connexion</h1>
+    {% if let Some(e) = error %}<div class="alert error">{{ e }}</div>{% endif %}
+    <form method="post" action="/login" class="form">
+      <label>Adresse e-mail <input type="email" name="email" required autocomplete="username" autofocus></label>
+      <label>Mot de passe <input type="password" name="password" required autocomplete="current-password"></label>
+      <button class="btn">Se connecter</button>
+    </form>
+    {% if can_register %}
+    <p class="muted">Cet espace n'a encore aucun compte. <a href="/register">Créer le compte administrateur</a>.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

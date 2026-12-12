@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Accueil{% endblock %}
+{% block content %}
+{% if let Some(u) = user %}
+<h1>Bonjour {{ u.name }}</h1>
+<p class="muted">{{ u.role_label }}</p>
+
+{% if mfa_warning %}
+<div class="alert warn">
+  Votre rôle donne accès à des fonctions sensibles : <a href="/account/mfa">activez la double authentification</a>.
+</div>
+{% endif %}
+
+<div class="grid">
+  <a class="card tile" href="/training">
+    <h2>Formation</h2>
+    <p>Des modules courts et des quiz pour adopter les bons réflexes.</p>
+  </a>
+  <a class="card tile" href="/toolkit">
+    <h2>Boîte à outils</h2>
+    <p>Guides, procédures et outils pour tester un mot de passe ou un lien.</p>
+  </a>
+  {% if u.is_manager %}
+  <a class="card tile" href="/phishing">
+    <h2>Simulations de phishing</h2>
+    <p>Mesurez la vigilance des équipes avec des campagnes de sensibilisation.</p>
+  </a>
+  <a class="card tile" href="/dashboard">
+    <h2>Tableau de bord</h2>
+    <p>Indicateurs et score de risque par service, export CSV.</p>
+  </a>
+  {% endif %}
+  {% if u.is_admin %}
+  <a class="card tile" href="/admin/users">
+    <h2>Utilisateurs</h2>
+    <p>Ajout, import CSV et désactivation des comptes.</p>
+  </a>
+  <a class="card tile" href="/admin/branding">
+    <h2>Personnalisation</h2>
+    <p>Nom, logo, couleurs et domaines de votre espace.</p>
+  </a>
+  {% endif %}
+  {% if u.is_reseller_admin %}
+  <a class="card tile" href="/admin/tenants">
+    <h2>Espaces clients</h2>
+    <p>Créez et gérez les espaces de vos clients.</p>
+  </a>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

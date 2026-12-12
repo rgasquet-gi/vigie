@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Le nom « ci » est le contrôle exigé par la règle de protection de main.
+  ci:
+    name: ci
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: vigie
+          POSTGRES_PASSWORD: vigie
+          POSTGRES_DB: vigie
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U vigie" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgres://vigie:vigie@localhost:5432/vigie
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+      - name: Test de fumée de bout en bout
+        run: |
+          cargo build --locked
+          ./target/debug/vigie > vigie.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
+          BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" scripts/smoke-test.sh
+      - if: failure()
+        run: cat vigie.log
+
+  docker:
+    name: docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Construction de l'image (sans publication)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: vigie:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: L'image démarre en utilisateur non root
+        run: |
+          test "$(docker image inspect vigie:ci --format '{{.Config.User}}')" = "10001:0"
+          # Sans base configurée, le binaire doit s'arrêter proprement en le signalant.
+          docker run --rm vigie:ci > out.txt 2>&1 || true
+          cat out.txt
+          grep -q DATABASE_URL out.txt

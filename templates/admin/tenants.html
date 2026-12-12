@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Espaces clients{% endblock %}
+{% block content %}
+<p><a href="/admin/users">← Administration</a></p>
+<h1>Espaces clients</h1>
+{% if let Some(m) = message %}<div class="alert success">{{ m }}</div>{% endif %}
+{% if let Some(e) = error %}<div class="alert error">{{ e }}</div>{% endif %}
+
+<div class="grid two">
+  <form method="post" action="/admin/tenants" class="card form">
+    <h2>Nouvel espace client</h2>
+    <label>Nom du client <input name="name" required></label>
+    <label>Identifiant <input name="slug" pattern="[a-z0-9][a-z0-9\-]{1,62}" placeholder="acme" required></label>
+    <label>Domaine <input name="domain" placeholder="securite.acme.fr" required></label>
+    <p class="muted">L'espace hérite de vos couleurs et de votre logo ; le client peut ensuite les personnaliser.</p>
+    <button class="btn">Créer l'espace</button>
+  </form>
+  <div class="card">
+    <h2>Vos clients</h2>
+    {% if children.is_empty() %}<p>Aucun espace client.</p>{% else %}
+    <table class="table compact">
+      <thead><tr><th>Client</th><th>Domaine</th><th>Utilisateurs</th></tr></thead>
+      <tbody>{% for c in children %}<tr><td>{{ c.name }} <span class="muted">({{ c.slug }})</span></td><td>{{ c.domain }}</td><td>{{ c.users }}</td></tr>{% endfor %}</tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

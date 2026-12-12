@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: Apache-2.0
+//! Configuration lue depuis l'environnement (ou un fichier `.env`).
+
+use anyhow::Context;
+
+#[derive(Clone, Debug)]
+pub struct Config {
+    pub database_url: String,
+    pub bind_addr: String,
+    /// URL publique de repli, utilisée quand un tenant n'a pas de domaine.
+    pub public_base_url: String,
+    /// Cookies `Secure` (à activer derrière HTTPS en production).
+    pub secure_cookies: bool,
+    pub default_tenant_slug: String,
+    pub default_tenant_name: String,
+    pub default_tenant_domains: Vec<String>,
+    pub default_tenant_is_reseller: bool,
+    /// Si vrai, un domaine inconnu renvoie 404 au lieu du tenant par défaut.
+    pub strict_tenant_domains: bool,
+    /// Exige la MFA pour les rôles admin et manager.
+    pub require_mfa_for_privileged: bool,
+    pub session_ttl_hours: i64,
+    pub static_dir: String,
+    /// `log` (par défaut) : les e-mails sont journalisés, pas envoyés.
+    pub mail_mode: String,
+}
+
+impl Config {
+    pub fn from_env() -> anyhow::Result<Self> {
+        Ok(Self {
+            database_url: std::env::var("DATABASE_URL").context("DATABASE_URL doit être défini")?,
+            bind_addr: env_or("BIND_ADDR", "0.0.0.0:8080"),
+            public_base_url: env_or("PUBLIC_BASE_URL", "http://localhost:8080")
+                .trim_end_matches('/')
+                .to_string(),
+            secure_cookies: env_bool("SECURE_COOKIES", false),
+            default_tenant_slug: env_or("DEFAULT_TENANT_SLUG", "default"),
+            default_tenant_name: env_or("DEFAULT_TENANT_NAME", "Vigie"),
+            default_tenant_domains: env_or("DEFAULT_TENANT_DOMAINS", "localhost,127.0.0.1")
+                .split(',')
+                .map(|d| d.trim().to_lowercase())
+                .filter(|d| !d.is_empty())
+                .collect(),
+            default_tenant_is_reseller: env_bool("DEFAULT_TENANT_IS_RESELLER", false),
+            strict_tenant_domains: env_bool("STRICT_TENANT_DOMAINS", false),
+            require_mfa_for_privileged: env_bool("REQUIRE_MFA_FOR_PRIVILEGED", true),
+            session_ttl_hours: env_or("SESSION_TTL_HOURS", "12").parse().unwrap_or(12),
+            static_dir: env_or("STATIC_DIR", "static"),
+            mail_mode: env_or("MAIL_MODE", "log"),
+        })
+    }
+}
+
+fn env_or(key: &str, default: &str) -> String {
+    std::env::var(key).unwrap_or_else(|_| default.to_string())
+}
+
+fn env_bool(key: &str, default: bool) -> bool {
+    match std::env::var(key) {
+        Ok(v) => matches!(v.to_lowercase().as_str(), "1" | "true" | "yes" | "on"),
+        Err(_) => default,
+    }
+}

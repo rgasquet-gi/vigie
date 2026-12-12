@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Nouvelle campagne{% endblock %}
+{% block content %}
+<p><a href="/phishing">← Campagnes</a></p>
+<div class="card narrow-wide">
+  <h1>Nouvelle campagne</h1>
+  {% if let Some(e) = error %}<div class="alert error">{{ e }}</div>{% endif %}
+  <form method="post" action="/phishing/new" class="form">
+    <label>Nom de la campagne <input name="name" required placeholder="Ex. Sensibilisation T1"></label>
+    <label>Modèle
+      <select name="template_id" required>
+        {% for t in templates %}<option value="{{ t.id }}">{{ t.name }} ({{ t.difficulty }}) : {{ t.subject }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Destinataires
+      <select name="department">
+        <option value="">Tous les collaborateurs actifs</option>
+        {% for d in departments %}<option value="{{ d }}">Service : {{ d }}</option>{% endfor %}
+      </select>
+    </label>
+    <p class="muted">Seuls les utilisateurs actifs de votre espace peuvent être ciblés. La campagne est créée en brouillon : vous pourrez la relire avant le lancement.</p>
+    <button class="btn">Créer le brouillon</button>
+  </form>
+</div>
+{% endblock %}
