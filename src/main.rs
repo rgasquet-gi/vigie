@@ -5,14 +5,16 @@
 mod auth;
 mod config;
 mod db;
+mod dns;
 mod error;
 mod mailer;
 mod modules;
+mod security;
 mod state;
 mod tenant;
 mod views;
 
-use std::sync::Arc;
+use std::{net::SocketAddr, sync::Arc};
 
 use axum::{middleware, routing::get, Router};
 use tower_http::{services::ServeDir, trace::TraceLayer};
@@ -46,7 +48,12 @@ async fn main() -> anyhow::Result<()> {
 
     let listener = tokio::net::TcpListener::bind(&bind_addr).await?;
     tracing::info!(%bind_addr, "Vigie démarré");
-    axum::serve(listener, app).await?;
+    // L'adresse du client sert à limiter les tentatives de connexion.
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await?;
     Ok(())
 }
 
@@ -71,6 +78,11 @@ fn router(state: AppState) -> Router {
         .nest_service("/static", ServeDir::new(&state.config.static_dir))
         .merge(phishing::tracking_routes())
         .merge(tenant_routes)
+        .layer(middleware::from_fn(security::same_origin_writes))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            security::security_headers,
+        ))
         .layer(TraceLayer::new_for_http())
         .with_state(state)
 }

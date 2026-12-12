@@ -11,7 +11,16 @@ use uuid::Uuid;
 
 use crate::{error::AppResult, state::AppState, tenant::Tenant, views::UserView, AppError};
 
-pub const COOKIE_NAME: &str = "vigie_session";
+/// Nom du cookie de session. En HTTPS, le préfixe `__Host-` impose au
+/// navigateur `Secure`, `Path=/` et l'absence de `Domain` : un sous-domaine
+/// voisin ne peut ni le lire ni l'écraser.
+pub fn cookie_name(secure: bool) -> &'static str {
+    if secure {
+        "__Host-vigie_session"
+    } else {
+        "vigie_session"
+    }
+}
 
 pub fn new_token() -> String {
     let mut bytes = [0u8; 32];
@@ -52,13 +61,10 @@ pub async fn create(
     Ok(token)
 }
 
-pub async fn mark_mfa_verified(pool: &Pool, token_hash: &str) -> AppResult<()> {
+pub async fn destroy_by_hash(pool: &Pool, token_hash: &str) -> AppResult<()> {
     let client = pool.get().await?;
     client
-        .execute(
-            "UPDATE sessions SET mfa_verified = TRUE WHERE token_hash = $1",
-            &[&token_hash],
-        )
+        .execute("DELETE FROM sessions WHERE token_hash = $1", &[&token_hash])
         .await?;
     Ok(())
 }
@@ -75,7 +81,7 @@ pub async fn destroy(pool: &Pool, token: &str) -> AppResult<()> {
 }
 
 pub fn cookie(token: String, secure: bool) -> Cookie<'static> {
-    Cookie::build((COOKIE_NAME, token))
+    Cookie::build((cookie_name(secure), token))
         .path("/")
         .http_only(true)
         .same_site(SameSite::Lax)
@@ -83,8 +89,11 @@ pub fn cookie(token: String, secure: bool) -> Cookie<'static> {
         .build()
 }
 
-pub fn removal_cookie() -> Cookie<'static> {
-    Cookie::build((COOKIE_NAME, "")).path("/").build()
+pub fn removal_cookie(secure: bool) -> Cookie<'static> {
+    Cookie::build((cookie_name(secure), ""))
+        .path("/")
+        .secure(secure)
+        .build()
 }
 
 /// Utilisateur authentifié (session valide ET second facteur vérifié le cas échéant).
@@ -144,7 +153,10 @@ async fn load(parts: &Parts, state: &AppState) -> AppResult<Option<Loaded>> {
         .get::<Tenant>()
         .ok_or(AppError::TenantNotFound)?;
     let jar = CookieJar::from_headers(&parts.headers);
-    let Some(token) = jar.get(COOKIE_NAME).map(|c| c.value().to_string()) else {
+    let Some(token) = jar
+        .get(cookie_name(state.config.secure_cookies))
+        .map(|c| c.value().to_string())
+    else {
         return Ok(None);
     };
     if token.is_empty() {

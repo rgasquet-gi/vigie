@@ -51,7 +51,7 @@ impl IntoResponse for AppError {
         let body = format!(
             "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>{code}</title>\
              <link rel=\"stylesheet\" href=\"/static/css/app.css\"></head>\
-             <body><main class=\"container narrow\"><div class=\"card\"><h1>{code}</h1><p>{msg}</p>\
+             <body><main class=\"page narrow\"><div class=\"panel\"><h1>{code}</h1><p>{msg}</p>\
              <p><a href=\"/\">Retour à l'accueil</a></p></div></main></body></html>",
             code = status.as_u16(),
             msg = html_escape(&message),

@@ -411,6 +411,13 @@ async fn launch(
 ) -> AppResult<Response> {
     require_admin(&user, &state)?;
     let client = state.pool.get().await?;
+    client
+        .query_opt(
+            "SELECT 1 FROM phishing_campaigns WHERE id = $1 AND tenant_id = $2",
+            &[&id, &tenant.id],
+        )
+        .await?
+        .ok_or(AppError::NotFound)?;
     // Passage atomique brouillon -> en cours (empêche un double lancement).
     let started = client
         .execute(

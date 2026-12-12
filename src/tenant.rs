@@ -16,7 +16,7 @@ use crate::{config::Config, error::AppResult, state::AppState, views::Brand, App
 
 /// Colonnes d'un tenant, à utiliser avec l'alias `t`.
 pub const TENANT_COLS: &str = "t.id, t.parent_id, t.slug, t.name, t.logo_url, t.primary_color, \
-                               t.accent_color, t.support_email, t.is_reseller";
+                               t.accent_color, t.support_email, t.is_reseller, t.allow_self_bootstrap";
 
 #[derive(Clone, Debug)]
 #[allow(dead_code)] // champs exposés pour les modules à venir
@@ -30,6 +30,8 @@ pub struct Tenant {
     pub accent_color: String,
     pub support_email: Option<String>,
     pub is_reseller: bool,
+    /// Le premier administrateur peut-il s'inscrire lui-même (espace racine) ?
+    pub allow_self_bootstrap: bool,
 }
 
 impl Tenant {
@@ -44,6 +46,7 @@ impl Tenant {
             accent_color: row.get("accent_color"),
             support_email: row.get("support_email"),
             is_reseller: row.get("is_reseller"),
+            allow_self_bootstrap: row.get("allow_self_bootstrap"),
         }
     }
 
@@ -62,7 +65,7 @@ pub async fn find_by_domain(pool: &Pool, domain: &str) -> AppResult<Option<Tenan
     let client = pool.get().await?;
     let sql = format!(
         "SELECT {TENANT_COLS} FROM tenants t JOIN tenant_domains d ON d.tenant_id = t.id \
-         WHERE d.domain = $1"
+         WHERE d.domain = $1 AND d.verified"
     );
     Ok(client
         .query_opt(&sql, &[&domain])
@@ -119,7 +122,7 @@ pub async fn bootstrap_default(pool: &Pool, config: &Config) -> anyhow::Result<(
     let client = pool.get().await?;
     client
         .execute(
-            "INSERT INTO tenants (slug, name, is_reseller) VALUES ($1, $2, $3) \
+            "INSERT INTO tenants (slug, name, is_reseller, allow_self_bootstrap) VALUES ($1, $2, $3, TRUE) \
              ON CONFLICT (slug) DO NOTHING",
             &[
                 &config.default_tenant_slug,
@@ -146,7 +149,7 @@ pub async fn public_base_url(pool: &Pool, config: &Config, tenant_id: Uuid) -> A
     let client = pool.get().await?;
     let row = client
         .query_opt(
-            "SELECT domain FROM tenant_domains WHERE tenant_id = $1 \
+            "SELECT domain FROM tenant_domains WHERE tenant_id = $1 AND verified \
              AND domain NOT IN ('localhost', '127.0.0.1') ORDER BY created_at LIMIT 1",
             &[&tenant_id],
         )

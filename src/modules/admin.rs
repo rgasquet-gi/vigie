@@ -29,6 +29,7 @@ pub fn routes() -> Router<AppState> {
         .route("/admin/users/:id/deactivate", post(user_deactivate))
         .route("/admin/branding", get(branding_page).post(branding_submit))
         .route("/admin/domains", post(domain_add))
+        .route("/admin/domains/verify", post(domain_verify))
         .route("/admin/tenants", get(tenants_page).post(tenant_create))
 }
 
@@ -328,6 +329,28 @@ async fn user_deactivate(
 // Marque blanche et domaines
 // ---------------------------------------------------------------------------
 
+/// Un domaine et l'état de sa vérification.
+pub struct DomainRow {
+    pub domain: String,
+    pub verified: bool,
+    pub challenge: String,
+    pub token: String,
+}
+
+impl DomainRow {
+    fn from_row(r: &tokio_postgres::Row) -> Self {
+        let domain: String = r.get("domain");
+        DomainRow {
+            challenge: crate::dns::challenge_name(&domain),
+            domain,
+            verified: r.get("verified"),
+            token: r
+                .get::<_, Option<String>>("verification_token")
+                .unwrap_or_default(),
+        }
+    }
+}
+
 #[derive(Template)]
 #[template(path = "admin/branding.html")]
 struct BrandingTpl {
@@ -335,7 +358,7 @@ struct BrandingTpl {
     user: Option<UserView>,
     logo_url: String,
     support_email: String,
-    domains: Vec<String>,
+    domains: Vec<DomainRow>,
     message: Option<String>,
     error: Option<String>,
 }
@@ -350,12 +373,13 @@ async fn branding_tpl(
     let client = state.pool.get().await?;
     let domains = client
         .query(
-            "SELECT domain FROM tenant_domains WHERE tenant_id = $1 ORDER BY created_at",
+            "SELECT domain, verified, verification_token FROM tenant_domains \
+             WHERE tenant_id = $1 ORDER BY created_at",
             &[&tenant.id],
         )
         .await?
         .iter()
-        .map(|r| r.get(0))
+        .map(DomainRow::from_row)
         .collect();
     Ok(BrandingTpl {
         brand: tenant.brand(),
@@ -464,6 +488,27 @@ fn is_valid_domain(d: &str) -> bool {
         })
 }
 
+/// Enregistre un domaine pour un espace. Sauf en mode `trust`, il n'est routé
+/// qu'après vérification DNS (V4) : sinon un administrateur pourrait capter un
+/// domaine qui ne lui appartient pas.
+async fn insert_domain(
+    tx: &deadpool_postgres::Transaction<'_>,
+    state: &AppState,
+    domain: &str,
+    tenant_id: Uuid,
+) -> AppResult<bool> {
+    let verified = state.config.domain_verification == "trust";
+    let token = crate::auth::session::new_token()[..32].to_string();
+    let inserted = tx
+        .execute(
+            "INSERT INTO tenant_domains (domain, tenant_id, verified, verification_token) \
+             VALUES ($1, $2, $3, $4) ON CONFLICT (domain) DO NOTHING",
+            &[&domain, &tenant_id, &verified, &token],
+        )
+        .await?;
+    Ok(inserted == 1)
+}
+
 async fn domain_add(
     State(state): State<AppState>,
     Extension(tenant): Extension<Tenant>,
@@ -482,14 +527,9 @@ async fn domain_add(
         )
         .await;
     }
-    let client = state.pool.get().await?;
-    let inserted = client
-        .execute(
-            "INSERT INTO tenant_domains (domain, tenant_id) VALUES ($1, $2) ON CONFLICT (domain) DO NOTHING",
-            &[&domain, &tenant.id],
-        )
-        .await?;
-    if inserted == 0 {
+    let mut client = state.pool.get().await?;
+    let tx = client.transaction().await?;
+    if !insert_domain(&tx, &state, &domain, tenant.id).await? {
         return branding_tpl(
             &state,
             &tenant,
@@ -499,6 +539,7 @@ async fn domain_add(
         )
         .await;
     }
+    tx.commit().await?;
     db::audit(
         &state.pool,
         tenant.id,
@@ -511,12 +552,85 @@ async fn domain_add(
         &state,
         &tenant,
         &user,
-        Some(format!(
-            "Domaine {domain} ajouté. Faites pointer son DNS (CNAME) vers cette instance."
-        )),
+        Some(format!("Domaine {domain} ajouté. Publiez l'enregistrement TXT indiqué, puis lancez la vérification.")),
         None,
     )
     .await
+}
+
+#[derive(Deserialize)]
+struct VerifyForm {
+    domain: String,
+    #[serde(default)]
+    back: String,
+}
+
+/// Vérifie un domaine de l'espace, ou d'un espace client pour un revendeur.
+async fn domain_verify(
+    State(state): State<AppState>,
+    Extension(tenant): Extension<Tenant>,
+    user: CurrentUser,
+    Form(form): Form<VerifyForm>,
+) -> AppResult<Response> {
+    require_admin(&user, &state)?;
+    let domain = normalize_host(&form.domain);
+    let client = state.pool.get().await?;
+    let row = client
+        .query_opt(
+            "SELECT d.verification_token, d.verified FROM tenant_domains d JOIN tenants t ON t.id = d.tenant_id \
+             WHERE d.domain = $1 AND (t.id = $2 OR ($3 AND t.parent_id = $2))",
+            &[&domain, &tenant.id, &tenant.is_reseller],
+        )
+        .await?
+        .ok_or(AppError::NotFound)?;
+    let token: Option<String> = row.get(0);
+    let already: bool = row.get(1);
+    let ok = already
+        || match token {
+            Some(t) => crate::dns::txt_contains(&domain, &t).await,
+            None => false,
+        };
+    if ok && !already {
+        client
+            .execute(
+                "UPDATE tenant_domains SET verified = TRUE WHERE domain = $1",
+                &[&domain],
+            )
+            .await?;
+        db::audit(
+            &state.pool,
+            tenant.id,
+            Some(user.id),
+            "admin.domain_verified",
+            serde_json::json!({ "domain": domain }),
+        )
+        .await;
+    }
+    let (message, error) = if ok {
+        (
+            Some(format!(
+                "Le domaine {domain} est vérifié et désormais actif."
+            )),
+            None,
+        )
+    } else {
+        (
+            None,
+            Some(format!(
+                "Enregistrement TXT introuvable pour {}. La propagation DNS peut prendre quelques minutes.",
+                crate::dns::challenge_name(&domain)
+            )),
+        )
+    };
+    if form.back == "tenants" && tenant.is_reseller {
+        Ok(tenants_tpl(&state, &tenant, &user, message, error, None)
+            .await?
+            .into_response())
+    } else {
+        Ok(branding_tpl(&state, &tenant, &user, message, error)
+            .await?
+            .into_response())
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -526,8 +640,8 @@ async fn domain_add(
 pub struct ChildTenant {
     pub name: String,
     pub slug: String,
-    pub domain: String,
     pub users: i64,
+    pub domain: Option<DomainRow>,
 }
 
 #[derive(Template)]
@@ -536,6 +650,7 @@ struct TenantsTpl {
     brand: Brand,
     user: Option<UserView>,
     children: Vec<ChildTenant>,
+    created: Option<CreatedCredential>,
     message: Option<String>,
     error: Option<String>,
 }
@@ -546,14 +661,17 @@ async fn tenants_tpl(
     user: &CurrentUser,
     message: Option<String>,
     error: Option<String>,
+    created: Option<CreatedCredential>,
 ) -> AppResult<TenantsTpl> {
     let client = state.pool.get().await?;
     let children = client
         .query(
-            "SELECT t.name, t.slug, \
-                    COALESCE((SELECT domain FROM tenant_domains d WHERE d.tenant_id = t.id ORDER BY created_at LIMIT 1), '') AS domain, \
+            "SELECT t.name, t.slug, d.domain, COALESCE(d.verified, FALSE) AS verified, d.verification_token, \
                     (SELECT count(*) FROM users u WHERE u.tenant_id = t.id) AS users \
-             FROM tenants t WHERE t.parent_id = $1 ORDER BY t.name",
+             FROM tenants t \
+             LEFT JOIN LATERAL (SELECT domain, verified, verification_token FROM tenant_domains \
+                                WHERE tenant_id = t.id ORDER BY created_at LIMIT 1) d ON TRUE \
+             WHERE t.parent_id = $1 ORDER BY t.name",
             &[&tenant.id],
         )
         .await?
@@ -561,14 +679,15 @@ async fn tenants_tpl(
         .map(|r| ChildTenant {
             name: r.get("name"),
             slug: r.get("slug"),
-            domain: r.get("domain"),
             users: r.get("users"),
+            domain: r.get::<_, Option<String>>("domain").map(|_| DomainRow::from_row(r)),
         })
         .collect();
     Ok(TenantsTpl {
         brand: tenant.brand(),
         user: Some(user.view(tenant)),
         children,
+        created,
         message,
         error,
     })
@@ -589,7 +708,7 @@ async fn tenants_page(
 ) -> AppResult<TenantsTpl> {
     require_admin(&user, &state)?;
     require_reseller(&tenant)?;
-    tenants_tpl(&state, &tenant, &user, None, None).await
+    tenants_tpl(&state, &tenant, &user, None, None, None).await
 }
 
 #[derive(Deserialize)]
@@ -597,8 +716,13 @@ struct TenantForm {
     name: String,
     slug: String,
     domain: String,
+    admin_name: String,
+    admin_email: String,
 }
 
+/// Crée un espace client et son premier administrateur. L'espace n'accepte
+/// pas d'inscription libre (V1) : le mot de passe temporaire est affiché une
+/// seule fois au revendeur, qui le transmet au client.
 async fn tenant_create(
     State(state): State<AppState>,
     Extension(tenant): Extension<Tenant>,
@@ -610,6 +734,10 @@ async fn tenant_create(
     let name = form.name.trim();
     let slug = form.slug.trim().to_lowercase();
     let domain = normalize_host(&form.domain);
+    let admin = match parse_user(&form.admin_email, &form.admin_name, "", "admin") {
+        Ok(a) => a,
+        Err(msg) => return tenants_tpl(&state, &tenant, &user, None, Some(msg), None).await,
+    };
     if name.is_empty() || !is_valid_slug(&slug) || !is_valid_domain(&domain) {
         return tenants_tpl(
             &state,
@@ -619,9 +747,13 @@ async fn tenant_create(
             Some(
                 "Nom, identifiant (minuscules, chiffres, tirets) et domaine valides requis.".into(),
             ),
+            None,
         )
         .await;
     }
+    let temporary = password::generate_temporary();
+    let hash = password::hash_async(temporary.clone()).await?;
+
     let mut client = state.pool.get().await?;
     let tx = client.transaction().await?;
     let child = tx
@@ -645,43 +777,50 @@ async fn tenant_create(
             &user,
             None,
             Some("Cet identifiant est déjà pris.".into()),
+            None,
         )
         .await;
     };
     let child_id: Uuid = child.get(0);
-    let inserted = tx
-        .execute(
-            "INSERT INTO tenant_domains (domain, tenant_id) VALUES ($1, $2) ON CONFLICT (domain) DO NOTHING",
-            &[&domain, &child_id],
-        )
-        .await?;
-    if inserted == 0 {
+    if !insert_domain(&tx, &state, &domain, child_id).await? {
         return tenants_tpl(
             &state,
             &tenant,
             &user,
             None,
             Some("Ce domaine est déjà utilisé.".into()),
+            None,
         )
         .await;
     }
+    tx.execute(
+        "INSERT INTO users (tenant_id, email, name, department, role, password_hash) \
+         VALUES ($1, $2, $3, $4, 'admin', $5)",
+        &[
+            &child_id,
+            &admin.email,
+            &admin.name,
+            &admin.department,
+            &hash,
+        ],
+    )
+    .await?;
     tx.commit().await?;
     db::audit(
         &state.pool,
         tenant.id,
         Some(user.id),
         "reseller.tenant_created",
-        serde_json::json!({ "tenant_id": child_id, "slug": slug, "domain": domain }),
+        serde_json::json!({ "tenant_id": child_id, "slug": slug, "domain": domain, "admin": admin.email }),
     )
     .await;
     tenants_tpl(
         &state,
         &tenant,
         &user,
-        Some(format!(
-            "Espace « {name} » créé. Son premier administrateur s'inscrit sur https://{domain}/register."
-        )),
+        Some(format!("Espace « {name} » créé. Vérifiez son domaine, puis transmettez ses identifiants à l'administrateur du client.")),
         None,
+        Some(CreatedCredential { email: admin.email, temporary_password: temporary }),
     )
     .await
 }

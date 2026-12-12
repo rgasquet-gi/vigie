@@ -18,3 +18,5 @@ data:
   SESSION_TTL_HOURS: {{ .Values.config.sessionTtlHours | quote }}
   MAIL_MODE: {{ .Values.config.mailMode | quote }}
   RUST_LOG: {{ .Values.config.logLevel | quote }}
+  TRUST_PROXY_HEADERS: {{ .Values.config.trustProxyHeaders | quote }}
+  DOMAIN_VERIFICATION: {{ .Values.config.domainVerification | quote }}

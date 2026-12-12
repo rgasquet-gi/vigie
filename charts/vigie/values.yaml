@@ -38,6 +38,15 @@ config:
   sessionTtlHours: 12
   mailMode: log
   logLevel: "vigie=info,tower_http=info"
+  # Derrière un Ingress ou une Route, l'adresse du client est lue dans
+  # X-Forwarded-For (limitation des tentatives de connexion par adresse).
+  trustProxyHeaders: true
+  # "dns" : un domaine ajouté depuis l'interface n'est actif qu'après
+  # vérification d'un enregistrement TXT. "trust" : actif immédiatement.
+  domainVerification: dns
+  # Jeton exigé pour créer le premier administrateur (Secret existant, clé BOOTSTRAP_TOKEN).
+  # Recommandé si l'instance est exposée avant d'avoir été configurée.
+  bootstrapTokenSecret: ""
 
 # Variables d'environnement supplémentaires (liste de EnvVar).
 extraEnv: []
