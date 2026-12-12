@@ -22,6 +22,13 @@ o = h[-1] & 15
 print("%06d" % ((struct.unpack(">I", h[o:o + 4])[0] & 0x7fffffff) % 1000000))
 PY
 }
+# Un code TOTP ne sert qu'une fois (anti-rejeu) : avant chaque code, attendre
+# un pas de temps neuf. À appeler hors de $(...) pour conserver LAST_STEP.
+LAST_STEP=0
+next_step() {
+  while [ "$(( $(date +%s) / 30 ))" -le "$LAST_STEP" ]; do sleep 1; done
+  LAST_STEP=$(( $(date +%s) / 30 ))
+}
 get()  { curl -s -b "$JAR" -c "$JAR" "$BASE$1"; }
 post() { curl -s -X POST -b "$JAR" -c "$JAR" -o /dev/null -w '%{http_code} %{redirect_url}' "$BASE$1" "${@:2}"; }
 
@@ -38,6 +45,7 @@ code=$(curl -s -b "$JAR" -o /dev/null -w '%{redirect_url}' "$BASE/dashboard")
 SECRET=$(get /account/mfa | grep -o '<code class="secret">[A-Z2-7]*' | sed 's/.*>//')
 [ -n "$SECRET" ] && pass "secret TOTP affiché" || fail "secret TOTP"
 get /account/mfa >/dev/null
+next_step
 curl -s -b "$JAR" -c "$JAR" "$BASE/account/mfa" -d "code=$(totp "$SECRET")" | grep -q "est activée" && pass "MFA activée" || fail "activation MFA"
 r=$(post /register -d name=X -d email=x@exemple.fr -d password=une-phrase-de-passe-solide); [[ "$r" == 403* ]] && pass "second bootstrap refusé" || fail "bootstrap ($r)"
 
@@ -88,6 +96,7 @@ echo "Déconnexion / reconnexion avec MFA"
 post /logout >/dev/null
 r=$(post /login -d email=admin@exemple.fr -d password=une-phrase-de-passe-solide); [[ "$r" == 303*"/login/mfa" ]] && pass "second facteur demandé" || fail "login ($r)"
 [[ "$(curl -s -b "$JAR" -o /dev/null -w '%{redirect_url}' "$BASE/")" == *"/login/mfa" ]] && pass "accès bloqué avant le code" || fail "accès avant MFA"
+next_step
 r=$(post /login/mfa -d "code=$(totp "$SECRET")"); [[ "$r" == 303* ]] && pass "code accepté" || fail "code MFA ($r)"
 get / | grep -q "Bonjour Admin" && pass "session ouverte" || fail "accueil"
 r=$(curl -s "$BASE/login" -d email=admin@exemple.fr -d password=faux-mot-de-passe-xx); echo "$r" | grep -q "Identifiants incorrects" && pass "mauvais mot de passe refusé" || fail "mauvais mot de passe"

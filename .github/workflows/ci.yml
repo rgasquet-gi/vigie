@@ -48,6 +48,79 @@ jobs:
       - if: failure()
         run: cat vigie.log
 
+  securite:
+    name: securite
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: vigie
+          POSTGRES_PASSWORD: vigie
+          POSTGRES_DB: vigie
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U vigie" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgres://vigie:vigie@localhost:5432/vigie
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Tests d'attaque (audit de décembre 2026)
+        run: |
+          cargo build --locked
+          DEFAULT_TENANT_IS_RESELLER=true DOMAIN_VERIFICATION=dns ./target/debug/vigie > vigie.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
+          BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" scripts/security-test.sh
+      - if: failure()
+        run: cat vigie.log
+
+  deps:
+    name: deps
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vulnérabilités connues et licences des dépendances
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check advisories licenses bans sources
+
+  dast:
+    name: dast
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: vigie
+          POSTGRES_PASSWORD: vigie
+          POSTGRES_DB: vigie
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U vigie" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgres://vigie:vigie@localhost:5432/vigie
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Démarrage de l'application
+        run: |
+          cargo build --locked
+          ./target/debug/vigie > vigie.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
+      - name: Scan dynamique OWASP ZAP (baseline)
+        run: |
+          mkdir -p zap && chmod 777 zap
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://localhost:8080/login -r rapport-zap.html -J rapport-zap.json -I
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-zap
+          path: zap/
+
   helm:
     name: helm
     runs-on: ubuntu-latest
@@ -147,3 +220,10 @@ jobs:
           docker run --rm vigie:ci > out.txt 2>&1 || true
           cat out.txt
           grep -q DATABASE_URL out.txt
+      - name: Vulnérabilités de l'image (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: vigie:ci
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
