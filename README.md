@@ -8,6 +8,8 @@ Vigie aide les organisations à former leurs collaborateurs aux bons réflexes d
 
 > Licence **Apache 2.0** : utilisation, modification et revente libres, y compris dans une offre commerciale propriétaire.
 
+📖 **Documentation : <https://rgasquet-gi.github.io/vigie/>**
+
 ---
 
 ## Fonctionnalités

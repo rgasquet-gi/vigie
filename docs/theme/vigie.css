@@ -1,0 +1,47 @@
+/* Vigie — habillage de la documentation, aux couleurs du site. SPDX-License-Identifier: Apache-2.0 */
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  src: url("../../assets/fonts/atkinson-hyperlegible-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  src: url("../../assets/fonts/atkinson-hyperlegible-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Big Shoulders Display";
+  src: url("../../assets/fonts/big-shoulders-display-latin-800-normal.woff2") format("woff2");
+  font-weight: 800;
+  font-display: swap;
+}
+
+:root {
+  --content-max-width: 760px;
+}
+html { font-family: "Atkinson Hyperlegible", system-ui, sans-serif; }
+.content h1 { font-family: "Big Shoulders Display", "Arial Narrow", sans-serif; font-weight: 800; font-size: 3rem; line-height: 1; }
+.content h2 { margin-top: 2.2em; }
+
+.light {
+  --bg: #EEF3F4;
+  --fg: #12324A;
+  --sidebar-bg: #12324A;
+  --sidebar-fg: #DCE6EC;
+  --sidebar-non-existant: #8FA5B4;
+  --sidebar-active: #F2B800;
+  --sidebar-spacer: #2A4A62;
+  --links: #1F4FA0;
+  --inline-code-color: #12324A;
+  --theme-popup-bg: #fff;
+  --theme-hover: #DCE6EC;
+  --quote-bg: #E2EBEE;
+  --quote-border: #1F4FA0;
+  --table-border-color: #C9D6DD;
+  --table-header-bg: #DCE6EC;
+  --table-alternate-bg: #E6EEF1;
+  --searchbar-bg: #fff;
+}
+.light .menu-bar { border-bottom: 3px solid #12324A; }

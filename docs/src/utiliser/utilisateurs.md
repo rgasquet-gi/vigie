@@ -1,0 +1,32 @@
+# Utilisateurs et import CSV
+
+La page **Administration → Utilisateurs** liste les comptes de l'espace, avec leur service, leur rôle et l'état de leur double authentification.
+
+## Ajouter une personne
+
+Renseignez son e-mail, son nom, son service et son rôle. Vigie génère un **mot de passe temporaire**, affiché une seule fois : transmettez-le par un canal sûr. Les invitations par e-mail remplaceront ce fonctionnement dans une prochaine version.
+
+Le **service** sert à cibler les campagnes et à ventiler le tableau de bord : utilisez les mêmes libellés que votre organigramme.
+
+## Importer un fichier CSV
+
+Collez le contenu du fichier dans le champ d'import. Une ligne par personne :
+
+```
+email;nom;service;role
+alice.martin@exemple.fr;Alice Martin;Finance;learner
+bruno.leroy@exemple.fr;Bruno Leroy;Commercial;learner
+chloe.petit@exemple.fr;Chloé Petit;Ressources humaines;manager
+```
+
+- Le séparateur peut être `;` ou `,`. La ligne d'en-tête est facultative.
+- Le rôle vaut `learner` (collaborateur, par défaut), `manager` (responsable) ou `admin`.
+- Une adresse déjà connue est **mise à jour** (nom, service, rôle) et réactivée si besoin ; son mot de passe ne change pas.
+- Les lignes invalides sont signalées avec leur numéro ; les autres sont importées.
+- Un envoi est limité à 5 000 lignes.
+
+Réimporter régulièrement l'export de votre annuaire tient donc les services à jour. La synchronisation automatique (SCIM, Entra ID, LDAP) est prévue.
+
+## Désactiver un compte
+
+**Désactiver** coupe immédiatement l'accès : les sessions ouvertes sont supprimées. L'historique (progression, résultats de campagnes) est conservé. Vous ne pouvez pas désactiver votre propre compte.

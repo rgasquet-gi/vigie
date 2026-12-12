@@ -1,0 +1,191 @@
+/* Vigie — site de présentation. SPDX-License-Identifier: Apache-2.0 */
+@font-face {
+  font-family: "Big Shoulders Display";
+  src: url("fonts/big-shoulders-display-latin-800-normal.woff2") format("woff2");
+  font-weight: 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  src: url("fonts/atkinson-hyperlegible-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  src: url("fonts/atkinson-hyperlegible-latin-400-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  src: url("fonts/atkinson-hyperlegible-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  --chart: #EEF3F4;    /* fond de carte marine */
+  --depth: #CFE2E4;    /* teinte des hauts-fonds */
+  --ink: #12324A;      /* encre */
+  --flag-blue: #1F4FA0;
+  --signal-red: #C8102E;
+  --signal-yellow: #F2B800;
+  --display: "Big Shoulders Display", "Arial Narrow", sans-serif;
+  --text: "Atkinson Hyperlegible", system-ui, sans-serif;
+  --measure: 66ch;
+  --gutter: clamp(1.25rem, 4vw, 3rem);
+}
+
+* { box-sizing: border-box; }
+html { color-scheme: light; }
+body {
+  margin: 0;
+  background: var(--chart);
+  color: var(--ink);
+  font: 1.0625rem/1.6 var(--text);
+}
+a { color: var(--flag-blue); text-underline-offset: .18em; }
+a:hover { color: var(--ink); }
+:focus-visible { outline: 3px solid var(--signal-yellow); outline-offset: 2px; }
+code, pre { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: .9em; }
+
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: var(--gutter); top: .5rem; background: var(--ink); color: #fff; padding: .4rem .8rem; z-index: 2; }
+
+/* --- En-tête : drisse et pavillons --------------------------------------- */
+.masthead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 0 var(--gutter);
+  flex-wrap: wrap;
+}
+.halyard {
+  display: flex;
+  gap: .35rem;
+  padding: 1.75rem 0 0;
+  position: relative;
+}
+.halyard::before { /* la drisse */
+  content: "";
+  position: absolute;
+  left: -2rem; right: -2rem; top: 1.75rem;
+  height: 2px;
+  background: var(--ink);
+}
+.flag {
+  width: clamp(44px, 7vw, 72px);
+  height: auto;
+  display: block;
+  box-shadow: 0 0 0 1px rgba(18, 50, 74, .25);
+  transform-origin: top center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Un seul moment animé : les pavillons sont hissés l'un après l'autre. */
+  .flag { animation: hoist .7s cubic-bezier(.2, .8, .3, 1) both; }
+  .flag:nth-child(2) { animation-delay: .12s; }
+  .flag:nth-child(3) { animation-delay: .24s; }
+  .flag:nth-child(4) { animation-delay: .36s; }
+  .flag:nth-child(5) { animation-delay: .48s; }
+  @keyframes hoist {
+    from { transform: translateY(-120%) rotate(-4deg); opacity: 0; }
+    to { transform: none; opacity: 1; }
+  }
+}
+.topnav { display: flex; gap: 1.5rem; padding-top: 1.75rem; flex-wrap: wrap; }
+.topnav a { color: var(--ink); font-weight: 700; text-decoration: none; }
+.topnav a:hover { text-decoration: underline; }
+
+/* --- Contenu ---------------------------------------------------------------- */
+main > section { padding: 0 var(--gutter); max-width: 76rem; }
+h1, h2 { font-family: var(--display); font-weight: 800; line-height: .95; margin: 0; }
+h1 {
+  font-size: clamp(5rem, 18vw, 13rem);
+  letter-spacing: -.01em;
+  margin-top: clamp(1.5rem, 5vw, 3rem);
+}
+h2 { font-size: clamp(2.2rem, 5vw, 3.4rem); margin-bottom: 1.25rem; }
+section + section { margin-top: clamp(4rem, 9vw, 7rem); }
+
+.lede { font-size: clamp(1.25rem, 2.2vw, 1.55rem); line-height: 1.45; max-width: 34ch; margin: 1.25rem 0 .75rem; }
+.facts { max-width: var(--measure); margin: 0 0 2rem; }
+
+/* Bloc d'installation */
+.install { position: relative; max-width: 46rem; background: var(--ink); color: #fff; }
+.tablist { display: flex; border-bottom: 1px solid rgba(255, 255, 255, .2); }
+.tablist button {
+  font: 700 1rem var(--text);
+  background: none; color: rgba(255, 255, 255, .7);
+  border: 0; padding: .8rem 1.2rem; cursor: pointer;
+  border-bottom: 3px solid transparent;
+}
+.tablist button[aria-selected="true"] { color: #fff; border-bottom-color: var(--signal-yellow); }
+.install pre { margin: 0; padding: 1.2rem 1.2rem 1.4rem; overflow-x: auto; line-height: 1.55; }
+.copy {
+  position: absolute; top: .45rem; right: .5rem;
+  font: 700 .9rem var(--text);
+  background: var(--chart); color: var(--ink);
+  border: 0; padding: .4rem .8rem; cursor: pointer;
+}
+
+/* Modules : liste de définitions sur deux colonnes */
+.modules dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); gap: 2rem 3.5rem; margin: 0; }
+.modules dl > div { border-left: 4px solid var(--flag-blue); padding-left: 1.1rem; }
+.modules dl > div:nth-child(2) { border-color: var(--signal-red); }
+.modules dl > div:nth-child(3) { border-color: var(--signal-yellow); }
+.modules dl > div:nth-child(4) { border-color: var(--ink); }
+.modules dt { font-weight: 700; font-size: 1.2rem; }
+.modules dd { margin: .3rem 0 0; max-width: 58ch; }
+
+/* Marque blanche : démonstration interactive */
+.whitelabel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 3rem;
+  align-items: center;
+  background: var(--depth);
+  padding-block: clamp(2.5rem, 6vw, 4rem);
+  max-width: none !important;
+}
+.wl-text p { max-width: 52ch; }
+.wl-controls { display: flex; gap: 1.5rem; flex-wrap: wrap; margin-top: 1.5rem; }
+.wl-controls label { display: flex; flex-direction: column; gap: .35rem; font-weight: 700; }
+.wl-controls input { font: 1rem var(--text); padding: .55rem .7rem; border: 2px solid var(--ink); background: #fff; color: var(--ink); }
+.wl-controls input[type="color"] { padding: .15rem; width: 5rem; height: 2.75rem; }
+.wl-preview { margin: 0; }
+.wl-preview figcaption { font-size: .92rem; margin-top: .7rem; }
+.mock { --brand: #1F4FA0; background: #fff; max-width: 26rem; border: 1px solid rgba(18, 50, 74, .2); }
+.mock-bar { border-bottom: 4px solid var(--brand); padding: .9rem 1.1rem; font-weight: 700; }
+.mock-body { padding: 1.4rem 1.1rem 1.6rem; display: flex; flex-direction: column; gap: .7rem; }
+.mock-title { font-weight: 700; font-size: 1.3rem; margin: 0 0 .3rem; }
+.mock-field { border: 1px solid #c9d3dc; padding: .55rem .7rem; color: #6a7a88; font-size: .95rem; }
+.mock-btn { align-self: flex-start; background: var(--brand); color: #fff; padding: .55rem 1.1rem; font-weight: 700; margin-top: .3rem; transition: background-color .25s; }
+
+/* Déploiement */
+.deploy table { border-collapse: collapse; width: 100%; max-width: 56rem; margin-bottom: 1.25rem; }
+.deploy th, .deploy td { text-align: left; vertical-align: top; padding: .8rem 1rem .8rem 0; border-bottom: 1px solid rgba(18, 50, 74, .2); }
+.deploy thead th { font-size: .95rem; border-bottom: 2px solid var(--ink); }
+.deploy tbody th { font-weight: 700; white-space: nowrap; padding-right: 2rem; }
+
+/* Garde-fous : marqués du pavillon « India » (je modifie ma route), en écho au signal */
+.guardrails ul { list-style: none; padding: 0; margin: 0; max-width: 60ch; }
+.guardrails li { padding: .55rem 0 .55rem 2.1rem; position: relative; }
+.guardrails li::before {
+  content: "";
+  position: absolute; left: 0; top: .85rem;
+  width: 1.2rem; height: .8rem;
+  background: radial-gradient(circle, var(--ink) 0 34%, var(--signal-yellow) 35%);
+}
+
+.links { list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; }
+.links a { font-size: 1.15rem; font-weight: 700; }
+
+.footer { padding: 4rem var(--gutter) 3rem; font-size: .92rem; max-width: 70ch; }
+
+@media (max-width: 760px) {
+  .whitelabel { grid-template-columns: 1fr; }
+  .topnav { padding-top: 1rem; }
+}

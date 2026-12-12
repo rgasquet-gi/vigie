@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vigie, la sensibilisation à la cybersécurité sous votre marque</title>
+  <meta name="description" content="Vigie est une plateforme open source (Apache 2.0) de sensibilisation à la cybersécurité : formation, simulations de phishing, boîte à outils et tableau de bord RSSI, en marque blanche.">
+  <link rel="preload" href="assets/fonts/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/site.css">
+  <link rel="icon" href="assets/flag-v.svg" type="image/svg+xml">
+</head>
+<body>
+  <a class="skip" href="#contenu">Aller au contenu</a>
+
+  <header class="masthead">
+    <!-- V I G I E en pavillons du Code international des signaux -->
+    <div class="halyard" role="img" aria-label="Le mot VIGIE épelé en pavillons du Code international des signaux">
+      <svg class="flag" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#fff"/><path d="M0 0 60 40M60 0 0 40" stroke="#C8102E" stroke-width="9"/></svg>
+      <svg class="flag" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#F2B800"/><circle cx="30" cy="20" r="10" fill="#12324A"/></svg>
+      <svg class="flag" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#1F4FA0"/><g fill="#F2B800"><rect width="10" height="40"/><rect x="20" width="10" height="40"/><rect x="40" width="10" height="40"/></g></svg>
+      <svg class="flag" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#F2B800"/><circle cx="30" cy="20" r="10" fill="#12324A"/></svg>
+      <svg class="flag" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="20" fill="#1F4FA0"/><rect y="20" width="60" height="20" fill="#C8102E"/></svg>
+    </div>
+    <nav class="topnav" aria-label="Navigation principale">
+      <a href="docs/">Documentation</a>
+      <a href="https://github.com/rgasquet-gi/vigie">Code source</a>
+      <a href="https://github.com/rgasquet-gi/vigie/releases">Versions</a>
+    </nav>
+  </header>
+
+  <main id="contenu">
+    <section class="hero">
+      <h1>Vigie</h1>
+      <p class="lede">Formez vos équipes aux bons réflexes de sécurité et mesurez leur vigilance, sur une plateforme que vous opérez sous votre propre marque.</p>
+      <p class="facts">Logiciel libre sous licence Apache 2.0. Écrit en Rust. Un binaire, une base PostgreSQL.</p>
+
+      <div class="install" data-tabs>
+        <div class="tablist" role="tablist" aria-label="Méthode d'installation">
+          <button role="tab" aria-selected="true" aria-controls="tab-docker" id="t-docker">Docker</button>
+          <button role="tab" aria-selected="false" aria-controls="tab-helm" id="t-helm" tabindex="-1">Kubernetes</button>
+        </div>
+        <div role="tabpanel" id="tab-docker" aria-labelledby="t-docker">
+<pre><code>git clone https://github.com/rgasquet-gi/vigie.git && cd vigie
+cp .env.example .env
+docker compose up -d</code></pre>
+        </div>
+        <div role="tabpanel" id="tab-helm" aria-labelledby="t-helm" hidden>
+<pre><code>helm install vigie oci://ghcr.io/rgasquet-gi/charts/vigie \
+  -n vigie --create-namespace \
+  --set ingress.enabled=true \
+  --set ingress.hosts[0].host=vigie.example.com</code></pre>
+        </div>
+        <button class="copy" type="button">Copier</button>
+      </div>
+    </section>
+
+    <section class="modules" aria-labelledby="h-modules">
+      <h2 id="h-modules">Ce que vos collaborateurs y trouvent</h2>
+      <dl>
+        <div>
+          <dt>Formation</dt>
+          <dd>Des modules de dix minutes : reconnaître un phishing, gérer ses mots de passe, la double authentification, le télétravail, signaler un incident. Chaque module se termine par un quiz corrigé et expliqué.</dd>
+        </div>
+        <div>
+          <dt>Simulations de phishing</dt>
+          <dd>Des campagnes ciblées par service. Qui ouvre, qui clique, qui signale. Une personne qui clique apprend aussitôt que c'était un exercice et reçoit le module qui correspond.</dd>
+        </div>
+        <div>
+          <dt>Boîte à outils</dt>
+          <dd>Procédures imprimables, guides, ressources officielles, et deux outils qui tournent dans le navigateur : un testeur de mot de passe et un analyseur de lien.</dd>
+        </div>
+        <div>
+          <dt>Tableau de bord RSSI</dt>
+          <dd>Un score de risque par service qui combine clics, formation, quiz et signalements. Export CSV pour vos rapports de conformité.</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="whitelabel" aria-labelledby="h-wl">
+      <div class="wl-text">
+        <h2 id="h-wl">Votre marque, pas la nôtre</h2>
+        <p>Chaque client dispose de son espace, de son domaine, de son logo et de ses couleurs. Vous êtes intégrateur ou MSP ? Un espace revendeur crée et gère les espaces de vos clients depuis la même instance.</p>
+        <form class="wl-controls" onsubmit="return false">
+          <label>Nom de l'espace <input id="wl-name" value="Acme Sécurité" maxlength="28"></label>
+          <label>Couleur <input id="wl-color" type="color" value="#1F4FA0"></label>
+        </form>
+      </div>
+      <figure class="wl-preview" aria-label="Aperçu de l'écran de connexion d'un espace">
+        <div class="mock" id="wl-mock">
+          <div class="mock-bar"><span id="wl-mock-name">Acme Sécurité</span></div>
+          <div class="mock-body">
+            <p class="mock-title">Connexion</p>
+            <span class="mock-field">Adresse e-mail</span>
+            <span class="mock-field">Mot de passe</span>
+            <span class="mock-btn">Se connecter</span>
+          </div>
+        </div>
+        <figcaption>L'écran de connexion d'un espace, avec les réglages ci-contre.</figcaption>
+      </figure>
+    </section>
+
+    <section class="deploy" aria-labelledby="h-deploy">
+      <h2 id="h-deploy">Là où vous l'hébergez</h2>
+      <table>
+        <thead><tr><th scope="col">Plateforme</th><th scope="col">Ce qui est prévu</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Docker Compose</th><td>Un serveur, une commande. L'espace par défaut est créé au premier démarrage.</td></tr>
+          <tr><th scope="row">Kubernetes</th><td>Chart Helm publié en OCI, Ingress, PodDisruptionBudget, autoscaling.</td></tr>
+          <tr><th scope="row">k3s</th><td>Ingress Traefik et stockage local-path, images arm64 pour les petites machines.</td></tr>
+          <tr><th scope="row">RKE2</th><td>Ingress nginx, compatible avec les Pod Security Standards « restricted ».</td></tr>
+          <tr><th scope="row">OpenShift</th><td>SCC restricted-v2 sans privilège ni UID fixe, Route native.</td></tr>
+        </tbody>
+      </table>
+      <p>Les images amd64 et arm64 sont publiées sur <code>ghcr.io/rgasquet-gi/vigie</code> et signées avec Sigstore.</p>
+    </section>
+
+    <section class="guardrails" aria-labelledby="h-guard">
+      <h2 id="h-guard">Des simulations qui forment, sans piéger</h2>
+      <ul>
+        <li>Seuls les collaborateurs de l'espace peuvent être ciblés, jamais une adresse libre.</li>
+        <li>La page vue après un clic révèle l'exercice. Elle ne contient aucun formulaire et ne collecte rien.</li>
+        <li>Seuls les administrateurs avec double authentification lancent une campagne, et chaque lancement est journalisé.</li>
+        <li>Les modèles fournis sont génériques et n'imitent aucune marque réelle.</li>
+      </ul>
+    </section>
+
+    <section class="next" aria-labelledby="h-next">
+      <h2 id="h-next">Pour aller plus loin</h2>
+      <ul class="links">
+        <li><a href="docs/demarrer/docker.html">Essayer en cinq minutes avec Docker</a></li>
+        <li><a href="docs/demarrer/kubernetes.html">Installer sur Kubernetes, k3s, RKE2 ou OpenShift</a></li>
+        <li><a href="docs/utiliser/premiers-pas.html">Guide de l'administrateur</a></li>
+        <li><a href="https://github.com/rgasquet-gi/vigie/blob/main/CONTRIBUTING.md">Contribuer au projet</a></li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>Vigie est distribué sous licence Apache 2.0. Polices Atkinson Hyperlegible et Big Shoulders Display sous licence SIL OFL, servies depuis ce site : aucune ressource tierce n'est chargée.</p>
+  </footer>
+
+  <script src="assets/site.js" defer></script>
+</body>
+</html>
