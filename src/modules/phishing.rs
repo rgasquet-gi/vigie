@@ -26,6 +26,7 @@ use crate::{
     db,
     error::{html_escape, AppResult},
     mailer,
+    modules::gamification::{self, points},
     state::AppState,
     tenant::{self, Tenant, TENANT_COLS},
     views::{Brand, UserView},
@@ -615,6 +616,30 @@ async fn track_report(
 ) -> AppResult<LandingTpl> {
     let tpl = landing(&state, &token, true).await?;
     record(&state, &token, "reported").await?;
+    // Le bon réflexe est récompensé (le clic, lui, n'est jamais pénalisé).
+    let client = state.pool.get().await?;
+    if let Some(row) = client
+        .query_opt(
+            "SELECT pt.id, pt.user_id, c.tenant_id FROM phishing_targets pt \
+             JOIN phishing_campaigns c ON c.id = pt.campaign_id \
+             WHERE pt.token = $1 AND pt.reported_at IS NOT NULL",
+            &[&token],
+        )
+        .await?
+    {
+        let target: Uuid = row.get(0);
+        let (user_id, tenant_id): (Uuid, Uuid) = (row.get(1), row.get(2));
+        gamification::award(
+            &state.pool,
+            user_id,
+            tenant_id,
+            "signalement",
+            &target.to_string(),
+            points::SIGNALEMENT,
+        )
+        .await?;
+        gamification::evaluate_badges(&state.pool, user_id, tenant_id).await?;
+    }
     Ok(tpl)
 }
 

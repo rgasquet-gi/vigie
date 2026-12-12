@@ -16,7 +16,8 @@ Vigie aide les organisations à former leurs collaborateurs aux bons réflexes d
 
 | Module | Contenu |
 |---|---|
-| **Auto-formation** | Cours courts, quiz notés avec explications et seuil de réussite (80 %), suivi de progression. Catalogue partagé en français fourni : phishing, mots de passe, MFA, sécurité au quotidien, signalement. |
+| **Auto-formation** | 9 modules courts en français avec animations : phishing, mots de passe, MFA, télétravail, signalement, fraude au président, QR codes et SMS, deepfakes, données personnelles. Quiz corrigés et expliqués. |
+| **Exercices et gamification** | Exercices interactifs (repérer les indices, vrai ou faux, mises en situation), points, grades, badges et défi anonyme entre services. Aucune pénalité. |
 | **Simulations de phishing** | Campagnes de sensibilisation interne : modèles, ciblage par service, suivi des ouvertures, clics et signalements, page pédagogique immédiate avec renvoi vers le module de formation adapté. |
 | **Boîte à outils** | Guides, procédures imprimables, ressources externes (Cybermalveillance.gouv.fr, ANSSI), plus deux outils exécutés dans le navigateur : testeur de mot de passe et analyseur de lien. |
 | **Tableau de bord RSSI** | Indicateurs par service (formation, quiz, clics, signalements), score de risque de 0 à 100, export CSV. |

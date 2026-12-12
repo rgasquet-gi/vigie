@@ -1,0 +1,9 @@
+{% if !rewards.is_empty() %}
+<div class="rewards" role="status">
+  <p class="rewards-title">Bien joué !</p>
+  <ul>
+    {% for r in rewards %}<li><strong>+{{ r.points }}</strong> {{ r.label }}</li>{% endfor %}
+  </ul>
+  <a href="/progression">Voir ma progression</a>
+</div>
+{% endif %}

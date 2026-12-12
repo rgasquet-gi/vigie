@@ -11,6 +11,8 @@
   <div class="alert warn" role="status">{{ score }} % de bonnes réponses : il en faut {{ threshold }} % pour valider. Relisez le module et réessayez.</div>
   {% endif %}
 
+  {% include "partials/rewards.html" %}
+
   <div class="panel quiz">
     {% for item in items %}
     <fieldset>

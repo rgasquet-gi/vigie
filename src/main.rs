@@ -21,7 +21,7 @@ use tower_http::{services::ServeDir, trace::TraceLayer};
 use tracing_subscriber::EnvFilter;
 
 pub use error::AppError;
-use modules::{admin, dashboard, phishing, toolkit, training};
+use modules::{admin, dashboard, exercises, gamification, phishing, toolkit, training};
 use state::AppState;
 
 #[tokio::main]
@@ -126,6 +126,8 @@ fn router(state: AppState) -> Router {
         .route("/brand.css", get(views::brand_css))
         .merge(auth::routes())
         .merge(training::routes())
+        .merge(exercises::routes())
+        .merge(gamification::routes())
         .merge(phishing::routes())
         .merge(toolkit::routes())
         .merge(dashboard::routes())

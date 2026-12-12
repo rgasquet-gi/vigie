@@ -8,7 +8,8 @@ Elle est conçue pour être **opérée sous votre propre marque** : un intégrat
 
 | Module | Pour qui | Ce qu'il apporte |
 |---|---|---|
-| Formation | Tous les collaborateurs | Modules courts, quiz corrigés et expliqués, suivi de progression |
+| Formation | Tous les collaborateurs | 9 modules courts avec animations, exercices interactifs, quiz corrigés et expliqués |
+| Progression | Tous les collaborateurs | Points, grades, badges et défi anonyme entre services, sans aucune pénalité |
 | Simulations de phishing | Administrateurs | Campagnes ciblées par service, suivi des ouvertures, clics et signalements, page pédagogique immédiate |
 | Boîte à outils | Tous les collaborateurs | Guides, procédures, ressources officielles, testeur de mot de passe et analyseur de lien |
 | Tableau de bord | Responsables et administrateurs | Indicateurs et score de risque par service, export CSV |

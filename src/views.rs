@@ -12,7 +12,10 @@ use axum::{
 use crate::{
     auth::CurrentUser,
     error::AppResult,
-    modules::training::{self, CourseCard},
+    modules::{
+        gamification,
+        training::{self, CourseCard},
+    },
     state::AppState,
     tenant::{is_hex_color, Tenant},
 };
@@ -60,6 +63,8 @@ pub struct HomeTpl {
     pub courses: Vec<CourseCard>,
     pub completed: usize,
     pub next: Option<CourseCard>,
+    pub points: i64,
+    pub level: gamification::Level,
 }
 
 pub async fn home(
@@ -70,7 +75,10 @@ pub async fn home(
     let courses = training::course_cards(&state, &tenant, &user).await?;
     let completed = courses.iter().filter(|c| c.done).count();
     let next = courses.iter().find(|c| !c.done).cloned();
+    let points = gamification::total_points(&state.pool, user.id).await?;
     Ok(HomeTpl {
+        level: gamification::level(points),
+        points,
         brand: tenant.brand(),
         mfa_warning: user.is_manager_or_admin() && !user.totp_enabled,
         department: user.department.clone(),

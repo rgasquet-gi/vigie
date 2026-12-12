@@ -30,7 +30,8 @@
       <h2 id="h-progress" class="eyebrow">Votre parcours</h2>
       <p><span class="big-number">{{ completed }}</span> modules validés sur {{ courses.len() }}</p>
       <progress value="{{ completed }}" max="{{ courses.len() }}" aria-label="Modules validés">{{ completed }} sur {{ courses.len() }}</progress>
-      <p class="small muted">Il faut 80 % de bonnes réponses au quiz pour valider un module.</p>
+      <p class="level-line">Grade : <strong>{{ level.name }}</strong>, {{ points }} points</p>
+      <a href="/progression">Voir ma progression et mes badges</a>
     </section>
   </div>
 

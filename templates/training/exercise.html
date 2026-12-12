@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block nav_training %}aria-current="page"{% endblock %}
+{% block content %}
+<div class="page narrow">
+  <a class="back" href="/training/{{ course_id }}">Retour au module « {{ course_title }} »</a>
+  <p class="small muted">Exercice, {{ kind_label }}</p>
+  <h1>{{ title }}</h1>
+  <p class="lede">{{ intro }}</p>
+
+  {% if submitted %}
+    <div class="alert {% if score == 100 %}success{% else %}warn{% endif %}" role="status">
+      {% if score == 100 %}Parfait : {{ score }} %.{% else %}Score : {{ score }} %. Relisez les explications et retentez votre chance.{% endif %}
+    </div>
+    {% include "partials/rewards.html" %}
+  {% endif %}
+
+  {% if kind == "spot" %}
+  <form method="post" class="panel spot">
+    <p class="small muted">{{ clue_count }} indices à trouver. Une fausse alerte annule un indice trouvé.</p>
+    <div class="mail-mock">
+      {% for row in spot_rows %}
+      <div class="mail-row{% if row.label.is_none() %} body{% endif %}">
+        {% if let Some(l) = row.label %}<span class="mail-label">{{ l }} :</span>{% endif %}
+        {% for p in row.parts %}
+          {% if submitted %}
+          <span class="part {{ p.state }}">{{ p.text }}</span>
+          {% else %}
+          <label class="part"><input type="checkbox" name="part_{{ p.id }}"><span>{{ p.text }}</span></label>
+          {% endif %}
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+    {% if submitted %}
+    <ul class="explanations">
+      {% for row in spot_rows %}{% for p in row.parts %}
+        {% if p.state == "found" %}<li class="found"><strong>Trouvé</strong> « {{ p.text }} » : {{ p.why }}</li>
+        {% else if p.state == "missed" %}<li class="missed"><strong>Manqué</strong> « {{ p.text }} » : {{ p.why }}</li>
+        {% else if p.state == "false-positive" %}<li class="false-positive"><strong>Fausse alerte</strong> « {{ p.text }} » : {{ p.why }}</li>
+        {% endif %}
+      {% endfor %}{% endfor %}
+    </ul>
+    <div class="actions"><a class="btn ghost" href="/training/{{ course_id }}/exercises/{{ id }}">Recommencer</a><a class="btn" href="/training/{{ course_id }}">Continuer le module</a></div>
+    {% else %}
+    <div class="actions"><button class="btn">Valider</button></div>
+    {% endif %}
+  </form>
+
+  {% else if kind == "truefalse" %}
+  <form method="post" class="panel quiz">
+    {% for it in tf_items %}
+    <fieldset>
+      <legend>{{ loop.index }}. {{ it.statement }}</legend>
+      {% if it.answered %}
+        <p class="tf-result {% if it.ok %}ok{% else %}ko{% endif %}"><strong>{% if it.ok %}Exact{% else %}Raté{% endif %}</strong> : c'est {{ it.answer_label|lower }}. <span class="muted">Votre réponse : {% if it.chose_true %}vrai{% else if it.chose_false %}faux{% else %}aucune{% endif %}.</span></p>
+        <p class="explanation">{{ it.why }}</p>
+      {% else %}
+        <div class="tf-options">
+          <label class="option"><input type="radio" name="tf_{{ it.id }}" value="vrai" required><span>Vrai</span></label>
+          <label class="option"><input type="radio" name="tf_{{ it.id }}" value="faux" required><span>Faux</span></label>
+        </div>
+      {% endif %}
+    </fieldset>
+    {% endfor %}
+    {% if submitted %}
+    <div class="actions"><a class="btn ghost" href="/training/{{ course_id }}/exercises/{{ id }}">Recommencer</a><a class="btn" href="/training/{{ course_id }}">Continuer le module</a></div>
+    {% else %}
+    <div class="actions"><button class="btn">Valider</button></div>
+    {% endif %}
+  </form>
+
+  {% else %}
+  <div class="scenario">
+    {% for step in history %}
+    <div class="scene past">
+      <p>{{ step.text }}</p>
+      <p class="choice-made">Votre choix : <strong>{{ step.choice }}</strong></p>
+      <p class="feedback {% if step.good %}ok{% else %}ko{% endif %}">{{ step.feedback }}</p>
+    </div>
+    {% endfor %}
+    <div class="scene current panel">
+      <p class="scene-text">{{ node_text }}</p>
+      {% if !finished %}
+      <form method="post" class="choices">
+        <input type="hidden" name="path" value="{{ path }}">
+        {% for c in choices %}<button class="btn ghost choice" name="choice" value="{{ c.index }}">{{ c.label }}</button>{% endfor %}
+      </form>
+      {% else %}
+      <div class="actions"><a class="btn ghost" href="/training/{{ course_id }}/exercises/{{ id }}">Rejouer</a><a class="btn" href="/training/{{ course_id }}">Continuer le module</a></div>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
