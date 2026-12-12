@@ -1,0 +1,159 @@
+# Valeurs par défaut du chart Vigie.
+# Compatible Kubernetes, k3s, RKE2 et OpenShift (SCC restricted-v2).
+
+global:
+  # OpenShift : "auto" (détection de l'API route.openshift.io), "true" ou "false".
+  # Sous OpenShift, les UID/GID fixes sont retirés : la plateforme les attribue.
+  openshift: auto
+
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  registry: ghcr.io
+  repository: rgasquet-gi/vigie
+  # Par défaut : appVersion du chart.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+replicaCount: 1
+
+# Configuration applicative (voir .env.example pour le détail de chaque variable).
+config:
+  # URL publique utilisée dans les e-mails. Par défaut : https://<premier hôte Ingress/Route>.
+  publicBaseUrl: ""
+  # Cookies « Secure » : à laisser à true derrière HTTPS.
+  secureCookies: true
+  defaultTenant:
+    slug: default
+    name: Vigie
+    # Domaines de l'espace par défaut. Les hôtes Ingress et Route y sont ajoutés automatiquement.
+    domains: []
+    isReseller: false
+  # true : un domaine inconnu renvoie 404 (recommandé en SaaS multi-clients).
+  strictTenantDomains: false
+  requireMfaForPrivileged: true
+  sessionTtlHours: 12
+  mailMode: log
+  logLevel: "vigie=info,tower_http=info"
+
+# Variables d'environnement supplémentaires (liste de EnvVar).
+extraEnv: []
+
+# Base de données externe (recommandé en production : CloudNativePG, base managée…).
+# Priorité : existingSecret > url > postgresql.enabled.
+database:
+  # Secret existant contenant l'URL de connexion complète.
+  existingSecret: ""
+  existingSecretKey: DATABASE_URL
+  # URL en clair (stockée dans un Secret géré par le chart).
+  url: ""
+
+# PostgreSQL embarqué (StatefulSet mono-instance) : pratique pour évaluer,
+# déconseillé en production (pas de haute disponibilité ni de sauvegarde).
+postgresql:
+  enabled: true
+  image:
+    registry: docker.io
+    repository: library/postgres
+    tag: "16"
+    pullPolicy: IfNotPresent
+  auth:
+    username: vigie
+    database: vigie
+    # Vide : un mot de passe aléatoire est généré puis conservé lors des mises à jour.
+    password: ""
+    # Secret existant avec la clé « password ».
+    existingSecret: ""
+  persistence:
+    enabled: true
+    size: 8Gi
+    # Vide : StorageClass par défaut du cluster (local-path sur k3s, par exemple).
+    storageClass: ""
+    accessModes:
+      - ReadWriteOnce
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+  # UID/GID de l'image postgres (Debian). Ignorés sous OpenShift.
+  uid: 999
+
+service:
+  type: ClusterIP
+  port: 80
+
+# Ingress (k8s, RKE2 : nginx ; k3s : traefik ; etc.).
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: vigie.example.com
+  tls: []
+  #  - secretName: vigie-tls
+  #    hosts:
+  #      - vigie.example.com
+
+# Route OpenShift (alternative à l'Ingress).
+route:
+  enabled: false
+  host: ""
+  annotations: {}
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+podAnnotations: {}
+podLabels: {}
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 256Mi
+
+# UID de l'image Vigie. Ignoré sous OpenShift.
+uid: 10001
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints: []
+
+podDisruptionBudget:
+  # Créé seulement si replicaCount > 1.
+  enabled: true
+  minAvailable: 1
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 75
+
+networkPolicy:
+  # Restreint l'accès au PostgreSQL embarqué aux seuls pods Vigie.
+  enabled: false

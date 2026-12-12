@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "vigie.fullname" . }}
+  labels:
+    {{- include "vigie.labels" . | nindent 4 }}
+data:
+  BIND_ADDR: "0.0.0.0:8080"
+  STATIC_DIR: "/app/static"
+  PUBLIC_BASE_URL: {{ include "vigie.publicBaseUrl" . | quote }}
+  SECURE_COOKIES: {{ .Values.config.secureCookies | quote }}
+  DEFAULT_TENANT_SLUG: {{ .Values.config.defaultTenant.slug | quote }}
+  DEFAULT_TENANT_NAME: {{ .Values.config.defaultTenant.name | quote }}
+  DEFAULT_TENANT_DOMAINS: {{ include "vigie.tenantDomains" . | quote }}
+  DEFAULT_TENANT_IS_RESELLER: {{ .Values.config.defaultTenant.isReseller | quote }}
+  STRICT_TENANT_DOMAINS: {{ .Values.config.strictTenantDomains | quote }}
+  REQUIRE_MFA_FOR_PRIVILEGED: {{ .Values.config.requireMfaForPrivileged | quote }}
+  SESSION_TTL_HOURS: {{ .Values.config.sessionTtlHours | quote }}
+  MAIL_MODE: {{ .Values.config.mailMode | quote }}
+  RUST_LOG: {{ .Values.config.logLevel | quote }}
