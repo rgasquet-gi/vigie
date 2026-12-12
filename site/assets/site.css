@@ -29,7 +29,7 @@
   --chart: #EEF3F4;    /* fond de carte marine */
   --depth: #CFE2E4;    /* teinte des hauts-fonds */
   --ink: #12324A;      /* encre */
-  --flag-blue: #1F4FA0;
+  --blue: #1F4FA0;
   --signal-red: #C8102E;
   --signal-yellow: #F2B800;
   --display: "Big Shoulders Display", "Arial Narrow", sans-serif;
@@ -46,7 +46,7 @@ body {
   color: var(--ink);
   font: 1.0625rem/1.6 var(--text);
 }
-a { color: var(--flag-blue); text-underline-offset: .18em; }
+a { color: var(--blue); text-underline-offset: .18em; }
 a:hover { color: var(--ink); }
 :focus-visible { outline: 3px solid var(--signal-yellow); outline-offset: 2px; }
 code, pre { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: .9em; }
@@ -54,48 +54,24 @@ code, pre { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monosp
 .skip { position: absolute; left: -999px; }
 .skip:focus { left: var(--gutter); top: .5rem; background: var(--ink); color: #fff; padding: .4rem .8rem; z-index: 2; }
 
-/* --- En-tête : drisse et pavillons --------------------------------------- */
+/* --- En-tête : logo ------------------------------------------------------ */
 .masthead {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 2rem;
-  padding: 0 var(--gutter);
+  padding: 1.5rem var(--gutter) 0;
   flex-wrap: wrap;
 }
-.halyard {
-  display: flex;
-  gap: .35rem;
-  padding: 1.75rem 0 0;
-  position: relative;
-}
-.halyard::before { /* la drisse */
-  content: "";
-  position: absolute;
-  left: -2rem; right: -2rem; top: 1.75rem;
-  height: 2px;
-  background: var(--ink);
-}
-.flag {
-  width: clamp(44px, 7vw, 72px);
-  height: auto;
-  display: block;
-  box-shadow: 0 0 0 1px rgba(18, 50, 74, .25);
-  transform-origin: top center;
-}
+.brand { display: flex; align-items: center; gap: .6rem; color: var(--ink); text-decoration: none; }
+.logo { width: 44px; height: 44px; display: block; }
+.wordmark { font-family: var(--display); font-weight: 800; font-size: 2rem; line-height: 1; letter-spacing: .01em; }
 @media (prefers-reduced-motion: no-preference) {
-  /* Un seul moment animé : les pavillons sont hissés l'un après l'autre. */
-  .flag { animation: hoist .7s cubic-bezier(.2, .8, .3, 1) both; }
-  .flag:nth-child(2) { animation-delay: .12s; }
-  .flag:nth-child(3) { animation-delay: .24s; }
-  .flag:nth-child(4) { animation-delay: .36s; }
-  .flag:nth-child(5) { animation-delay: .48s; }
-  @keyframes hoist {
-    from { transform: translateY(-120%) rotate(-4deg); opacity: 0; }
-    to { transform: none; opacity: 1; }
-  }
+  /* Un seul moment animé : la vigie apparaît en haut du mât. */
+  .lookout { transform-box: fill-box; transform-origin: center; animation: lookout .8s cubic-bezier(.2, .8, .3, 1.4) .2s both; }
+  @keyframes lookout { from { transform: scale(0); } to { transform: scale(1); } }
 }
-.topnav { display: flex; gap: 1.5rem; padding-top: 1.75rem; flex-wrap: wrap; }
+.topnav { display: flex; gap: 1.5rem; flex-wrap: wrap; }
 .topnav a { color: var(--ink); font-weight: 700; text-decoration: none; }
 .topnav a:hover { text-decoration: underline; }
 
@@ -133,7 +109,7 @@ section + section { margin-top: clamp(4rem, 9vw, 7rem); }
 
 /* Modules : liste de définitions sur deux colonnes */
 .modules dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); gap: 2rem 3.5rem; margin: 0; }
-.modules dl > div { border-left: 4px solid var(--flag-blue); padding-left: 1.1rem; }
+.modules dl > div { border-left: 4px solid var(--blue); padding-left: 1.1rem; }
 .modules dl > div:nth-child(2) { border-color: var(--signal-red); }
 .modules dl > div:nth-child(3) { border-color: var(--signal-yellow); }
 .modules dl > div:nth-child(4) { border-color: var(--ink); }
@@ -170,14 +146,15 @@ section + section { margin-top: clamp(4rem, 9vw, 7rem); }
 .deploy thead th { font-size: .95rem; border-bottom: 2px solid var(--ink); }
 .deploy tbody th { font-weight: 700; white-space: nowrap; padding-right: 2rem; }
 
-/* Garde-fous : marqués du pavillon « India » (je modifie ma route), en écho au signal */
+/* Garde-fous : puce sobre aux couleurs du logo */
 .guardrails ul { list-style: none; padding: 0; margin: 0; max-width: 60ch; }
-.guardrails li { padding: .55rem 0 .55rem 2.1rem; position: relative; }
+.guardrails li { padding: .55rem 0 .55rem 1.6rem; position: relative; }
 .guardrails li::before {
   content: "";
-  position: absolute; left: 0; top: .85rem;
-  width: 1.2rem; height: .8rem;
-  background: radial-gradient(circle, var(--ink) 0 34%, var(--signal-yellow) 35%);
+  position: absolute; left: 0; top: 1.05rem;
+  width: .6rem; height: .6rem; border-radius: 50%;
+  background: var(--signal-yellow);
+  box-shadow: 0 0 0 2px var(--ink);
 }
 
 .links { list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; }
@@ -187,5 +164,4 @@ section + section { margin-top: clamp(4rem, 9vw, 7rem); }
 
 @media (max-width: 760px) {
   .whitelabel { grid-template-columns: 1fr; }
-  .topnav { padding-top: 1rem; }
 }

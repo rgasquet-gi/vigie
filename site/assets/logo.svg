@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="Vigie">
+  <!-- Un mât, son nid-de-pie, et la vigie qui guette. -->
+  <circle cx="24" cy="8" r="5" fill="#F2B800"/>
+  <path d="M13 16h22l-4.5 9h-13z" fill="#12324A"/>
+  <rect x="22" y="25" width="4" height="21" rx="2" fill="#12324A"/>
+</svg>

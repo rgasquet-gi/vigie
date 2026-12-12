@@ -1,3 +1,5 @@
+<p align="center"><img src="site/assets/logo.svg" alt="" width="72"></p>
+
 # Vigie
 
 **Plateforme open source et en marque blanche de sensibilisation à la cybersécurité.**
