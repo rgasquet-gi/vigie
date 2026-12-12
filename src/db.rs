@@ -20,8 +20,24 @@ pub fn connect(database_url: &str) -> anyhow::Result<Pool> {
     Ok(cfg.create_pool(Some(Runtime::Tokio1), NoTls)?)
 }
 
+/// Clé du verrou consultatif qui sérialise les migrations entre réplicas.
+const MIGRATION_LOCK_KEY: i64 = 0x5649_4749_4500; // « VIGIE »
+
 pub async fn migrate(pool: &Pool) -> anyhow::Result<()> {
     let mut client = pool.get().await?;
+    // Plusieurs réplicas peuvent démarrer en même temps (Kubernetes) :
+    // un seul applique les migrations, les autres attendent le verrou.
+    client
+        .execute("SELECT pg_advisory_lock($1)", &[&MIGRATION_LOCK_KEY])
+        .await?;
+    let result = apply_migrations(&mut client).await;
+    client
+        .execute("SELECT pg_advisory_unlock($1)", &[&MIGRATION_LOCK_KEY])
+        .await?;
+    result
+}
+
+async fn apply_migrations(client: &mut deadpool_postgres::Object) -> anyhow::Result<()> {
     client
         .batch_execute(
             "CREATE TABLE IF NOT EXISTS schema_migrations (
