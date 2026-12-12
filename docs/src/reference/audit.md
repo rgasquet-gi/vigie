@@ -99,7 +99,7 @@ Ces attaques ont été tentées sans succès, et sont rejouées à chaque pull r
 |---|---|
 | `securite` | Les attaques de cet audit et les contrôles conformes (`scripts/security-test.sh`) |
 | `deps` | Vulnérabilités connues (base RustSec) et licences des dépendances, avec cargo-deny |
-| `docker` | Vulnérabilités critiques et élevées de l'image, avec Trivy |
+| `docker` | Vulnérabilités critiques et élevées corrigibles de l'image, avec Trivy (bloquant) |
 | `dast` | Scan dynamique OWASP ZAP (baseline), rapport joint à chaque exécution |
 
 ## Scan dynamique OWASP ZAP
@@ -113,6 +113,10 @@ Le scan « baseline » de ZAP, lancé contre l'application corrigée, donne **63
 | Absence de jeton anti-CSRF (10202) | La protection repose sur `Sec-Fetch-Site` et `Origin`, défense recommandée par l'OWASP que ZAP ne détecte pas ; elle est vérifiée par les tests d'attaque | Acceptée |
 | Joker dans la CSP (10055) | `img-src https:` permet les logos hébergés ailleurs | Acceptée jusqu'à l'hébergement des logos dans Vigie |
 | En-tête COEP absent (90004) | — | Corrigée : `Cross-Origin-Embedder-Policy: credentialless` |
+
+## Analyse de l'image (Trivy)
+
+Le premier scan de l'image a relevé **16 vulnérabilités de gravité élevée**, toutes dans les paquets de l'image de base Debian (glibc, zlib, zstd, PAM, util-linux) et non dans Vigie. Plutôt que de seulement mettre ces paquets à jour, l'image d'exécution est passée sur **distroless** : elle ne contient plus que la glibc et les certificats, sans shell ni gestionnaire de paquets. Une sous-commande `vigie healthcheck` remplace les sondes qui utilisaient un shell. Le scan est exécuté à chaque pull request et bloque toute vulnérabilité critique ou élevée corrigible.
 
 ## Risques résiduels
 

@@ -26,6 +26,17 @@ use state::AppState;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    // `vigie healthcheck [URL]` : sonde de santé utilisable sans shell
+    // (image distroless, HEALTHCHECK Docker, test Helm).
+    let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(String::as_str) == Some("healthcheck") {
+        let url = args
+            .get(2)
+            .map(String::as_str)
+            .unwrap_or("http://127.0.0.1:8080/health");
+        std::process::exit(if healthcheck(url).await { 0 } else { 1 });
+    }
+
     dotenvy::dotenv().ok();
     tracing_subscriber::fmt()
         .with_env_filter(
@@ -55,6 +66,57 @@ async fn main() -> anyhow::Result<()> {
     )
     .await?;
     Ok(())
+}
+
+/// Requête HTTP minimale : `http://hôte[:port]/chemin` doit répondre `ok`.
+async fn healthcheck(url: &str) -> bool {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let Some(rest) = url.strip_prefix("http://") else {
+        eprintln!("seules les URL http:// sont prises en charge");
+        return false;
+    };
+    let (authority, path) = rest
+        .split_once('/')
+        .map(|(a, p)| (a, format!("/{p}")))
+        .unwrap_or((rest, "/".into()));
+    let addr = if authority.contains(':') {
+        authority.to_string()
+    } else {
+        format!("{authority}:80")
+    };
+    let attempt = async {
+        let mut stream = tokio::net::TcpStream::connect(&addr).await?;
+        let request =
+            format!("GET {path} HTTP/1.0\r\nHost: {authority}\r\nConnection: close\r\n\r\n");
+        stream.write_all(request.as_bytes()).await?;
+        let mut response = Vec::new();
+        stream.read_to_end(&mut response).await?;
+        anyhow::Ok(String::from_utf8_lossy(&response).into_owned())
+    };
+    match tokio::time::timeout(std::time::Duration::from_secs(3), attempt).await {
+        Ok(Ok(response)) => {
+            let healthy = response.starts_with("HTTP/1.")
+                && response.contains(" 200 ")
+                && response.ends_with("ok");
+            println!(
+                "{}",
+                if healthy {
+                    "Vigie répond"
+                } else {
+                    "réponse inattendue"
+                }
+            );
+            healthy
+        }
+        Ok(Err(err)) => {
+            eprintln!("connexion impossible : {err}");
+            false
+        }
+        Err(_) => {
+            eprintln!("délai dépassé");
+            false
+        }
+    }
 }
 
 fn router(state: AppState) -> Router {

@@ -8,12 +8,10 @@ COPY templates templates
 COPY migrations migrations
 RUN cargo build --release --locked
 
-# --- Image d'exécution -------------------------------------------------------
-FROM debian:bookworm-slim
-RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates \
- && rm -rf /var/lib/apt/lists/* \
- && useradd --system --uid 10001 --no-create-home vigie
+# --- Image d'exécution ----------------------------------------------------------
+# Distroless : glibc et certificats, sans shell ni gestionnaire de paquets.
+# Surface d'attaque minimale ; reconstruite régulièrement avec les correctifs Debian.
+FROM gcr.io/distroless/cc-debian12
 LABEL org.opencontainers.image.source="https://github.com/rgasquet-gi/vigie" \
       org.opencontainers.image.licenses="Apache-2.0"
 WORKDIR /app
@@ -22,6 +20,8 @@ COPY static static
 ENV BIND_ADDR=0.0.0.0:8080 \
     STATIC_DIR=/app/static \
     RUST_LOG=vigie=info,tower_http=info
+# Non root, groupe 0 : compatible avec l'UID arbitraire d'OpenShift.
 USER 10001:0
 EXPOSE 8080
-CMD ["vigie"]
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD ["/usr/local/bin/vigie", "healthcheck"]
+ENTRYPOINT ["/usr/local/bin/vigie"]
