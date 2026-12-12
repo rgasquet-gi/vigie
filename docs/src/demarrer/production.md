@@ -7,6 +7,8 @@
 - [ ] L'image est **épinglée sur une version** (`0.1.0`), jamais `latest`.
 - [ ] `STRICT_TENANT_DOMAINS=true` si vous hébergez plusieurs clients.
 - [ ] `REQUIRE_MFA_FOR_PRIVILEGED` est resté à `true`.
+- [ ] `BOOTSTRAP_TOKEN` est défini si l'instance est exposée avant la création du premier compte.
+- [ ] Derrière un reverse proxy, `TRUST_PROXY_HEADERS=true` (et le proxy remplace bien `X-Forwarded-For`).
 - [ ] Les collaborateurs sont **informés** qu'ils peuvent faire l'objet d'exercices de sensibilisation (charte informatique, CSE le cas échéant).
 
 ## Reverse proxy (hors Kubernetes)

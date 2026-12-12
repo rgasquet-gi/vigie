@@ -31,10 +31,12 @@ Chaque requête est rattachée à un espace par son domaine, et chaque requête 
 - Chart conforme au profil Pod Security **restricted** et à la SCC OpenShift **restricted-v2** : aucune capacité Linux, système de fichiers en lecture seule, seccomp `RuntimeDefault`, aucun jeton de compte de service monté.
 - Images signées (cosign), avec SBOM et attestation de provenance.
 
-## Limites connues
+## Protections ajoutées après l'audit
 
-Ces points sont traités dans la prochaine version :
+- Limitation des tentatives : 10 échecs de mot de passe par compte, 50 par adresse et 5 codes MFA en 15 minutes.
+- Codes de double authentification à usage unique, et nouvelle session après leur validation.
+- Refus des requêtes d'écriture intersites (en-têtes `Sec-Fetch-Site` et `Origin`), cookie `__Host-` en HTTPS.
+- Politique CSP stricte, sans style ni script en ligne, et en-têtes de sécurité sur toutes les réponses.
+- Domaines actifs seulement après vérification DNS ; espaces clients créés avec leur administrateur.
 
-- pas encore de jeton CSRF dédié (les cookies `SameSite=Lax` bloquent déjà les envois de formulaires intersites) ;
-- pas de limitation du nombre de tentatives de connexion ;
-- pas de vérification DNS de la propriété des domaines.
+Le détail des failles trouvées et corrigées est dans le [rapport d'audit](audit.md).

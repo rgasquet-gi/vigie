@@ -23,6 +23,7 @@
 # Référence
 
 - [Sécurité](reference/securite.md)
+- [Audit de décembre 2026](reference/audit.md)
 - [Architecture](reference/architecture.md)
 - [Versions et publication](reference/publication.md)
 - [Contribuer](reference/contribuer.md)

@@ -2,7 +2,7 @@
 
 Voici l'ordre conseillé pour mettre en service un espace.
 
-1. **Créez le compte administrateur.** Le premier visiteur d'un espace vierge le crée depuis la page de connexion. Ce lien disparaît dès qu'un compte existe.
+1. **Créez le compte administrateur.** Sur une instance neuve, le premier visiteur le crée depuis la page de connexion ; ce lien disparaît dès qu'un compte existe. Si l'instance est exposée sur Internet avant cette étape, définissez `BOOTSTRAP_TOKEN` : le jeton sera alors exigé.
 2. **Activez la double authentification.** Elle est exigée pour les administrateurs et les responsables. Tant qu'elle n'est pas active, les pages d'administration redirigent vers son enrôlement.
 3. **Personnalisez l'espace** : nom, logo, couleurs, e-mail de support. Voir [Marque blanche et domaines](marque-blanche.md).
 4. **Ajoutez les collaborateurs**, un par un ou par import CSV. Voir [Utilisateurs et import CSV](utilisateurs.md).
