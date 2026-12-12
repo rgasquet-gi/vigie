@@ -51,6 +51,13 @@ pub async fn security_headers(State(state): State<AppState>, req: Request, next:
         HeaderName::from_static("cross-origin-opener-policy"),
         HeaderValue::from_static("same-origin"),
     );
+    // « credentialless » plutôt que « require-corp » : les logos des espaces
+    // peuvent être hébergés ailleurs. Pas de CORP global : les webmails doivent
+    // pouvoir charger le pixel de suivi des simulations.
+    h.insert(
+        HeaderName::from_static("cross-origin-embedder-policy"),
+        HeaderValue::from_static("credentialless"),
+    );
     if state.config.secure_cookies {
         h.insert(
             header::STRICT_TRANSPORT_SECURITY,

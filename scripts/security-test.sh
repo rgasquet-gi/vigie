@@ -55,6 +55,7 @@ check "anti-clickjacking (frame-ancestors, X-Frame-Options)" 'grep -qi "x-frame-
 check "X-Content-Type-Options: nosniff" 'grep -qi "x-content-type-options: nosniff" <<<"$H"'
 check "Referrer-Policy: no-referrer sur la page pédagogique" 'curl -sI "$BASE/t/c/$(printf "a%.0s" $(seq 64))" | grep -qi "referrer-policy: no-referrer"'
 check "Permissions-Policy présente" 'grep -qi "permissions-policy:" <<<"$H"'
+check "COOP et COEP présents" 'grep -qi "cross-origin-opener-policy: same-origin" <<<"$H" && grep -qi "cross-origin-embedder-policy: credentialless" <<<"$H"'
 check "aucun style ni script en ligne sur l'accueil" '! c "$ADMIN" "$BASE/" | grep -qE "style=|<style|<script>|onclick="'
 
 echo "V5 · Requêtes intersites"

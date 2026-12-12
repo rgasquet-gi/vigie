@@ -102,6 +102,18 @@ Ces attaques ont été tentées sans succès, et sont rejouées à chaque pull r
 | `docker` | Vulnérabilités critiques et élevées de l'image, avec Trivy |
 | `dast` | Scan dynamique OWASP ZAP (baseline), rapport joint à chaque exécution |
 
+## Scan dynamique OWASP ZAP
+
+Le scan « baseline » de ZAP, lancé contre l'application corrigée, donne **63 contrôles réussis, aucun échec et 5 avertissements** :
+
+| Alerte | Analyse | Décision |
+|---|---|---|
+| Contenu non mis en cache (10049) | Informatif, souhaitable sur des pages authentifiées | Acceptée |
+| Requête d'authentification identifiée (10111) | Informatif | Acceptée |
+| Absence de jeton anti-CSRF (10202) | La protection repose sur `Sec-Fetch-Site` et `Origin`, défense recommandée par l'OWASP que ZAP ne détecte pas ; elle est vérifiée par les tests d'attaque | Acceptée |
+| Joker dans la CSP (10055) | `img-src https:` permet les logos hébergés ailleurs | Acceptée jusqu'à l'hébergement des logos dans Vigie |
+| En-tête COEP absent (90004) | — | Corrigée : `Cross-Origin-Embedder-Policy: credentialless` |
+
 ## Risques résiduels
 
 - **Adresse du logo** : un logo hébergé sur un domaine tiers permet à ce domaine de constater les visites. La politique CSP autorise les images HTTPS pour cette raison. L'hébergement des logos dans Vigie est prévu.
