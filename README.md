@@ -48,6 +48,24 @@ Ouvrez <http://localhost:8080> : le premier visiteur crée le compte administrat
 
 En production, placez Vigie derrière un reverse proxy HTTPS (Caddy, Traefik, Nginx) et définissez `SECURE_COOKIES=true`.
 
+## Kubernetes (Helm)
+
+Le chart est publié en OCI sur le registre GitHub. Il est compatible avec Kubernetes, k3s, RKE2 et OpenShift (SCC `restricted-v2`).
+
+```bash
+# Évaluation (PostgreSQL embarqué, Ingress Traefik de k3s)
+helm install vigie oci://ghcr.io/rgasquet-gi/charts/vigie -n vigie --create-namespace \
+  --set ingress.enabled=true --set ingress.className=traefik \
+  --set ingress.hosts[0].host=vigie.example.com
+
+# OpenShift avec une base externe (URL complète dans le Secret pg-app, clé DATABASE_URL)
+helm install vigie oci://ghcr.io/rgasquet-gi/charts/vigie -n vigie \
+  --set route.enabled=true --set route.host=vigie.apps.example.com \
+  --set postgresql.enabled=false --set database.existingSecret=pg-app
+```
+
+Toutes les options sont décrites dans [`charts/vigie/values.yaml`](charts/vigie/values.yaml). Les images multi-architectures (amd64, arm64) sont publiées sur `ghcr.io/rgasquet-gi/vigie`.
+
 ## Développement
 
 Prérequis : Rust 1.80+ et PostgreSQL 14+.

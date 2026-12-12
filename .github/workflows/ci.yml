@@ -48,6 +48,69 @@ jobs:
       - if: failure()
         run: cat vigie.log
 
+  helm:
+    name: helm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: Lint
+        run: helm lint --strict charts/vigie
+      - name: Rendu et validation des schémas (k8s, k3s, RKE2, OpenShift)
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar -xz kubeconform
+          mkdir -p out
+          helm template v charts/vigie > out/default.yaml
+          helm template v charts/vigie --set ingress.enabled=true --set ingress.className=traefik \
+            --set replicaCount=3 --set networkPolicy.enabled=true > out/k3s.yaml
+          helm template v charts/vigie --set ingress.enabled=true --set ingress.className=nginx \
+            --set postgresql.enabled=false --set database.url=postgres://u:p@db/vigie --set autoscaling.enabled=true > out/rke2.yaml
+          helm template v charts/vigie --set global.openshift=true --set route.enabled=true \
+            --set route.host=vigie.apps.example.com --set postgresql.enabled=false --set database.existingSecret=pg > out/openshift.yaml
+          ./kubeconform -strict -summary -ignore-missing-schemas \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            out/*.yaml
+          # Sous OpenShift, aucun UID ni fsGroup fixe (SCC restricted-v2).
+          ! grep -E 'runAsUser|fsGroup' out/openshift.yaml
+          # Une configuration sans base doit être refusée.
+          ! helm template v charts/vigie --set postgresql.enabled=false
+      - uses: docker/setup-buildx-action@v3
+      - name: Image locale
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: vigie:e2e
+          cache-from: type=gha
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: vigie
+      - name: Installation dans kind et test de bout en bout
+        run: |
+          kind load docker-image vigie:e2e --name vigie
+          helm install vigie charts/vigie -n vigie --create-namespace --wait --timeout 5m \
+            --set image.registry= --set image.repository=vigie --set image.tag=e2e --set image.pullPolicy=Never \
+            --set config.secureCookies=false --set replicaCount=2
+          helm test vigie -n vigie --logs
+          kubectl -n vigie port-forward svc/vigie 8080:80 > /dev/null 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
+          BASE=http://localhost:8080 PSQL="kubectl -n vigie exec -i vigie-postgresql-0 -- psql -U vigie -d vigie" \
+            scripts/smoke-test.sh
+          # Mise à jour : le mot de passe PostgreSQL doit rester stable.
+          before=$(kubectl -n vigie get secret vigie-postgresql -o jsonpath='{.data.password}')
+          helm upgrade vigie charts/vigie -n vigie --reuse-values --set podAnnotations.upgrade=1 --wait --timeout 5m
+          after=$(kubectl -n vigie get secret vigie-postgresql -o jsonpath='{.data.password}')
+          test "$before" = "$after"
+          kubectl -n vigie rollout status deploy/vigie
+          helm test vigie -n vigie --logs
+          ! kubectl -n vigie logs -l app.kubernetes.io/component=app --tail=200 | grep -q ERROR
+      - if: failure()
+        run: |
+          kubectl -n vigie get pods -o wide || true
+          kubectl -n vigie describe pods || true
+          kubectl -n vigie logs -l app.kubernetes.io/instance=vigie --all-containers --tail=100 || true
+
   docker:
     name: docker
     runs-on: ubuntu-latest

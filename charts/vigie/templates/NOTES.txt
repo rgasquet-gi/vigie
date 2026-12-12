@@ -1,0 +1,30 @@
+Vigie {{ .Chart.AppVersion }} est déployé dans le namespace {{ .Release.Namespace }}.
+
+{{- $hosts := include "vigie.hosts" . }}
+{{- if $hosts }}
+
+Adresse : {{ include "vigie.publicBaseUrl" . }}
+{{- else }}
+
+Aucun Ingress ni Route n'est configuré. Pour un accès local :
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "vigie.fullname" . }} 8080:{{ .Values.service.port }}
+puis ouvrez http://localhost:8080
+{{- if .Values.config.secureCookies }}
+  (en HTTP local, ajoutez --set config.secureCookies=false pour que la session tienne)
+{{- end }}
+{{- end }}
+
+Le premier visiteur crée le compte administrateur, puis active la double authentification.
+
+{{- if .Values.postgresql.enabled }}
+
+⚠ PostgreSQL embarqué : adapté à l'évaluation. En production, utilisez une base
+  hautement disponible et sauvegardée (CloudNativePG, base managée) via
+  database.existingSecret.
+{{- end }}
+{{- if eq .Values.config.mailMode "log" }}
+
+ℹ MAIL_MODE=log : les e-mails de simulation sont journalisés, pas envoyés.
+{{- end }}
+
+Documentation : https://rgasquet-gi.github.io/vigie/
