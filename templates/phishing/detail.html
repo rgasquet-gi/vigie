@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ name }}{% endblock %}
+{% block content %}
+<p><a href="/phishing">← Campagnes</a></p>
+<div class="row-between">
+  <h1>{{ name }} <span class="badge status-{{ status }}">{{ status_label }}</span></h1>
+  {% if let Some(u) = user %}{% if u.is_admin %}
+    {% if status == "draft" %}
+    <form method="post" action="/phishing/{{ id }}/launch"><button class="btn">Lancer la campagne</button></form>
+    {% else if status == "running" %}
+    <form method="post" action="/phishing/{{ id }}/complete"><button class="btn secondary">Clôturer</button></form>
+    {% endif %}
+  {% endif %}{% endif %}
+</div>
+
+{% if mail_mode == "log" %}
+<div class="alert warn">Mode d'envoi « log » : les e-mails sont journalisés par le serveur, pas réellement envoyés.</div>
+{% endif %}
+
+<div class="kpis">
+  <div class="kpi"><span>{{ targets.len() }}</span>cibles</div>
+  <div class="kpi"><span>{{ sent }}</span>envoyés</div>
+  <div class="kpi"><span>{{ opened }}</span>ouvertures</div>
+  <div class="kpi"><span>{{ clicked }}</span>clics</div>
+  <div class="kpi"><span>{{ reported }}</span>signalements</div>
+</div>
+
+<div class="card">
+  <h2>Aperçu : {{ template_name }}</h2>
+  <p><strong>De :</strong> {{ sender_name }}<br><strong>Objet :</strong> {{ subject }}</p>
+  <div class="mail-preview">{{ preview_html|safe }}</div>
+</div>
+
+<table class="table">
+  <thead><tr><th>Collaborateur</th><th>Service</th><th>Envoyé</th><th>Ouvert</th><th>Cliqué</th><th>Signalé</th></tr></thead>
+  <tbody>
+  {% for t in targets %}
+  <tr>
+    <td>{{ t.name }}</td><td>{{ t.department }}</td>
+    <td>{% if t.sent %}✓{% endif %}</td><td>{% if t.opened %}✓{% endif %}</td>
+    <td>{% if t.clicked %}<span class="badge ko">cliqué</span>{% endif %}</td>
+    <td>{% if t.reported %}<span class="badge ok">signalé</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

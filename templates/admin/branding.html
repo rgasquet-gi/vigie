@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Personnalisation{% endblock %}
+{% block content %}
+<p><a href="/admin/users">← Administration</a></p>
+<h1>Personnalisation de l'espace</h1>
+{% if let Some(m) = message %}<div class="alert success">{{ m }}</div>{% endif %}
+{% if let Some(e) = error %}<div class="alert error">{{ e }}</div>{% endif %}
+
+<div class="grid two">
+  <form method="post" action="/admin/branding" class="card form">
+    <h2>Marque</h2>
+    <label>Nom affiché <input name="name" value="{{ brand.name }}" required></label>
+    <label>URL du logo (https://…) <input name="logo_url" value="{{ logo_url }}"></label>
+    <label>Couleur principale <input type="color" name="primary_color" value="{{ brand.primary_color }}"></label>
+    <label>Couleur secondaire <input type="color" name="accent_color" value="{{ brand.accent_color }}"></label>
+    <label>E-mail de support <input type="email" name="support_email" value="{{ support_email }}"></label>
+    <button class="btn">Enregistrer</button>
+  </form>
+  <div class="card">
+    <h2>Domaines</h2>
+    <ul>{% for d in domains %}<li><code>{{ d }}</code></li>{% endfor %}</ul>
+    <form method="post" action="/admin/domains" class="form">
+      <label>Ajouter un domaine <input name="domain" placeholder="securite.exemple.fr" required></label>
+      <button class="btn secondary">Ajouter</button>
+    </form>
+    <p class="muted">Faites pointer le domaine (enregistrement CNAME) vers cette instance et configurez le certificat TLS sur votre proxy.</p>
+  </div>
+</div>
+{% endblock %}

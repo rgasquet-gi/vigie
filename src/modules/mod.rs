@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: Apache-2.0
+//! Modules fonctionnels de la plateforme.
+
+pub mod admin;
+pub mod dashboard;
+pub mod phishing;
+pub mod toolkit;
+pub mod training;

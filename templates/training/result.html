@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Résultat · {{ title }}{% endblock %}
+{% block content %}
+<p><a href="/training">← Tous les modules</a></p>
+<div class="card">
+  <h1>{{ title }}</h1>
+  {% if passed %}
+  <div class="alert success">Bravo, module validé avec {{ score }} % de bonnes réponses.</div>
+  {% else %}
+  <div class="alert warn">{{ score }} % de bonnes réponses : il en faut {{ threshold }} % pour valider. <a href="/training/{{ id }}">Relire et réessayer</a>.</div>
+  {% endif %}
+  {% for item in items %}
+  <div class="result {% if item.ok %}ok{% else %}ko{% endif %}">
+    <p><strong>{{ item.prompt }}</strong></p>
+    <p>Votre réponse : {{ item.your_answer }}{% if !item.ok %} · Bonne réponse : {{ item.correct_answer }}{% endif %}</p>
+    <p class="muted">{{ item.explanation }}</p>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

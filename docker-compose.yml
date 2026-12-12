@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0
+# Déploiement auto-hébergé : `cp .env.example .env`, ajustez, puis `docker compose up -d`.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: vigie
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      POSTGRES_DB: vigie
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vigie -d vigie"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://vigie:${POSTGRES_PASSWORD:-change-me}@db:5432/vigie
+    ports:
+      - "8080:8080"
+
+volumes:
+  db-data:

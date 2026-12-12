@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Création de l'espace{% endblock %}
+{% block content %}
+<div class="narrow">
+  <div class="card">
+    <h1>Compte administrateur</h1>
+    <p class="muted">Ce premier compte administre l'espace « {{ brand.name }} ».</p>
+    {% if let Some(e) = error %}<div class="alert error">{{ e }}</div>{% endif %}
+    <form method="post" action="/register" class="form">
+      <label>Nom complet <input name="name" required autocomplete="name"></label>
+      <label>Adresse e-mail <input type="email" name="email" required autocomplete="username"></label>
+      <label>Mot de passe (12 caractères minimum)
+        <input type="password" name="password" minlength="12" required autocomplete="new-password"></label>
+      <button class="btn">Créer le compte</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

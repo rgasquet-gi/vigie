@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Boîte à outils{% endblock %}
+{% block content %}
+<h1>Boîte à outils</h1>
+
+<h2>Outils d'auto-diagnostic</h2>
+<p class="muted">Ils s'exécutent entièrement dans votre navigateur : rien n'est envoyé au serveur.</p>
+<div class="grid">
+  <a class="card tile" href="/toolkit/tools/password">
+    <h2>Testeur de mot de passe</h2>
+    <p>Estimez la robustesse d'un mot de passe ou d'une phrase de passe.</p>
+  </a>
+  <a class="card tile" href="/toolkit/tools/url">
+    <h2>Analyseur de lien</h2>
+    <p>Repérez les signaux suspects d'une adresse avant de cliquer.</p>
+  </a>
+</div>
+
+{% for g in groups %}
+<h2>{{ g.name }}</h2>
+<div class="grid">
+  {% for r in g.items %}
+    {% if let Some(url) = r.external_url %}
+    <a class="card tile" href="{{ url }}" target="_blank" rel="noopener noreferrer">
+      <h2>{{ r.title }} ↗</h2><p>{{ r.summary }}</p>
+    </a>
+    {% else %}
+    <a class="card tile" href="/toolkit/{{ r.id }}">
+      <h2>{{ r.title }}</h2><p>{{ r.summary }}</p>
+    </a>
+    {% endif %}
+  {% endfor %}
+</div>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<p><a href="/toolkit">← Boîte à outils</a></p>
+<article class="card prose">
+  <span class="badge">{{ category }}</span>
+  <h1>{{ title }}</h1>
+  <p class="muted">{{ summary }}</p>
+  {{ body_html|safe }}
+  {% if let Some(url) = external_url %}
+  <p><a class="btn" href="{{ url }}" target="_blank" rel="noopener noreferrer">Ouvrir la ressource</a></p>
+  {% endif %}
+  <p><button class="btn secondary" onclick="window.print()">Imprimer</button></p>
+</article>
+{% endblock %}

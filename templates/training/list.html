@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Formation{% endblock %}
+{% block content %}
+<h1>Formation</h1>
+<p class="muted">{{ completed }} module(s) validé(s) sur {{ courses.len() }}.</p>
+<div class="grid">
+  {% for c in courses %}
+  <a class="card tile" href="/training/{{ c.id }}">
+    <span class="badge {% if c.done %}ok{% endif %}">{{ c.status_label }}</span>
+    <h2>{{ c.title }}</h2>
+    <p>{{ c.summary }}</p>
+    <p class="muted">{{ c.duration }} min</p>
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}

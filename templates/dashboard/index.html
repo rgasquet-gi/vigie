@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Tableau de bord{% endblock %}
+{% block content %}
+<div class="row-between">
+  <h1>Tableau de bord</h1>
+  <a class="btn secondary" href="/dashboard/export.csv">Exporter (CSV)</a>
+</div>
+
+{% if let Some(t) = total %}
+<div class="kpis">
+  <div class="kpi"><span>{{ t.users }}</span>collaborateurs</div>
+  <div class="kpi"><span>{{ t.completion }}</span>formation complétée</div>
+  <div class="kpi"><span>{{ t.score }}</span>score moyen aux quiz</div>
+  <div class="kpi"><span>{{ t.click }}</span>taux de clic</div>
+  <div class="kpi"><span>{{ t.report }}</span>taux de signalement</div>
+  <div class="kpi risk-{{ t.level }}"><span>{{ t.risk }}</span>score de risque</div>
+</div>
+{% endif %}
+<p class="muted">{{ campaigns }} campagne(s) de simulation. Score de risque de 0 (faible) à 100 (élevé) : il combine taux de clic, formation, quiz et signalements.</p>
+
+<table class="table">
+  <thead><tr><th>Service</th><th>Collaborateurs</th><th>Formation</th><th>Quiz</th><th>Clics</th><th>Signalements</th><th>Risque</th></tr></thead>
+  <tbody>
+  {% for d in departments %}
+  <tr>
+    <td>{{ d.department }}</td><td>{{ d.users }}</td><td>{{ d.completion }}</td><td>{{ d.score }}</td>
+    <td>{{ d.click }}</td><td>{{ d.report }}</td>
+    <td><span class="badge risk-{{ d.level }}">{{ d.risk }}</span></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
