@@ -38,12 +38,23 @@
 
       <section class="panel section" aria-labelledby="h-domains">
         <h2 id="h-domains">Domaines</h2>
-        <ul>{% for d in domains %}<li><code>{{ d }}</code></li>{% endfor %}</ul>
+        <ul class="list">
+          {% for d in domains %}
+          <li>
+            <span class="grow"><code>{{ d.domain }}</code>
+              {% if !d.verified %}<br><span class="small">Publiez l'enregistrement TXT <code>{{ d.challenge }}</code> avec la valeur <code>{{ d.token }}</code>.</span>{% endif %}
+            </span>
+            {% if d.verified %}<span class="badge ok">Vérifié</span>{% else %}
+            <form method="post" action="/admin/domains/verify"><input type="hidden" name="domain" value="{{ d.domain }}"><button class="btn ghost">Vérifier</button></form>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
         <form method="post" action="/admin/domains" class="form">
           <label>Ajouter un domaine <input name="domain" placeholder="securite.exemple.fr" required></label>
           <div class="actions"><button class="btn ghost">Ajouter</button></div>
         </form>
-        <p class="small muted">Créez un enregistrement CNAME vers cette instance et configurez le certificat TLS sur votre proxy.</p>
+        <p class="small muted">Un domaine n'est actif qu'une fois vérifié. Créez aussi un enregistrement CNAME vers cette instance et configurez le certificat TLS sur votre proxy.</p>
       </section>
     </div>
 

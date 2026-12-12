@@ -11,6 +11,7 @@ pub mod session;
 use askama::Template;
 use axum::{
     extract::State,
+    http::StatusCode,
     response::{IntoResponse, Redirect, Response},
     routing::{get, post},
     Extension, Form, Router,
@@ -23,6 +24,7 @@ pub use session::{require_admin, require_manager, CurrentUser, PendingMfa};
 use crate::{
     db,
     error::AppResult,
+    security::{constant_time_eq, throttle, ClientIp},
     state::AppState,
     tenant::Tenant,
     views::{Brand, UserView},
@@ -66,7 +68,10 @@ const TIPS: [&str; 6] = [
 ];
 
 fn tip_of_the_day() -> &'static str {
-    let day = chrono::Utc::now().timestamp() / 86_400;
+    let day = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() / 86_400)
+        .unwrap_or(0);
     TIPS[(day as usize) % TIPS.len()]
 }
 
@@ -84,7 +89,15 @@ struct RegisterTpl {
     brand: Brand,
     user: Option<UserView>,
     error: Option<String>,
+    needs_token: bool,
 }
+
+/// Seuils de limitation (fenêtre glissante de 15 minutes).
+const MAX_LOGIN_FAILURES_PER_ACCOUNT: i64 = 10;
+const MAX_LOGIN_FAILURES_PER_IP: i64 = 50;
+const MAX_MFA_FAILURES: i64 = 5;
+/// Au-delà, le mot de passe n'est même pas haché (protection contre l'épuisement CPU).
+const MAX_PASSWORD_BYTES: usize = 1024;
 
 #[derive(Template)]
 #[template(path = "auth/mfa_setup.html")]
@@ -113,19 +126,27 @@ async fn tenant_has_users(state: &AppState, tenant: &Tenant) -> AppResult<bool> 
     Ok(row.get(0))
 }
 
+/// L'inscription du premier administrateur est-elle ouverte sur cet espace ?
+async fn bootstrap_open(state: &AppState, tenant: &Tenant) -> AppResult<bool> {
+    Ok(tenant.allow_self_bootstrap && !tenant_has_users(state, tenant).await?)
+}
+
+fn login_tpl(tenant: &Tenant, error: Option<String>, can_register: bool) -> LoginTpl {
+    LoginTpl {
+        brand: tenant.brand(),
+        user: None,
+        error,
+        can_register,
+        tip: tip_of_the_day(),
+    }
+}
+
 async fn login_page(
     State(state): State<AppState>,
     Extension(tenant): Extension<Tenant>,
 ) -> AppResult<Response> {
-    let can_register = !tenant_has_users(&state, &tenant).await?;
-    Ok(LoginTpl {
-        brand: tenant.brand(),
-        user: None,
-        error: None,
-        can_register,
-        tip: tip_of_the_day(),
-    }
-    .into_response())
+    let can_register = bootstrap_open(&state, &tenant).await?;
+    Ok(login_tpl(&tenant, None, can_register).into_response())
 }
 
 #[derive(Deserialize)]
@@ -134,35 +155,67 @@ struct LoginForm {
     password: String,
 }
 
+fn too_many_attempts(tenant: &Tenant) -> Response {
+    (
+        StatusCode::TOO_MANY_REQUESTS,
+        login_tpl(
+            tenant,
+            Some("Trop de tentatives. Réessayez dans 15 minutes.".into()),
+            false,
+        ),
+    )
+        .into_response()
+}
+
 async fn login_submit(
     State(state): State<AppState>,
     Extension(tenant): Extension<Tenant>,
+    ClientIp(ip): ClientIp,
     jar: CookieJar,
     Form(form): Form<LoginForm>,
 ) -> AppResult<Response> {
+    let email = form.email.trim().to_lowercase();
+    let account_key = format!("login:{}:{}", tenant.id, email);
+    let ip_key = format!("login-ip:{ip}");
+    if throttle::exceeded(&state.pool, &account_key, MAX_LOGIN_FAILURES_PER_ACCOUNT).await?
+        || throttle::exceeded(&state.pool, &ip_key, MAX_LOGIN_FAILURES_PER_IP).await?
+    {
+        db::audit(
+            &state.pool,
+            tenant.id,
+            None,
+            "auth.login_throttled",
+            serde_json::json!({ "email": email, "ip": ip }),
+        )
+        .await;
+        return Ok(too_many_attempts(&tenant));
+    }
+
     let client = state.pool.get().await?;
     let row = client
         .query_opt(
             "SELECT id, password_hash, totp_enabled FROM users \
-             WHERE tenant_id = $1 AND lower(email) = lower($2) AND is_active",
-            &[&tenant.id, &form.email.trim()],
+             WHERE tenant_id = $1 AND lower(email) = $2 AND is_active",
+            &[&tenant.id, &email],
         )
         .await?;
     drop(client);
 
-    let stored_hash: Option<String> = row.as_ref().and_then(|r| r.get("password_hash"));
-    let ok = password::verify_async(form.password, stored_hash).await;
+    let ok = if form.password.len() > MAX_PASSWORD_BYTES {
+        false
+    } else {
+        let stored_hash: Option<String> = row.as_ref().and_then(|r| r.get("password_hash"));
+        password::verify_async(form.password, stored_hash).await
+    };
 
     let Some(row) = row.filter(|_| ok) else {
-        return Ok(LoginTpl {
-            brand: tenant.brand(),
-            user: None,
-            error: Some("Identifiants incorrects.".into()),
-            can_register: false,
-            tip: tip_of_the_day(),
-        }
-        .into_response());
+        throttle::record(&state.pool, &account_key).await?;
+        throttle::record(&state.pool, &ip_key).await?;
+        return Ok(
+            login_tpl(&tenant, Some("Identifiants incorrects.".into()), false).into_response(),
+        );
     };
+    throttle::clear(&state.pool, &account_key).await?;
 
     let user_id: uuid::Uuid = row.get("id");
     let totp_enabled: bool = row.get("totp_enabled");
@@ -179,7 +232,7 @@ async fn login_submit(
         tenant.id,
         Some(user_id),
         "auth.login",
-        serde_json::json!({}),
+        serde_json::json!({ "ip": ip }),
     )
     .await;
 
@@ -204,25 +257,52 @@ struct CodeForm {
     code: String,
 }
 
+/// Vérifie un code TOTP et consomme son pas de temps : un code ne sert qu'une fois.
+async fn check_totp(state: &AppState, user_id: uuid::Uuid, code: &str) -> AppResult<bool> {
+    let client = state.pool.get().await?;
+    let row = client
+        .query_one("SELECT totp_secret FROM users WHERE id = $1", &[&user_id])
+        .await?;
+    let Some(secret) = row.get::<_, Option<String>>(0) else {
+        return Ok(false);
+    };
+    let Some(step) = mfa::verify_step(&secret, code)? else {
+        return Ok(false);
+    };
+    let consumed = client
+        .execute(
+            "UPDATE users SET totp_last_step = $2 \
+             WHERE id = $1 AND (totp_last_step IS NULL OR totp_last_step < $2)",
+            &[&user_id, &(step as i64)],
+        )
+        .await?;
+    Ok(consumed == 1)
+}
+
 async fn mfa_challenge_submit(
     State(state): State<AppState>,
     Extension(tenant): Extension<Tenant>,
+    jar: CookieJar,
     pending: PendingMfa,
     Form(form): Form<CodeForm>,
 ) -> AppResult<Response> {
-    let client = state.pool.get().await?;
-    let row = client
-        .query_one(
-            "SELECT totp_secret FROM users WHERE id = $1",
-            &[&pending.user.id],
+    let key = format!("mfa:{}", pending.user.id);
+    if throttle::exceeded(&state.pool, &key, MAX_MFA_FAILURES).await? {
+        // Trop d'échecs : la session en attente est révoquée.
+        session::destroy_by_hash(&state.pool, &pending.token_hash).await?;
+        db::audit(
+            &state.pool,
+            tenant.id,
+            Some(pending.user.id),
+            "auth.mfa_locked",
+            serde_json::json!({}),
         )
-        .await?;
-    let secret: Option<String> = row.get(0);
-    let valid = match secret {
-        Some(s) => mfa::verify(&s, &form.code)?,
-        None => false,
-    };
-    if !valid {
+        .await;
+        let jar = jar.remove(session::removal_cookie(state.config.secure_cookies));
+        return Ok((jar, too_many_attempts(&tenant)).into_response());
+    }
+    if !check_totp(&state, pending.user.id, &form.code).await? {
+        throttle::record(&state.pool, &key).await?;
         db::audit(
             &state.pool,
             tenant.id,
@@ -235,38 +315,60 @@ async fn mfa_challenge_submit(
             brand: tenant.brand(),
             user: None,
             error: Some(
-                "Code invalide. Réessayez avec le code affiché dans votre application.".into(),
+                "Code invalide ou déjà utilisé. Attendez le code suivant dans votre application."
+                    .into(),
             ),
         }
         .into_response());
     }
-    session::mark_mfa_verified(&state.pool, &pending.token_hash).await?;
-    Ok(Redirect::to("/").into_response())
+    throttle::clear(&state.pool, &key).await?;
+    // Nouvelle session à l'élévation de privilège : l'ancien jeton devient inutilisable.
+    session::destroy_by_hash(&state.pool, &pending.token_hash).await?;
+    let token = session::create(
+        &state.pool,
+        pending.user.id,
+        tenant.id,
+        true,
+        state.config.session_ttl_hours,
+    )
+    .await?;
+    db::audit(
+        &state.pool,
+        tenant.id,
+        Some(pending.user.id),
+        "auth.mfa_verified",
+        serde_json::json!({}),
+    )
+    .await;
+    let jar = jar.add(session::cookie(token, state.config.secure_cookies));
+    Ok((jar, Redirect::to("/")).into_response())
 }
 
 async fn logout(State(state): State<AppState>, jar: CookieJar) -> AppResult<Response> {
-    if let Some(c) = jar.get(session::COOKIE_NAME) {
+    let secure = state.config.secure_cookies;
+    if let Some(c) = jar.get(session::cookie_name(secure)) {
         session::destroy(&state.pool, c.value()).await?;
     }
-    let jar = jar.remove(session::removal_cookie());
+    let jar = jar.remove(session::removal_cookie(secure));
     Ok((jar, Redirect::to("/login")).into_response())
 }
 
 // ---------------------------------------------------------------------------
-// Création du premier administrateur d'un espace (bootstrap)
+// Création du premier administrateur de l'espace racine (bootstrap)
 // ---------------------------------------------------------------------------
 
 async fn register_page(
     State(state): State<AppState>,
     Extension(tenant): Extension<Tenant>,
 ) -> AppResult<Response> {
-    if tenant_has_users(&state, &tenant).await? {
+    if !bootstrap_open(&state, &tenant).await? {
         return Ok(Redirect::to("/login").into_response());
     }
     Ok(RegisterTpl {
         brand: tenant.brand(),
         user: None,
         error: None,
+        needs_token: state.config.bootstrap_token.is_some(),
     }
     .into_response())
 }
@@ -276,26 +378,48 @@ struct RegisterForm {
     name: String,
     email: String,
     password: String,
+    #[serde(default)]
+    token: String,
 }
 
 async fn register_submit(
     State(state): State<AppState>,
     Extension(tenant): Extension<Tenant>,
+    ClientIp(ip): ClientIp,
     jar: CookieJar,
     Form(form): Form<RegisterForm>,
 ) -> AppResult<Response> {
+    // V1 : seul l'espace racine accepte une inscription, et seulement s'il est vide.
+    if !tenant.allow_self_bootstrap {
+        return Err(AppError::Forbidden);
+    }
+    let needs_token = state.config.bootstrap_token.is_some();
     let render_error = |msg: String| {
         RegisterTpl {
             brand: tenant.brand(),
             user: None,
             error: Some(msg),
+            needs_token,
         }
         .into_response()
     };
+    if let Some(expected) = &state.config.bootstrap_token {
+        let key = format!("bootstrap-ip:{ip}");
+        if throttle::exceeded(&state.pool, &key, MAX_MFA_FAILURES).await? {
+            return Ok(too_many_attempts(&tenant));
+        }
+        if !constant_time_eq(form.token.trim(), expected) {
+            throttle::record(&state.pool, &key).await?;
+            return Ok(render_error("Jeton d'installation invalide.".into()));
+        }
+    }
     let name = form.name.trim().to_string();
     let email = form.email.trim().to_lowercase();
     if name.is_empty() || !email.contains('@') {
         return Ok(render_error("Nom et adresse e-mail valides requis.".into()));
+    }
+    if form.password.len() > MAX_PASSWORD_BYTES {
+        return Ok(render_error("Mot de passe trop long.".into()));
     }
     if let Err(msg) = password::validate_strength(&form.password) {
         return Ok(render_error(msg));
@@ -322,7 +446,7 @@ async fn register_submit(
         tenant.id,
         Some(user_id),
         "auth.bootstrap_admin",
-        serde_json::json!({ "email": email }),
+        serde_json::json!({ "email": email, "ip": ip }),
     )
     .await;
 
@@ -403,8 +527,8 @@ async fn mfa_setup_submit(
     if user.totp_enabled {
         return mfa_setup_tpl(&state, &tenant, &user, None, None).await;
     }
-    let secret = load_or_create_secret(&state, &user).await?;
-    if !mfa::verify(&secret, &form.code)? {
+    load_or_create_secret(&state, &user).await?;
+    if !check_totp(&state, user.id, &form.code).await? {
         return mfa_setup_tpl(
             &state,
             &tenant,

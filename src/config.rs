@@ -23,6 +23,13 @@ pub struct Config {
     pub static_dir: String,
     /// `log` (par défaut) : les e-mails sont journalisés, pas envoyés.
     pub mail_mode: String,
+    /// Jeton exigé pour créer le premier administrateur de l'espace racine.
+    pub bootstrap_token: Option<String>,
+    /// Lit l'adresse du client dans X-Forwarded-For (derrière un proxy de confiance).
+    pub trust_proxy_headers: bool,
+    /// `dns` : un domaine ajouté n'est routé qu'après vérification TXT ;
+    /// `trust` : routé aussitôt (développement, opérateur unique).
+    pub domain_verification: String,
 }
 
 impl Config {
@@ -47,6 +54,11 @@ impl Config {
             session_ttl_hours: env_or("SESSION_TTL_HOURS", "12").parse().unwrap_or(12),
             static_dir: env_or("STATIC_DIR", "static"),
             mail_mode: env_or("MAIL_MODE", "log"),
+            bootstrap_token: std::env::var("BOOTSTRAP_TOKEN")
+                .ok()
+                .filter(|t| !t.trim().is_empty()),
+            trust_proxy_headers: env_bool("TRUST_PROXY_HEADERS", false),
+            domain_verification: env_or("DOMAIN_VERIFICATION", "dns"),
         })
     }
 }

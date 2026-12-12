@@ -75,6 +75,13 @@ spec:
             - name: DATABASE_URL
               value: "postgres://{{ .Values.postgresql.auth.username }}:$(POSTGRES_PASSWORD)@{{ include "vigie.postgresql.fullname" . }}:5432/{{ .Values.postgresql.auth.database }}"
             {{- end }}
+            {{- with .Values.config.bootstrapTokenSecret }}
+            - name: BOOTSTRAP_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . }}
+                  key: BOOTSTRAP_TOKEN
+            {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

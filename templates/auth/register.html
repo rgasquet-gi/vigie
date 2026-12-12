@@ -7,6 +7,7 @@
     <p class="muted">Ce premier compte administre l'espace « {{ brand.name }} ».</p>
     {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
     <form method="post" action="/register" class="form">
+      {% if needs_token %}<label>Jeton d'installation <span class="hint">Fourni par la personne qui a installé Vigie (variable BOOTSTRAP_TOKEN).</span><input name="token" required autocomplete="off"></label>{% endif %}
       <label>Nom complet <input name="name" required autocomplete="name"></label>
       <label>Adresse e-mail <input type="email" name="email" required autocomplete="username"></label>
       <label>Mot de passe <span class="hint">12 caractères minimum. Une phrase de passe est idéale.</span>

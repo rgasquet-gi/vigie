@@ -34,15 +34,26 @@ pub fn provisioning_url(secret_b32: &str, issuer: &str, account: &str) -> AppRes
     Ok(build(secret_b32, issuer, account)?.get_url())
 }
 
-/// Vérifie un code (tolérance d'une période de 30 s de part et d'autre).
-pub fn verify(secret_b32: &str, code: &str) -> AppResult<bool> {
+/// Vérifie un code et renvoie le pas de temps (fenêtre de 30 s) auquel il
+/// correspond, avec une tolérance d'un pas de part et d'autre. L'appelant
+/// doit refuser un pas déjà consommé, pour empêcher le rejeu (V7).
+pub fn verify_step(secret_b32: &str, code: &str) -> AppResult<Option<u64>> {
     let code: String = code.chars().filter(|c| c.is_ascii_digit()).collect();
     if code.len() != 6 {
-        return Ok(false);
+        return Ok(None);
     }
-    Ok(build(secret_b32, "vigie", "user")?
-        .check_current(&code)
-        .unwrap_or(false))
+    let totp = build(secret_b32, "vigie", "user")?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|e| AppError::Internal(e.into()))?
+        .as_secs();
+    for offset in [0i64, -1, 1] {
+        let at = (now as i64 + offset * 30).max(0) as u64;
+        if crate::security::constant_time_eq(&totp.generate(at), &code) {
+            return Ok(Some(at / 30));
+        }
+    }
+    Ok(None)
 }
 
 #[cfg(test)]
@@ -54,8 +65,9 @@ mod tests {
         let secret = generate_secret();
         let totp = build(&secret, "Acme", "alice@example.com").unwrap();
         let code = totp.generate_current().unwrap();
-        assert!(verify(&secret, &code).unwrap());
-        assert!(!verify(&secret, "000000").unwrap() || code == "000000");
+        let step = verify_step(&secret, &code).unwrap();
+        assert!(step.is_some());
+        assert_eq!(verify_step(&secret, "12345").unwrap(), None);
         assert!(provisioning_url(&secret, "Acme: SSI", "alice@example.com")
             .unwrap()
             .starts_with("otpauth://totp/"));
