@@ -3,6 +3,12 @@ name: Release
 on:
   push:
     branches: [main]
+  # Republication du chart d'une version existante (rattrapage).
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag existant (ex. v0.1.0) dont republier le chart"
+        required: true
 
 permissions:
   contents: read
@@ -14,6 +20,7 @@ env:
 jobs:
   release-please:
     name: release-please
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     outputs:
       release_created: ${{ steps.rp.outputs.release_created }}
@@ -128,6 +135,9 @@ jobs:
   chart:
     name: chart
     needs: [release-please, manifest]
+    if: >-
+      !cancelled() && (needs.manifest.result == 'success' ||
+      (github.event_name == 'workflow_dispatch' && inputs.tag != ''))
     runs-on: ubuntu-latest
     permissions:
       contents: write # pièce jointe de la release
@@ -136,12 +146,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.release-please.outputs.tag_name }}
+          ref: ${{ inputs.tag || needs.release-please.outputs.tag_name }}
       - uses: azure/setup-helm@v4
       - uses: sigstore/cosign-installer@v3
+      # cosign lit les identifiants Docker, pas ceux de « helm registry login ».
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Publication du chart en OCI
         env:
-          TAG: ${{ needs.release-please.outputs.tag_name }}
+          TAG: ${{ inputs.tag || needs.release-please.outputs.tag_name }}
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${TAG#v}"
