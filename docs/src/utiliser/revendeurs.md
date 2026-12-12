@@ -12,9 +12,14 @@ Renseignez :
 
 - le **nom** du client ;
 - un **identifiant** (minuscules, chiffres et tirets, par exemple `acme`) ;
-- son **domaine** (par exemple `securite.acme.fr`).
+- son **domaine** (par exemple `securite.acme.fr`) ;
+- le **nom et l'adresse e-mail** de son administrateur.
 
-Le nouvel espace hérite de votre logo et de vos couleurs. Le premier administrateur du client s'inscrit ensuite sur `https://<son domaine>/register`, puis personnalise son espace à sa marque.
+Le nouvel espace hérite de votre logo et de vos couleurs. Vigie crée l'administrateur du client et affiche **une seule fois** son mot de passe temporaire : transmettez-le par un canal sûr. La double authentification lui sera demandée à sa première connexion.
+
+Le domaine du client devient actif une fois vérifié : faites publier l'enregistrement `TXT` affiché dans la liste des espaces, puis cliquez sur **Vérifier**. Voir [Marque blanche et domaines](marque-blanche.md#ajouter-un-domaine).
+
+Un espace client n'accepte jamais d'inscription libre : personne ne peut s'en approprier l'administration.
 
 ## Isolation
 

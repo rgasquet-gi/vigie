@@ -1,0 +1,110 @@
+# Audit de sécurité de décembre 2026
+
+Ce rapport présente le test d'intrusion mené sur Vigie avant sa première version publique, les failles trouvées et leurs correctifs. Il est publié par transparence : Vigie est un outil de sécurité, ses utilisateurs doivent pouvoir juger de sa robustesse.
+
+## Périmètre et méthode
+
+- **Cible** : application web (version de développement précédant la 0.1.0), PostgreSQL 16, mode revendeur activé.
+- **Approche** : boîte grise. Revue du code source, puis attaques réelles contre une instance de test, avec un compte administrateur, un compte collaborateur et un espace client.
+- **Domaines testés** : authentification et sessions, double authentification, isolation entre espaces, contrôle d'accès par rôle, accès direct aux objets (IDOR), injections (SQL, HTML, formules tableur), requêtes intersites, en-têtes de sécurité, gestion des domaines, traversée de chemin, déni de service applicatif.
+- **Rejouabilité** : chaque attaque est automatisée dans `scripts/security-test.sh`, exécuté à chaque pull request (job `securite`).
+
+## Synthèse
+
+| Réf. | Faille | Gravité | État |
+|---|---|---|---|
+| V1 | Prise de contrôle d'un espace client nouvellement créé | Critique | Corrigée |
+| V2 | Force brute sur le mot de passe | Élevée | Corrigée |
+| V3 | Force brute sur le code de double authentification | Élevée | Corrigée |
+| V4 | Détournement d'un domaine non vérifié | Élevée | Corrigée |
+| V5 | Requêtes intersites (CSRF), y compris depuis un sous-domaine | Moyenne | Corrigée |
+| V6 | Absence d'en-têtes de sécurité (clickjacking, CSP) | Moyenne | Corrigée |
+| V7 | Rejeu d'un code de double authentification | Faible | Corrigée |
+| V8 | Fuite du jeton de suivi des simulations par l'en-tête Referer | Faible | Corrigée |
+| V9 | Session non renouvelée après la double authentification | Faible | Corrigée |
+
+## Détail des failles
+
+### V1 · Prise de contrôle d'un espace client (critique)
+
+**Constat.** Quand un revendeur créait un espace client, celui-ci restait sans utilisateur. Or la page `/register` permet au premier visiteur d'un espace vide d'en devenir administrateur. Toute personne connaissant le domaine du client pouvait donc s'approprier son espace avant lui.
+
+**Correctif.** Seul l'espace racine d'une instance accepte une inscription libre, et seulement tant qu'il est vide. Le revendeur crée l'administrateur du client en même temps que l'espace ; le mot de passe temporaire lui est affiché une seule fois. Une variable `BOOTSTRAP_TOKEN` permet en outre d'exiger un jeton pour la création du tout premier compte d'une instance.
+
+### V2 · Force brute sur le mot de passe (élevée)
+
+**Constat.** Le nombre d'essais de connexion n'était pas limité.
+
+**Correctif.** Après 10 échecs en 15 minutes sur un même compte, ou 50 depuis une même adresse, les essais sont refusés (HTTP 429) et l'événement est journalisé. Le compteur est stocké en base, donc partagé entre réplicas. Un mot de passe de plus de 1 024 octets n'est pas haché, pour éviter d'épuiser le processeur.
+
+### V3 · Force brute sur la double authentification (élevée)
+
+**Constat.** Un attaquant connaissant le mot de passe pouvait essayer les codes à 6 chiffres sans limite. Avec une tolérance de ±30 secondes, une attaque de quelques heures avait de bonnes chances d'aboutir.
+
+**Correctif.** Après 5 codes invalides en 15 minutes, la session en attente est révoquée, l'utilisateur doit recommencer la connexion et l'événement `auth.mfa_locked` est journalisé.
+
+### V4 · Détournement d'un domaine (élevée)
+
+**Constat.** Un administrateur pouvait rattacher à son espace n'importe quel domaine encore libre, et ce domaine était aussitôt routé vers lui. Si l'adresse publique de l'instance n'était pas explicitement déclarée, il pouvait la capter, et tous les utilisateurs arrivant par cette adresse voyaient son espace : un scénario idéal d'hameçonnage.
+
+**Correctif.** Un domaine ajouté reste inactif tant que son propriétaire n'a pas publié l'enregistrement DNS `_vigie-challenge.<domaine>` avec le jeton fourni. Un espace ne peut vérifier que ses propres domaines, et un revendeur ceux de ses clients. Le mode `DOMAIN_VERIFICATION=trust` désactive cette étape pour un opérateur unique.
+
+### V5 · Requêtes intersites (moyenne)
+
+**Constat.** Seul l'attribut `SameSite=Lax` du cookie protégeait les formulaires. Il ne bloque pas les requêtes venant d'un sous-domaine du même site, cas typique d'une instance qui héberge ses clients en sous-domaines.
+
+**Correctif.** Toute requête d'écriture dont l'en-tête `Sec-Fetch-Site` n'est ni `same-origin` ni `none`, ou dont l'`Origin` ne correspond pas à l'hôte, est refusée (HTTP 403). En HTTPS, le cookie de session porte le préfixe `__Host-`, qu'un sous-domaine ne peut ni lire ni écraser.
+
+### V6 · En-têtes de sécurité (moyenne)
+
+**Constat.** Aucun en-tête de sécurité n'était envoyé : l'application pouvait notamment être affichée dans un cadre par un site tiers (clickjacking).
+
+**Correctif.** Chaque réponse porte une politique CSP stricte (`default-src 'none'`, scripts et styles du seul domaine, sans `unsafe-inline` ; l'interface ne contient plus aucun style ni script en ligne), ainsi que `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `Cross-Origin-Opener-Policy` et, en HTTPS, `Strict-Transport-Security`.
+
+### V7 · Rejeu d'un code de double authentification (faible)
+
+**Constat.** Un même code restait valable pendant toute sa fenêtre de validité : un code intercepté pouvait être réutilisé.
+
+**Correctif.** Le pas de temps du dernier code accepté est mémorisé ; un code de même pas ou d'un pas antérieur est refusé.
+
+### V8 · Fuite du jeton de suivi (faible)
+
+**Constat.** La page affichée après un clic sur une simulation transmettait son adresse, et donc le jeton de suivi, aux sites ouverts ensuite.
+
+**Correctif.** `Referrer-Policy: no-referrer` sur toutes les réponses.
+
+### V9 · Session non renouvelée (faible)
+
+**Constat.** Le jeton de session délivré après le mot de passe restait le même une fois la double authentification validée.
+
+**Correctif.** Une nouvelle session est créée à la validation du code, et l'ancienne est supprimée.
+
+## Contrôles conformes
+
+Ces attaques ont été tentées sans succès, et sont rejouées à chaque pull request :
+
+- injection SQL dans les formulaires et les identifiants d'URL ;
+- XSS stockée par les noms, services et champs d'import ;
+- accès d'un collaborateur aux pages d'administration et aux indicateurs ;
+- consultation ou lancement d'une campagne d'un autre espace (IDOR) ;
+- réutilisation d'une session sur un autre espace ;
+- traversée de chemin sur les fichiers statiques ;
+- corps de requête de plus de 2 Mo ;
+- injection de formules dans l'export CSV ;
+- maintien de la session d'un compte désactivé.
+
+## Contrôles automatisés en continu
+
+| Job de CI | Ce qu'il vérifie |
+|---|---|
+| `securite` | Les attaques de cet audit et les contrôles conformes (`scripts/security-test.sh`) |
+| `deps` | Vulnérabilités connues (base RustSec) et licences des dépendances, avec cargo-deny |
+| `docker` | Vulnérabilités critiques et élevées de l'image, avec Trivy |
+| `dast` | Scan dynamique OWASP ZAP (baseline), rapport joint à chaque exécution |
+
+## Risques résiduels
+
+- **Adresse du logo** : un logo hébergé sur un domaine tiers permet à ce domaine de constater les visites. La politique CSP autorise les images HTTPS pour cette raison. L'hébergement des logos dans Vigie est prévu.
+- **Mots de passe temporaires** : affichés une fois à l'administrateur, ils transitent par un canal qu'il choisit. Les invitations par e-mail les remplaceront.
+- **Durée de session** : 12 heures par défaut, sans expiration sur inactivité. La durée est réglable avec `SESSION_TTL_HOURS`.
+- **Jetons d'API, SSO, SCIM** : absents de cette version, ils feront l'objet d'un audit à leur arrivée.

@@ -2,14 +2,15 @@
 
 Version actuelle : **0.1 (MVP)**. Les quatre modules du cahier des charges fonctionnent de bout en bout, avec le multi-tenant, la marque blanche, les revendeurs, la MFA et l'import CSV.
 
+## Fait avant la 0.1.0
+
+- [x] Test d'intrusion et correctifs : limitation des tentatives, protection intersite, CSP, vérification DNS des domaines (voir le rapport d'audit).
+
 ## v0.2 : prêt pour un premier client
 
 - [ ] **Envoi SMTP** (`MAIL_MODE=smtp`, crate `lettre`) : expéditeur et serveur configurables par espace, envoi étalé dans le temps, file d'attente.
 - [ ] **Invitations par e-mail** pour remplacer les mots de passe temporaires, réinitialisation de mot de passe.
-- [ ] **Protection CSRF** par jeton (en complément des cookies `SameSite=Lax`).
-- [ ] **Limitation du débit** sur la connexion et la vérification MFA.
 - [ ] **QR code** d'enrôlement MFA, codes de secours.
-- [ ] **Vérification DNS des domaines** (enregistrement TXT) avant activation.
 
 ## v0.3 : intégration en entreprise
 

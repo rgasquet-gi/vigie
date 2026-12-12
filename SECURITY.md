@@ -15,5 +15,8 @@ Nous accusons réception sous 5 jours ouvrés et visons un correctif sous 30 jou
 - Gabarits avec échappement HTML automatique ; couleurs, domaines et URLs de logo validés.
 - Export CSV protégé contre l'injection de formules.
 - Journal d'audit des actions sensibles (connexions, MFA, utilisateurs, campagnes, marque, domaines).
+- Limitation des tentatives de connexion et de double authentification, codes TOTP à usage unique, renouvellement de session.
+- Refus des requêtes d'écriture intersites, politique CSP stricte et en-têtes de sécurité.
+- Domaines actifs uniquement après vérification DNS.
 
-Limites connues de la v0.1 (voir [ROADMAP.md](ROADMAP.md)) : pas encore de jeton CSRF dédié, ni de limitation du débit de connexion, ni de vérification DNS des domaines.
+Un test d'intrusion a été mené avant la première version publique : son [rapport](https://rgasquet-gi.github.io/vigie/docs/reference/audit.html) détaille les failles trouvées et corrigées. Ses attaques sont rejouées à chaque pull request (`scripts/security-test.sh`).
