@@ -14,6 +14,10 @@ use uuid::Uuid;
 use crate::{
     auth::CurrentUser,
     error::AppResult,
+    modules::{
+        exercises::{self, ExerciseCard},
+        gamification::{self, points, Reward},
+    },
     state::AppState,
     tenant::Tenant,
     views::{Brand, UserView},
@@ -80,6 +84,7 @@ struct CourseTpl {
     content_html: String,
     duration: i32,
     questions: Vec<QuestionView>,
+    exercises: Vec<ExerciseCard>,
 }
 
 #[derive(Template)]
@@ -93,6 +98,7 @@ struct ResultTpl {
     passed: bool,
     threshold: i32,
     items: Vec<ResultItem>,
+    rewards: Vec<Reward>,
 }
 
 /// Modules visibles par l'utilisateur, avec son statut sur chacun.
@@ -217,6 +223,7 @@ async fn course(
         .into_iter()
         .map(|(q, _, _)| q)
         .collect();
+    let exercises = exercises::cards(&state, id, user.id).await?;
     Ok(CourseTpl {
         brand: tenant.brand(),
         user: Some(user.view(&tenant)),
@@ -225,6 +232,7 @@ async fn course(
         content_html,
         duration,
         questions,
+        exercises,
     })
 }
 
@@ -303,6 +311,43 @@ async fn submit_quiz(
         )
         .await?;
 
+    // Récompenses : attribuées une seule fois par module.
+    let mut rewards = Vec::new();
+    let reference = id.to_string();
+    if passed
+        && gamification::award(
+            &state.pool,
+            user.id,
+            tenant.id,
+            "module_valide",
+            &reference,
+            points::MODULE_VALIDE,
+        )
+        .await?
+    {
+        rewards.push(Reward {
+            label: "Module validé".into(),
+            points: points::MODULE_VALIDE,
+        });
+    }
+    if score == 100
+        && gamification::award(
+            &state.pool,
+            user.id,
+            tenant.id,
+            "sans_faute",
+            &reference,
+            points::SANS_FAUTE,
+        )
+        .await?
+    {
+        rewards.push(Reward {
+            label: "Quiz sans faute".into(),
+            points: points::SANS_FAUTE,
+        });
+    }
+    rewards.extend(gamification::evaluate_badges(&state.pool, user.id, tenant.id).await?);
+
     Ok(ResultTpl {
         brand: tenant.brand(),
         user: Some(user.view(&tenant)),
@@ -312,5 +357,6 @@ async fn submit_quiz(
         passed,
         threshold: PASS_THRESHOLD,
         items,
+        rewards,
     })
 }

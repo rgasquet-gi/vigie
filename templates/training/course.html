@@ -10,6 +10,20 @@
     {{ content_html|safe }}
   </article>
 
+  {% if !exercises.is_empty() %}
+  <section class="section" aria-labelledby="h-exercises">
+    <h2 id="h-exercises">Entraînez-vous</h2>
+    <ul class="list">
+      {% for e in exercises %}
+      <li>
+        <span class="grow"><span class="small muted">{{ e.kind_label }}</span><br><a class="title" href="/training/{{ id }}/exercises/{{ e.id }}">{{ e.title }}</a></span>
+        <span class="badge{% if e.done %} ok{% endif %}">{{ e.status }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
   {% if !questions.is_empty() %}
   <form method="post" action="/training/{{ id }}/quiz" class="panel quiz section" aria-labelledby="h-quiz">
     <h2 id="h-quiz">Quiz</h2>

@@ -21,6 +21,7 @@
         <a href="/" {% block nav_home %}{% endblock %}>Accueil</a>
         <a href="/training" {% block nav_training %}{% endblock %}>Formation</a>
         <a href="/toolkit" {% block nav_toolkit %}{% endblock %}>Boîte à outils</a>
+        <a href="/progression" {% block nav_progression %}{% endblock %}>Progression</a>
         {% if u.is_manager %}
         <a href="/phishing" {% block nav_phishing %}{% endblock %}>Simulations</a>
         <a href="/dashboard" {% block nav_dashboard %}{% endblock %}>Tableau de bord</a>

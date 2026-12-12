@@ -63,6 +63,29 @@ args=(); for q in "${Q[@]}"; do args+=(-d "q_${q%%:*}=${q##*:}"); done
 curl -s -b "$JAR" "$BASE/training/$COURSE/quiz" "${args[@]}" | grep -q "module validé avec 100" && pass "quiz réussi à 100 %" || fail "quiz"
 get /training | grep -q "1 module(s) validé(s)" && pass "progression enregistrée" || fail "progression"
 
+echo "Gamification et exercices"
+r=$(curl -s -b "$JAR" "$BASE/training/$COURSE/quiz" "${args[@]}")
+echo "$r" | grep -q "Bien joué" && fail "récompense attribuée deux fois" || pass "aucune récompense en double au 2e passage"
+get /progression | grep -q "Matelot" && pass "grade Matelot (100 + 50 + 2 badges)" || fail "grade"
+get /progression | grep -q "Premier pas" && pass "page de progression et badges" || fail "progression"
+get "/training/$COURSE" | grep -q 'anim-hook' && pass "animation intégrée au module" || fail "animation"
+get "/training/$COURSE" | grep -q 'style=' && fail "style en ligne dans un module (CSP)" || pass "aucun style en ligne dans les modules"
+SPOT=$($PSQL -tA -c "SELECT id FROM exercises WHERE course_id='$COURSE' AND kind='spot'")
+get "/training/$COURSE/exercises/$SPOT" | grep -q 'name="part_b"' && pass "exercice « repérez les indices » affiché" || fail "exercice spot"
+r=$(curl -s -b "$JAR" "$BASE/training/$COURSE/exercises/$SPOT" -d part_a=on -d part_b=on)
+echo "$r" | grep -q "Score : 0 %" && pass "une fausse alerte annule un indice trouvé" || fail "score fausse alerte"
+r=$(curl -s -b "$JAR" "$BASE/training/$COURSE/exercises/$SPOT" -d part_b=on -d part_c=on -d part_d=on -d part_e=on -d part_f=on)
+echo "$r" | grep -q "Parfait : 100 %" && pass "tous les indices trouvés : 100 %" || fail "score parfait"
+echo "$r" | grep -q "Œil de lynx" && pass "badge « Œil de lynx » obtenu" || fail "badge œil de lynx"
+TF=$($PSQL -tA -c "SELECT id FROM exercises WHERE course_id='$COURSE' AND kind='truefalse'")
+curl -s -b "$JAR" "$BASE/training/$COURSE/exercises/$TF" -d tf_t1=vrai -d tf_t2=faux -d tf_t3=vrai | grep -q "Parfait : 100 %" && pass "vrai ou faux corrigé côté serveur" || fail "vrai ou faux"
+SC=$($PSQL -tA -c "SELECT id FROM exercises WHERE course_id='00000000-0000-4000-8000-000000000106'")
+r=$(curl -s -b "$JAR" "$BASE/training/00000000-0000-4000-8000-000000000106/exercises/$SC" -d path= -d choice=1)
+echo "$r" | grep -q "jamais envoyé cet e-mail" && pass "mise en situation : embranchement suivi" || fail "scénario étape"
+curl -s -b "$JAR" "$BASE/training/00000000-0000-4000-8000-000000000106/exercises/$SC" -d path=1 -d choice=0 | grep -q "Parfait : 100 %" && pass "mise en situation terminée et notée" || fail "scénario fin"
+[ "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$BASE/training/00000000-0000-4000-8000-000000000106/exercises/$SC" -d path=9 -d choice=9)" = 400 ] && pass "chemin de scénario invalide refusé" || fail "scénario invalide"
+get / | grep -q "Grade : <strong>" && pass "grade affiché sur l'accueil" || fail "grade accueil"
+
 echo "Simulation de phishing"
 TPL=$($PSQL -tA -c "SELECT id FROM phishing_templates WHERE name='Expiration du mot de passe'")
 r=$(post /phishing/new -d name=Test -d "template_id=$TPL" -d department=Finance)
@@ -78,6 +101,9 @@ echo "$page" | grep -q "exercice de sensibilisation" && pass "page pédagogique 
 echo "$page" | grep -qi "<form\|<input" && fail "la page pédagogique ne doit contenir aucun formulaire" || pass "aucun formulaire sur la page pédagogique"
 curl -s "$BASE/t/r/$T2" | grep -q "Merci pour votre signalement" && pass "signalement enregistré" || fail "signalement"
 [ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/t/c/deadbeef")" = 404 ] && pass "jeton invalide → 404" || fail "jeton invalide"
+BOB=$($PSQL -tA -c "SELECT id FROM users WHERE email='bob@exemple.fr'")
+[ "$($PSQL -tA -c "SELECT points FROM user_points WHERE user_id='$BOB' AND reason='signalement'")" = 150 ] && pass "signalement récompensé (+150)" || fail "points signalement"
+[ "$($PSQL -tA -c "SELECT count(*) FROM user_points p JOIN users u ON u.id=p.user_id WHERE u.email='alice@exemple.fr'")" = 0 ] && pass "aucune pénalité pour un clic" || fail "pénalité clic"
 get "/phishing/$CID" | grep -q "cliqué" && pass "résultats visibles dans la campagne" || fail "détail campagne"
 
 echo "Tableau de bord"

@@ -3,6 +3,8 @@
 
 pub mod admin;
 pub mod dashboard;
+pub mod exercises;
+pub mod gamification;
 pub mod phishing;
 pub mod toolkit;
 pub mod training;
