@@ -119,7 +119,7 @@ Le scan « baseline » de ZAP, lancé contre l'application corrigée, donne **63
 
 ## Analyse de l'image (Trivy)
 
-Le premier scan de l'image a relevé **16 vulnérabilités de gravité élevée**, toutes dans les paquets de l'image de base Debian (glibc, zlib, zstd, PAM, util-linux) et non dans Vigie. Plutôt que de seulement mettre ces paquets à jour, l'image d'exécution est passée sur **distroless** : elle ne contient plus que la glibc et les certificats, sans shell ni gestionnaire de paquets. Une sous-commande `vigie healthcheck` remplace les sondes qui utilisaient un shell. Le scan est exécuté à chaque pull request et bloque toute vulnérabilité critique ou élevée corrigible.
+Le premier scan de l'image a relevé **16 vulnérabilités de gravité élevée**, toutes dans les paquets de l'image de base Debian (glibc, zlib, zstd, PAM, util-linux) et non dans Vigie. Plutôt que de seulement mettre ces paquets à jour, l'image a été reconstruite autour d'un **binaire statique** (musl) dans une image **distroless/static** : ni glibc, ni OpenSSL, ni shell, ni gestionnaire de paquets. Une première étape vers l'image distroless « cc » ramenait le compte à 2 (glibc et OpenSSL, pas encore reconstruites par Google) ; le binaire statique supprime ces deux bibliothèques. Une sous-commande `vigie healthcheck` remplace les sondes qui utilisaient un shell. Le scan est exécuté à chaque pull request et bloque toute vulnérabilité critique ou élevée corrigible.
 
 ## Risques résiduels
 

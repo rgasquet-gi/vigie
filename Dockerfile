@@ -1,21 +1,24 @@
 # SPDX-License-Identifier: Apache-2.0
-# --- Compilation ---------------------------------------------------------------
+# --- Compilation : binaire statique (musl) ---------------------------------------
 FROM rust:1-bookworm AS build
 WORKDIR /src
+# Cible musl de l'architecture de construction (x86_64 ou aarch64).
+RUN rustup target add "$(uname -m)-unknown-linux-musl"
 COPY Cargo.toml Cargo.lock ./
 COPY src src
 COPY templates templates
 COPY migrations migrations
-RUN cargo build --release --locked
+RUN cargo build --release --locked --target "$(uname -m)-unknown-linux-musl" \
+ && cp "target/$(uname -m)-unknown-linux-musl/release/vigie" /vigie
 
 # --- Image d'exécution ----------------------------------------------------------
-# Distroless : glibc et certificats, sans shell ni gestionnaire de paquets.
-# Surface d'attaque minimale ; reconstruite régulièrement avec les correctifs Debian.
-FROM gcr.io/distroless/cc-debian12
+# distroless/static : ni glibc, ni OpenSSL, ni shell, ni gestionnaire de paquets.
+# Le binaire étant statique, l'image ne contient presque plus rien à corriger.
+FROM gcr.io/distroless/static-debian12
 LABEL org.opencontainers.image.source="https://github.com/rgasquet-gi/vigie" \
       org.opencontainers.image.licenses="Apache-2.0"
 WORKDIR /app
-COPY --from=build /src/target/release/vigie /usr/local/bin/vigie
+COPY --from=build /vigie /usr/local/bin/vigie
 COPY static static
 ENV BIND_ADDR=0.0.0.0:8080 \
     STATIC_DIR=/app/static \
