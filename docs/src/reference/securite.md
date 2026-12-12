@@ -36,7 +36,7 @@ Chaque requête est rattachée à un espace par son domaine, et chaque requête 
 - Limitation des tentatives : 10 échecs de mot de passe par compte, 50 par adresse et 5 codes MFA en 15 minutes.
 - Codes de double authentification à usage unique, et nouvelle session après leur validation.
 - Refus des requêtes d'écriture intersites (en-têtes `Sec-Fetch-Site` et `Origin`), cookie `__Host-` en HTTPS.
-- Politique CSP stricte, sans style ni script en ligne, et en-têtes de sécurité sur toutes les réponses.
+- Politique CSP stricte, sans style ni script en ligne, et en-têtes de sécurité sur toutes les réponses ; aucun Referer transmis à un autre site.
 - Domaines actifs seulement après vérification DNS ; espaces clients créés avec leur administrateur.
 
 Le détail des failles trouvées et corrigées est dans le [rapport d'audit](audit.md).
