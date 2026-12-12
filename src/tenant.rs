@@ -170,6 +170,24 @@ pub fn is_hex_color(s: &str) -> bool {
     s.len() == 7 && s.starts_with('#') && s[1..].chars().all(|c| c.is_ascii_hexdigit())
 }
 
+/// Rapport de contraste WCAG entre une couleur `#rrggbb` et le blanc
+/// (texte blanc sur les boutons de la couleur de marque).
+pub fn contrast_with_white(hex: &str) -> f64 {
+    if !is_hex_color(hex) {
+        return 1.0;
+    }
+    let channel = |i: usize| {
+        let v = u8::from_str_radix(&hex[i..i + 2], 16).unwrap_or(0) as f64 / 255.0;
+        if v <= 0.03928 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    let luminance = 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+    1.05 / (luminance + 0.05)
+}
+
 /// Validation d'un slug de tenant.
 pub fn is_valid_slug(s: &str) -> bool {
     (2..=63).contains(&s.len())
@@ -200,5 +218,13 @@ mod tests {
         assert!(is_valid_slug("client-acme"));
         assert!(!is_valid_slug("-acme"));
         assert!(!is_valid_slug("Acme"));
+    }
+
+    #[test]
+    fn white_text_contrast() {
+        assert!(contrast_with_white("#12324a") > 12.0);
+        assert!(contrast_with_white("#1f4fa0") >= 4.5);
+        assert!(contrast_with_white("#f2b800") < 4.5);
+        assert!((contrast_with_white("#ffffff") - 1.0).abs() < 1e-9);
     }
 }

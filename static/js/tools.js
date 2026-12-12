@@ -3,6 +3,9 @@
 (function () {
   "use strict";
 
+  // Bouton « Imprimer » des fiches (pas de gestionnaire en ligne : compatible CSP).
+  document.querySelectorAll("[data-print]").forEach((b) => b.addEventListener("click", () => window.print()));
+
   // --- Testeur de mot de passe ------------------------------------------
   const pw = document.getElementById("pw");
   if (pw) {

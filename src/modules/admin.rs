@@ -17,7 +17,7 @@ use crate::{
     db,
     error::AppResult,
     state::AppState,
-    tenant::{is_hex_color, is_valid_slug, normalize_host, Tenant},
+    tenant::{contrast_with_white, is_hex_color, is_valid_slug, normalize_host, Tenant},
     views::{Brand, UserView},
     AppError,
 };
@@ -402,6 +402,8 @@ async fn branding_submit(
         Some("Le nom est obligatoire.")
     } else if !is_hex_color(&form.primary_color) || !is_hex_color(&form.accent_color) {
         Some("Les couleurs doivent être au format #rrggbb.")
+    } else if contrast_with_white(&form.primary_color) < 4.5 {
+        Some("La couleur principale est trop claire : le texte blanc des boutons serait illisible. Choisissez une teinte plus foncée.")
     } else if !logo.is_empty() && !(logo.starts_with("https://") || logo.starts_with('/')) {
         Some("Le logo doit être une URL https:// ou un chemin commençant par /.")
     } else if !support.is_empty() && !support.contains('@') {

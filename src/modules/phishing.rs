@@ -57,8 +57,8 @@ pub fn tracking_routes() -> Router<AppState> {
 pub struct CampaignRow {
     pub id: String,
     pub name: String,
-    pub status: String,
     pub status_label: String,
+    pub status_class: &'static str,
     pub template_name: String,
     pub targets: i64,
     pub sent: i64,
@@ -109,6 +109,7 @@ struct DetailTpl {
     name: String,
     status: String,
     status_label: String,
+    status_class: &'static str,
     template_name: String,
     subject: String,
     sender_name: String,
@@ -138,6 +139,14 @@ fn status_label(status: &str) -> String {
         _ => status,
     }
     .to_string()
+}
+
+fn status_class(status: &str) -> &'static str {
+    match status {
+        "running" => "info",
+        "completed" => "ok",
+        _ => "",
+    }
 }
 
 fn pct(part: i64, total: i64) -> String {
@@ -181,7 +190,7 @@ async fn list(
                 id: r.get::<_, Uuid>("id").to_string(),
                 name: r.get("name"),
                 status_label: status_label(&status),
-                status,
+                status_class: status_class(&status),
                 template_name: r.get("template_name"),
                 targets: r.get("targets"),
                 sent,
@@ -372,6 +381,7 @@ async fn detail(
         id: id.to_string(),
         name: c.get("name"),
         status_label: status_label(&status),
+        status_class: status_class(&status),
         status,
         template_name: c.get("template_name"),
         subject: c.get("subject"),

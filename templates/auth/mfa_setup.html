@@ -1,26 +1,25 @@
 {% extends "base.html" %}
 {% block title %}Double authentification{% endblock %}
 {% block content %}
-<div class="narrow">
-  <div class="card">
-    <h1>Double authentification</h1>
-    {% if let Some(m) = message %}<div class="alert success">{{ m }}</div>{% endif %}
-    {% if let Some(e) = error %}<div class="alert error">{{ e }}</div>{% endif %}
+<div class="auth">
+  <section class="panel" aria-labelledby="h-setup">
+    <h1 id="h-setup">Double authentification</h1>
+    {% if let Some(m) = message %}<div class="alert success" role="status">{{ m }}</div>{% endif %}
+    {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
     {% if enabled %}
       <p>La double authentification est <strong>active</strong> sur votre compte.</p>
-      <p><a href="/">Retour à l'accueil</a></p>
+      <a class="btn" href="/">Retour à l'accueil</a>
     {% else %}
       <ol>
         <li>Ouvrez votre application d'authentification (Microsoft Authenticator, Google Authenticator, FreeOTP, Bitwarden…).</li>
-        <li>Sur mobile, <a href="{{ otpauth_url }}">touchez ce lien</a> ; sinon ajoutez un compte avec cette clé :
-          <code class="secret">{{ secret }}</code></li>
+        <li>Sur mobile, <a href="{{ otpauth_url }}">touchez ce lien</a>. Sinon, ajoutez un compte avec cette clé :<br><code class="secret">{{ secret }}</code></li>
         <li>Saisissez le code à 6 chiffres affiché pour confirmer.</li>
       </ol>
       <form method="post" action="/account/mfa" class="form">
-        <label>Code <input name="code" inputmode="numeric" pattern="[0-9 ]{6,7}" autocomplete="one-time-code" required></label>
-        <button class="btn">Activer</button>
+        <label>Code <input class="code" name="code" inputmode="numeric" pattern="[0-9 ]{6,7}" autocomplete="one-time-code" required></label>
+        <div class="actions"><button class="btn">Activer</button></div>
       </form>
     {% endif %}
-  </div>
+  </section>
 </div>
 {% endblock %}

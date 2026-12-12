@@ -1,60 +1,72 @@
 {% extends "base.html" %}
 {% block title %}Utilisateurs{% endblock %}
+{% block nav_admin %}aria-current="page"{% endblock %}
 {% block content %}
-<div class="row-between">
-  <h1>Utilisateurs</h1>
-  <nav class="subnav">
+<div class="page">
+  <nav class="subnav" aria-label="Administration">
+    <a href="/admin/users" aria-current="page">Utilisateurs</a>
     <a href="/admin/branding">Personnalisation</a>
     {% if let Some(u) = user %}{% if u.is_reseller_admin %}<a href="/admin/tenants">Espaces clients</a>{% endif %}{% endif %}
   </nav>
+  <h1>Utilisateurs</h1>
+
+  {% if let Some(m) = message %}<div class="alert success" role="status">{{ m }}</div>{% endif %}
+  {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
+
+  {% if !created.is_empty() %}
+  <div class="alert warn">
+    <p><strong>Mots de passe temporaires.</strong> Ils ne seront plus affichés : transmettez-les par un canal sûr.</p>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th scope="col">Adresse e-mail</th><th scope="col">Mot de passe temporaire</th></tr></thead>
+        <tbody>{% for c in created %}<tr><th scope="row">{{ c.email }}</th><td><code>{{ c.temporary_password }}</code></td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="row">
+    <form method="post" action="/admin/users" class="panel form grow-1">
+      <h2>Ajouter une personne</h2>
+      <label>Adresse e-mail <input type="email" name="email" required></label>
+      <label>Nom <input name="name" required></label>
+      <label>Service <input name="department" placeholder="Général"></label>
+      <label>Rôle
+        <select name="role">
+          <option value="learner">Collaborateur</option>
+          <option value="manager">Responsable (consulte les indicateurs)</option>
+          <option value="admin">Administrateur</option>
+        </select>
+      </label>
+      <div class="actions"><button class="btn">Ajouter</button></div>
+    </form>
+    <form method="post" action="/admin/users/import" class="panel form grow-1">
+      <h2>Importer un fichier CSV</h2>
+      <p class="small muted">Une ligne par personne : <code>email;nom;service;rôle</code>. Rôle : <code>learner</code> (par défaut), <code>manager</code> ou <code>admin</code>. Les comptes existants sont mis à jour.</p>
+      <label>Contenu du fichier
+        <textarea name="csv" placeholder="email;nom;service;role&#10;alice.martin@exemple.fr;Alice Martin;Finance;learner"></textarea>
+      </label>
+      <div class="actions"><button class="btn">Importer</button></div>
+    </form>
+  </div>
+
+  <section class="section" aria-labelledby="h-list">
+    <h2 id="h-list">{{ users.len() }} compte(s)</h2>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th scope="col">Nom</th><th scope="col">Adresse e-mail</th><th scope="col">Service</th><th scope="col">Rôle</th><th scope="col">Double authentification</th><th scope="col">Statut</th><th scope="col"><span class="skip">Action</span></th></tr></thead>
+        <tbody>
+        {% for u in users %}
+        <tr{% if !u.active %} class="inactive"{% endif %}>
+          <th scope="row">{{ u.name }}</th><td>{{ u.email }}</td><td>{{ u.department }}</td><td>{{ u.role }}</td>
+          <td>{% if u.mfa %}<span class="badge ok">active</span>{% else %}<span class="badge">non</span>{% endif %}</td>
+          <td>{% if u.active %}Actif{% else %}Désactivé{% endif %}</td>
+          <td>{% if u.active %}<form method="post" action="/admin/users/{{ u.id }}/deactivate"><button class="link danger">Désactiver</button></form>{% endif %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
 </div>
-
-{% if let Some(m) = message %}<div class="alert success">{{ m }}</div>{% endif %}
-{% if let Some(e) = error %}<div class="alert error">{{ e }}</div>{% endif %}
-
-{% if !created.is_empty() %}
-<div class="alert warn">
-  <p><strong>Mots de passe temporaires</strong> : ils ne seront plus affichés. Transmettez-les par un canal sûr.</p>
-  <table class="table compact">
-    {% for c in created %}<tr><td>{{ c.email }}</td><td><code>{{ c.temporary_password }}</code></td></tr>{% endfor %}
-  </table>
-</div>
-{% endif %}
-
-<div class="grid two">
-  <form method="post" action="/admin/users" class="card form">
-    <h2>Ajouter un utilisateur</h2>
-    <label>E-mail <input type="email" name="email" required></label>
-    <label>Nom <input name="name" required></label>
-    <label>Service <input name="department" placeholder="Général"></label>
-    <label>Rôle
-      <select name="role">
-        <option value="learner">Collaborateur</option>
-        <option value="manager">Responsable (lecture des indicateurs)</option>
-        <option value="admin">Administrateur</option>
-      </select>
-    </label>
-    <button class="btn">Ajouter</button>
-  </form>
-  <form method="post" action="/admin/users/import" class="card form">
-    <h2>Importer (CSV)</h2>
-    <p class="muted">Une ligne par personne : <code>email;nom;service;rôle</code>. Rôle : admin, manager ou learner (par défaut). Les comptes existants sont mis à jour.</p>
-    <textarea name="csv" rows="8" placeholder="email;nom;service;role&#10;alice@exemple.fr;Alice Martin;Finance;learner"></textarea>
-    <button class="btn">Importer</button>
-  </form>
-</div>
-
-<table class="table">
-  <thead><tr><th>Nom</th><th>E-mail</th><th>Service</th><th>Rôle</th><th>MFA</th><th>Statut</th><th></th></tr></thead>
-  <tbody>
-  {% for u in users %}
-  <tr class="{% if !u.active %}inactive{% endif %}">
-    <td>{{ u.name }}</td><td>{{ u.email }}</td><td>{{ u.department }}</td><td>{{ u.role }}</td>
-    <td>{% if u.mfa %}✓{% endif %}</td>
-    <td>{% if u.active %}Actif{% else %}Désactivé{% endif %}</td>
-    <td>{% if u.active %}<form method="post" action="/admin/users/{{ u.id }}/deactivate"><button class="link danger">Désactiver</button></form>{% endif %}</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
 {% endblock %}

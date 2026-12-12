@@ -78,7 +78,10 @@ get /dashboard/export.csv | head -1 | grep -q "score_risque" && pass "export CSV
 
 echo "Marque blanche"
 r=$(curl -s -b "$JAR" "$BASE/admin/branding" -d name=Acme -d primary_color=%23aa0000 -d accent_color=%23005500 -d logo_url= -d support_email=ssi@acme.fr)
-echo "$r" | grep -q -- "--primary: #aa0000" && pass "couleurs du tenant appliquées" || fail "branding"
+echo "$r" | grep -q "Personnalisation enregistrée" && pass "personnalisation enregistrée" || fail "branding"
+curl -s -b "$JAR" "$BASE/brand.css" | grep -q -- "--primary:#aa0000" && pass "couleurs servies par /brand.css" || fail "brand.css"
+curl -s -b "$JAR" "$BASE/admin/branding" -d name=Acme -d primary_color=%23f2b800 -d accent_color=%23005500 | grep -q "trop claire" && pass "couleur sans contraste suffisant refusée" || fail "contraste"
+get / | grep -q 'style=' && fail "aucun style en ligne attendu (CSP)" || pass "aucun style en ligne sur l'accueil"
 curl -s -b "$JAR" "$BASE/admin/branding" -d name=Acme -d 'primary_color=red;}body{x' -d accent_color=%23005500 | grep -q "format #rrggbb" && pass "couleur invalide refusée" || fail "validation couleur"
 
 echo "Déconnexion / reconnexion avec MFA"

@@ -30,12 +30,14 @@ pub fn routes() -> Router<AppState> {
         .route("/training/:id/quiz", post(submit_quiz))
 }
 
+#[derive(Clone)]
 pub struct CourseCard {
     pub id: String,
     pub title: String,
     pub summary: String,
     pub duration: i32,
     pub status_label: String,
+    pub status_class: &'static str,
     pub done: bool,
 }
 
@@ -45,11 +47,17 @@ pub struct QuestionView {
     pub options: Vec<String>,
 }
 
+pub struct ResultOption {
+    pub text: String,
+    /// "correct", "wrong" ou "" : classe CSS de l'option.
+    pub state: &'static str,
+    pub tag: &'static str,
+}
+
 pub struct ResultItem {
+    pub number: usize,
     pub prompt: String,
-    pub your_answer: String,
-    pub correct_answer: String,
-    pub ok: bool,
+    pub options: Vec<ResultOption>,
     pub explanation: String,
 }
 
@@ -87,11 +95,12 @@ struct ResultTpl {
     items: Vec<ResultItem>,
 }
 
-async fn list(
-    State(state): State<AppState>,
-    Extension(tenant): Extension<Tenant>,
-    user: CurrentUser,
-) -> AppResult<ListTpl> {
+/// Modules visibles par l'utilisateur, avec son statut sur chacun.
+pub async fn course_cards(
+    state: &AppState,
+    tenant: &Tenant,
+    user: &CurrentUser,
+) -> AppResult<Vec<CourseCard>> {
     let client = state.pool.get().await?;
     let rows = client
         .query(
@@ -104,26 +113,35 @@ async fn list(
             &[&tenant.id, &user.id],
         )
         .await?;
-    let courses: Vec<CourseCard> = rows
+    Ok(rows
         .iter()
         .map(|r| {
             let best: Option<i32> = r.get("best_score");
-            let done: Option<bool> = r.get("done");
-            let done = done.unwrap_or(false);
+            let done = r.get::<_, Option<bool>>("done").unwrap_or(false);
+            let (status_label, status_class) = match (done, best) {
+                (true, Some(s)) => (format!("Validé, {s} %"), "ok"),
+                (false, Some(s)) => (format!("À retenter, {s} %"), "warn"),
+                _ => ("À faire".to_string(), ""),
+            };
             CourseCard {
                 id: r.get::<_, Uuid>("id").to_string(),
                 title: r.get("title"),
                 summary: r.get("summary"),
                 duration: r.get("duration_minutes"),
-                status_label: match (done, best) {
-                    (true, Some(s)) => format!("Validé · {s} %"),
-                    (false, Some(s)) => format!("À retenter · {s} %"),
-                    _ => "À faire".to_string(),
-                },
+                status_label,
+                status_class,
                 done,
             }
         })
-        .collect();
+        .collect())
+}
+
+async fn list(
+    State(state): State<AppState>,
+    Extension(tenant): Extension<Tenant>,
+    user: CurrentUser,
+) -> AppResult<ListTpl> {
+    let courses = course_cards(&state, &tenant, &user).await?;
     let completed = courses.iter().filter(|c| c.done).count();
     Ok(ListTpl {
         brand: tenant.brand(),
@@ -228,25 +246,41 @@ async fn submit_quiz(
     let mut correct = 0usize;
     let items: Vec<ResultItem> = questions
         .into_iter()
-        .map(|(q, correct_index, explanation)| {
+        .enumerate()
+        .map(|(i, (q, correct_index, explanation))| {
             let chosen: Option<usize> = answers
                 .get(&format!("q_{}", q.id))
                 .and_then(|v| v.parse().ok());
-            let ok = chosen == Some(correct_index as usize);
-            if ok {
+            let good = correct_index as usize;
+            if chosen == Some(good) {
                 correct += 1;
             }
+            let options = q
+                .options
+                .into_iter()
+                .enumerate()
+                .map(|(oi, text)| {
+                    let (state, tag) = if oi == good {
+                        (
+                            "correct",
+                            if chosen == Some(oi) {
+                                "Votre réponse, correcte"
+                            } else {
+                                "Bonne réponse"
+                            },
+                        )
+                    } else if chosen == Some(oi) {
+                        ("wrong", "Votre réponse")
+                    } else {
+                        ("", "")
+                    };
+                    ResultOption { text, state, tag }
+                })
+                .collect();
             ResultItem {
-                your_answer: chosen
-                    .and_then(|i| q.options.get(i).cloned())
-                    .unwrap_or_else(|| "Sans réponse".into()),
-                correct_answer: q
-                    .options
-                    .get(correct_index as usize)
-                    .cloned()
-                    .unwrap_or_default(),
+                number: i + 1,
                 prompt: q.prompt,
-                ok,
+                options,
                 explanation,
             }
         })
