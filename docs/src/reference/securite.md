@@ -1,0 +1,40 @@
+# Sécurité
+
+## Signaler une vulnérabilité
+
+N'ouvrez pas d'issue publique : utilisez le [signalement privé de GitHub](https://github.com/rgasquet-gi/vigie/security/advisories/new). La politique complète est dans [SECURITY.md](https://github.com/rgasquet-gi/vigie/blob/main/SECURITY.md).
+
+## Mesures en place
+
+### Authentification et sessions
+
+- Mots de passe hachés avec **Argon2id**, 12 caractères minimum. La vérification prend le même temps qu'un compte existe ou non, pour ne pas révéler les adresses inscrites.
+- **Double authentification TOTP** (RFC 6238), obligatoire par défaut pour les administrateurs et les responsables.
+- Session : jeton aléatoire de 256 bits dans un cookie `HttpOnly`, `SameSite=Lax`, `Secure` en production. Seule son empreinte SHA-256 est stockée en base.
+- Une session n'est valable que sur l'espace qui l'a émise. Désactiver un compte supprime ses sessions.
+
+### Isolation des espaces
+
+Chaque requête est rattachée à un espace par son domaine, et chaque requête métier filtre sur cet espace. Avec `STRICT_TENANT_DOMAINS=true`, un domaine inconnu ne mène à aucun espace.
+
+### Application
+
+- Gabarits compilés avec échappement HTML automatique.
+- Couleurs, domaines, identifiants et URLs de logo validés côté serveur.
+- Export CSV protégé contre l'injection de formules.
+- Jetons de suivi des simulations de 244 bits d'aléa.
+- Journal d'audit des actions sensibles.
+
+### Conteneurs et Kubernetes
+
+- Image Debian minimale, utilisateur non root (UID 10001, groupe 0), compatible avec un UID arbitraire.
+- Chart conforme au profil Pod Security **restricted** et à la SCC OpenShift **restricted-v2** : aucune capacité Linux, système de fichiers en lecture seule, seccomp `RuntimeDefault`, aucun jeton de compte de service monté.
+- Images signées (cosign), avec SBOM et attestation de provenance.
+
+## Limites connues
+
+Ces points sont traités dans la prochaine version :
+
+- pas encore de jeton CSRF dédié (les cookies `SameSite=Lax` bloquent déjà les envois de formulaires intersites) ;
+- pas de limitation du nombre de tentatives de connexion ;
+- pas de vérification DNS de la propriété des domaines.

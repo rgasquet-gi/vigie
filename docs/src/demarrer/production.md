@@ -1,0 +1,62 @@
+# Mise en production
+
+## Liste de vérification
+
+- [ ] Vigie est servi **uniquement en HTTPS**, derrière un reverse proxy ou un Ingress, et `SECURE_COOKIES=true`.
+- [ ] La base est **sauvegardée** et testée en restauration. Le PostgreSQL embarqué du chart ne fait aucune sauvegarde.
+- [ ] L'image est **épinglée sur une version** (`0.1.0`), jamais `latest`.
+- [ ] `STRICT_TENANT_DOMAINS=true` si vous hébergez plusieurs clients.
+- [ ] `REQUIRE_MFA_FOR_PRIVILEGED` est resté à `true`.
+- [ ] Les collaborateurs sont **informés** qu'ils peuvent faire l'objet d'exercices de sensibilisation (charte informatique, CSE le cas échéant).
+
+## Reverse proxy (hors Kubernetes)
+
+Exemple avec Caddy, qui obtient et renouvelle le certificat TLS automatiquement :
+
+```
+securite.example.com {
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+Vigie identifie l'espace par l'en-tête `Host` : le proxy doit le transmettre tel quel (c'est le comportement par défaut de Caddy, Traefik et nginx avec `proxy_set_header Host $host`).
+
+## Sauvegardes
+
+Tout l'état de Vigie est dans PostgreSQL : espaces, utilisateurs, progression, campagnes, journal d'audit. Une sauvegarde logique suffit :
+
+```bash
+pg_dump --format=custom --file=vigie-$(date +%F).dump "$DATABASE_URL"
+```
+
+Sur Kubernetes, préférez un opérateur qui gère les sauvegardes continues (CloudNativePG avec un stockage objet, par exemple).
+
+## Mises à jour
+
+Les migrations de schéma s'appliquent automatiquement au démarrage, dans une transaction, et ne sont jamais modifiées une fois publiées. Pour mettre à jour :
+
+1. Lisez le [changelog](https://github.com/rgasquet-gi/vigie/blob/main/CHANGELOG.md).
+2. Sauvegardez la base.
+3. Déployez la nouvelle version : `docker compose pull && docker compose up -d`, ou `helm upgrade vigie oci://ghcr.io/rgasquet-gi/charts/vigie --version X.Y.Z --reuse-values`.
+
+## Vérifier l'authenticité des images
+
+Les images et le chart sont signés avec [Sigstore](https://www.sigstore.dev/) (cosign, sans clé), depuis le workflow de release du dépôt :
+
+```bash
+cosign verify ghcr.io/rgasquet-gi/vigie:0.1.0 \
+  --certificate-identity-regexp '^https://github.com/rgasquet-gi/vigie/\.github/workflows/release\.yml@' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+Remplacez l'image par `ghcr.io/rgasquet-gi/charts/vigie:0.1.0` pour vérifier le chart. Chaque image embarque aussi un SBOM et une attestation de provenance :
+
+```bash
+docker buildx imagetools inspect ghcr.io/rgasquet-gi/vigie:0.1.0 --format '{{ json .SBOM }}'
+```
+
+## Supervision
+
+- Santé : `GET /health` renvoie `ok` (utilisé par les sondes du chart).
+- Journaux : sortie standard, filtrables avec `RUST_LOG`.
+- Actions sensibles : table `audit_log` (connexions, double authentification, utilisateurs, campagnes, marque, domaines).
