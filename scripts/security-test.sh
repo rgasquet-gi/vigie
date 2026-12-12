@@ -6,7 +6,8 @@
 # Instance vierge, lancée avec DEFAULT_TENANT_IS_RESELLER=true,
 # DOMAIN_VERIFICATION=dns et SECURE_COOKIES=false.
 # Usage : BASE=http://localhost:8080 PSQL="psql <url>" scripts/security-test.sh
-set -uo pipefail
+# Pas de pipefail : voir scripts/smoke-test.sh.
+set -u
 
 BASE="${BASE:-http://localhost:8080}"
 PSQL="${PSQL:-psql postgres://vigie:vigie@localhost:5432/vigie}"
