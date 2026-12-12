@@ -27,7 +27,7 @@ Chaque requête est rattachée à un espace par son domaine, et chaque requête 
 
 ### Conteneurs et Kubernetes
 
-- Image Debian minimale, utilisateur non root (UID 10001, groupe 0), compatible avec un UID arbitraire.
+- Image d'exécution **distroless** : glibc et certificats seulement, sans shell ni gestionnaire de paquets. Utilisateur non root (UID 10001, groupe 0), compatible avec un UID arbitraire.
 - Chart conforme au profil Pod Security **restricted** et à la SCC OpenShift **restricted-v2** : aucune capacité Linux, système de fichiers en lecture seule, seccomp `RuntimeDefault`, aucun jeton de compte de service monté.
 - Images signées (cosign), avec SBOM et attestation de provenance.
 

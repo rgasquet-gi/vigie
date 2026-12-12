@@ -19,12 +19,8 @@ spec:
       # Réutilise l'image Vigie : aucune image tierce à autoriser.
       image: {{ include "vigie.image" . | quote }}
       imagePullPolicy: {{ .Values.image.pullPolicy }}
-      command: ["/bin/bash", "-c"]
-      args:
-        - |
-          exec 3<>/dev/tcp/{{ include "vigie.fullname" . }}/{{ .Values.service.port }} 2>/dev/null || { echo "connexion impossible"; exit 1; }
-          printf 'GET /health HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3
-          grep -q '^ok' <&3 && echo "Vigie répond" || { echo "réponse inattendue"; exit 1; }
+      # L'image distroless n'a pas de shell : le binaire sert de sonde.
+      args: ["healthcheck", "http://{{ include "vigie.fullname" . }}:{{ .Values.service.port }}/health"]
       securityContext:
         allowPrivilegeEscalation: false
         readOnlyRootFilesystem: true
