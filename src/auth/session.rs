@@ -270,7 +270,7 @@ pub fn require_manager(user: &CurrentUser, state: &AppState) -> AppResult<()> {
     require_mfa_if_privileged(user, state)
 }
 
-fn require_mfa_if_privileged(user: &CurrentUser, state: &AppState) -> AppResult<()> {
+pub fn require_mfa_if_privileged(user: &CurrentUser, state: &AppState) -> AppResult<()> {
     // Avec le SSO, le second facteur relève du fournisseur d'identité.
     if state.config.require_mfa_for_privileged && !user.totp_enabled && !user.via_sso {
         return Err(AppError::MfaRequired);

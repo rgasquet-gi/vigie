@@ -205,7 +205,14 @@ async fn relay(
         match user {
             None => return Ok(Redirect::to("/login").into_response()),
             Some(u) if !ext.allows(&u.role) => return Err(AppError::Forbidden),
-            Some(u) => Some(u),
+            Some(u) => {
+                // Comme dans le cœur : la double authentification est exigée
+                // des responsables et des administrateurs.
+                if u.is_manager_or_admin() {
+                    crate::auth::require_mfa_if_privileged(&u, &state)?;
+                }
+                Some(u)
+            }
         }
     };
 

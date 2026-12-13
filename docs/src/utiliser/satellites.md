@@ -50,7 +50,7 @@ Un satellite déclaré apparaît dans **Administration → Personnalisation → 
 
 Vigie relaie `/m/<slug>/<chemin>` vers `<url>/<chemin>`, avec la méthode, la requête et le corps d'origine :
 
-- la personne doit être **connectée** et avoir un **rôle autorisé** (sinon renvoi vers la connexion, ou 403) ;
+- la personne doit être **connectée** et avoir un **rôle autorisé** (sinon renvoi vers la connexion, ou 403) ; comme dans le reste de Vigie, un responsable ou un administrateur doit avoir activé sa double authentification ;
 - le chemin `/m/<slug>/public/…` est relayé **sans identité** et sans connexion (liens de suivi, pages publiques) ;
 - les **cookies** et l'en-tête `Authorization` ne sont jamais transmis ; seuls passent `Accept`, `Accept-Language`, `Content-Type`, `If-None-Match`, `If-Modified-Since`, `Range` et `User-Agent` ;
 - Vigie ajoute `X-Vigie-Tenant` (identifiant de l'espace), `X-Vigie-Base-Url` (adresse publique de l'espace, pour construire des liens), `X-Vigie-Extension` et `X-Forwarded-Prefix: /m/<slug>` ;

@@ -19,7 +19,9 @@ use axum::{
 use axum_extra::extract::cookie::CookieJar;
 use serde::Deserialize;
 
-pub use session::{require_admin, require_manager, CurrentUser, PendingMfa};
+pub use session::{
+    require_admin, require_manager, require_mfa_if_privileged, CurrentUser, PendingMfa,
+};
 
 use crate::{
     db,
