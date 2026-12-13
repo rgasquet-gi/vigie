@@ -118,8 +118,31 @@ macro_rules! guard {
 
 #[derive(Deserialize)]
 struct Page {
+    #[serde(default, deserialize_with = "number")]
     limit: Option<i64>,
+    #[serde(default, deserialize_with = "number")]
     offset: Option<i64>,
+}
+
+/// Entier d'une requête : avec `#[serde(flatten)]`, serde_urlencoded transmet
+/// les valeurs sous forme de texte.
+fn number<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<i64>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Raw {
+        Int(i64),
+        Text(String),
+    }
+    match Option::<Raw>::deserialize(d)? {
+        None => Ok(None),
+        Some(Raw::Int(n)) => Ok(Some(n)),
+        Some(Raw::Text(t)) if t.trim().is_empty() => Ok(None),
+        Some(Raw::Text(t)) => t
+            .trim()
+            .parse()
+            .map(Some)
+            .map_err(|_| serde::de::Error::custom("entier attendu")),
+    }
 }
 
 impl Page {
@@ -511,4 +534,24 @@ async fn assign(
     )
     .await;
     Ok((StatusCode::CREATED, Json(json!({ "assigned": assigned }))).into_response())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(q: &str) -> Option<UsersQuery> {
+        let uri: axum::http::Uri = format!("/api/v1/users?{q}").parse().unwrap();
+        Query::<UsersQuery>::try_from_uri(&uri)
+            .ok()
+            .map(|Query(q)| q)
+    }
+
+    #[test]
+    fn pagination_with_filters() {
+        let q = parse("department=Finance&limit=500&offset=20").unwrap();
+        assert_eq!(q.page.bounds(), (500, 20));
+        assert_eq!(parse("limit=").unwrap().page.bounds(), (100, 0));
+        assert!(parse("limit=beaucoup").is_none());
+    }
 }
