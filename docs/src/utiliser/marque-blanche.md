@@ -15,6 +15,8 @@ Dans **Administration → Personnalisation** :
 
 Choisissez une couleur principale assez foncée : elle sert de fond aux boutons, avec un texte blanc par-dessus.
 
+L'icône d'onglet du navigateur suit aussi l'espace : un carré à sa couleur principale portant l'initiale de son nom.
+
 ## Ajouter un domaine
 
 Vigie identifie l'espace à partir du domaine de la requête. Pour servir un espace sur `securite.exemple.fr` :

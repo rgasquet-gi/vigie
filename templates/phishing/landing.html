@@ -2,8 +2,8 @@
 {% block title %}Exercice de sensibilisation{% endblock %}
 {% block content %}
 <div class="landing">
-  <p class="flag-line">
-    <svg class="flag" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#F2B800"/><circle cx="30" cy="20" r="10" fill="#12324A"/></svg>
+  <p class="alert-line">
+    {% let shape = "eye" %}{% include "partials/badge.html" %}
     Exercice de sensibilisation
   </p>
   {% if reported %}

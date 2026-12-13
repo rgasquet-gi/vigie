@@ -56,7 +56,7 @@ La progression est récompensée, jamais sanctionnée :
 
 Chaque récompense n'est attribuée qu'une fois. **Cliquer sur une simulation ne fait jamais perdre de points.**
 
-Les grades suivent l'équipage d'un navire : **Mousse**, **Matelot** (150 points), **Gabier** (400), **Quartier-maître** (800), **Vigie** (1 300). Six badges, illustrés par des pavillons de signalisation, récompensent les étapes clés : Premier pas, Sans faute, Œil de lynx, Bon réflexe, Assidu et Équipage complet.
+Les grades suivent l'équipage d'un navire : **Mousse**, **Matelot** (150 points), **Gabier** (400), **Quartier-maître** (800), **Vigie** (1 300). Six badges, dessinés en pixels, récompensent les étapes clés : Premier pas, Sans faute, Œil de lynx, Bon réflexe, Assidu et Équipage complet.
 
 La page **Progression** affiche le grade, les badges, les dernières récompenses et le **défi des services** : un classement par moyenne de points par personne, **sans aucun nom**. Les services de moins de 3 personnes n'y figurent pas, pour qu'on ne puisse identifier personne.
 

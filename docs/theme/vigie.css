@@ -26,22 +26,22 @@ html { font-family: "Atkinson Hyperlegible", system-ui, sans-serif; }
 .content h2 { margin-top: 2.2em; }
 
 .light {
-  --bg: #EEF3F4;
-  --fg: #12324A;
-  --sidebar-bg: #12324A;
-  --sidebar-fg: #DCE6EC;
-  --sidebar-non-existant: #8FA5B4;
-  --sidebar-active: #F2B800;
-  --sidebar-spacer: #2A4A62;
-  --links: #1F4FA0;
-  --inline-code-color: #12324A;
+  --bg: #F4F3FA;
+  --fg: #23215C;
+  --sidebar-bg: #23215C;
+  --sidebar-fg: #E2DFF5;
+  --sidebar-non-existant: #A6A3C7;
+  --sidebar-active: #B7AEFF;
+  --sidebar-spacer: #3A3772;
+  --links: #4B3FD1;
+  --inline-code-color: #23215C;
   --theme-popup-bg: #fff;
-  --theme-hover: #DCE6EC;
-  --quote-bg: #E2EBEE;
-  --quote-border: #1F4FA0;
-  --table-border-color: #C9D6DD;
-  --table-header-bg: #DCE6EC;
-  --table-alternate-bg: #E6EEF1;
+  --theme-hover: #E2DFF5;
+  --quote-bg: #ECEAF7;
+  --quote-border: #4B3FD1;
+  --table-border-color: #D2CFE8;
+  --table-header-bg: #E2DFF5;
+  --table-alternate-bg: #EFEEF7;
   --searchbar-bg: #fff;
 }
-.light .menu-bar { border-bottom: 3px solid #12324A; }
+.light .menu-bar { border-bottom: 3px solid #23215C; }

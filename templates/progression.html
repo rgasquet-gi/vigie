@@ -36,7 +36,7 @@
     <ul class="badges">
       {% for b in badges %}
       <li class="badge-card{% if !b.earned %} locked{% endif %}">
-        {% let shape = b.shape %}{% include "partials/flag.html" %}
+        {% let shape = b.shape %}{% include "partials/badge.html" %}
         <strong>{{ b.name }}</strong>
         <span class="small muted">{{ b.description }}</span>
         <span class="small">{% if b.earned %}Obtenu{% else %}À débloquer{% endif %}</span>
