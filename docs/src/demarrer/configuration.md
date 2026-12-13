@@ -18,7 +18,9 @@ Vigie se configure par variables d'environnement. Sous Docker, elles sont dans l
 | `BOOTSTRAP_TOKEN` | vide | Jeton exigé pour créer le premier administrateur de l'espace racine | `config.bootstrapTokenSecret` (nom d'un Secret) |
 | `DOMAIN_VERIFICATION` | `dns` | `dns` : un domaine ajouté n'est actif qu'après vérification TXT ; `trust` : immédiatement | `config.domainVerification` |
 | `TRUST_PROXY_HEADERS` | `false` | Lit l'adresse du client dans `X-Forwarded-For` (derrière un proxy de confiance) | `config.trustProxyHeaders` (`true`) |
-| `MAIL_MODE` | `log` | `log` : les e-mails sont journalisés, pas envoyés | `config.mailMode` |
+| `MAIL_MODE` | `log` | `log` : e-mails journalisés, pas envoyés ; `smtp` : envoyés par `SMTP_URL` | `config.mailMode` |
+| `SMTP_URL` | vide | Relais SMTP, par exemple `smtp://utilisateur:secret@relais:587` | `config.smtpUrlSecret` (nom d'un Secret, clé `SMTP_URL`) |
+| `MAIL_FROM` | `vigie@localhost` | Adresse d'expédition ; le nom affiché est celui de l'espace | `config.mailFrom` |
 | `RUST_LOG` | `vigie=info,tower_http=info` | Niveau de journalisation | `config.logLevel` |
 
 ## Choisir le mode d'exploitation
@@ -31,4 +33,25 @@ Vigie se configure par variables d'environnement. Sous Docker, elles sont dans l
 
 ## Envoi des e-mails
 
-Dans cette version, seul le mode `log` existe : les e-mails de simulation sont écrits dans les journaux du serveur, pas envoyés. Le corps complet, avec les liens de suivi, apparaît au niveau `debug` (`RUST_LOG=vigie=debug`), ce qui permet de tester une campagne de bout en bout. L'envoi SMTP est la priorité de la prochaine version.
+Vigie envoie trois sortes d'e-mails : les **invitations** (activation d'un compte), les liens de **mot de passe oublié** et les **simulations de phishing**. Chaque e-mail part au nom de l'espace (« Acme <securite@exemple.fr> »), en HTML avec une version texte.
+
+**Mode `log` (par défaut).** Rien ne part : les e-mails sont écrits dans les journaux, le corps complet au niveau `debug` (`RUST_LOG=vigie=debug`). Les liens d'invitation s'affichent alors à l'administrateur, qui les transmet lui-même. Ce mode convient à l'évaluation.
+
+**Mode `smtp`.** Les e-mails partent par le relais décrit par `SMTP_URL` :
+
+| Forme de `SMTP_URL` | Connexion |
+|---|---|
+| `smtp://utilisateur:secret@relais:587` | STARTTLS **exigé** (port 587 par défaut) |
+| `smtps://utilisateur:secret@relais` | TLS implicite (port 465 par défaut) |
+| `smtp://relais:587?tls=opportunistic` | STARTTLS si le relais le propose |
+| `smtp://127.0.0.1:1025?tls=none` | En clair : **tests locaux uniquement** |
+
+Encodez les caractères spéciaux du mot de passe (`@` devient `%40`). Le certificat du relais est vérifié. Sous Kubernetes, placez l'URL dans un Secret :
+
+```bash
+kubectl create secret generic vigie-smtp --from-literal=SMTP_URL='smtp://vigie%40exemple.fr:secret@smtp.exemple.fr:587'
+helm upgrade vigie oci://ghcr.io/rgasquet-gi/charts/vigie --reuse-values \
+  --set config.mailMode=smtp --set config.smtpUrlSecret=vigie-smtp --set config.mailFrom=securite@exemple.fr
+```
+
+Pour les simulations, autorisez l'adresse d'expédition dans votre passerelle de messagerie (liste blanche) : sinon le filtrage anti-spam faussera les résultats.

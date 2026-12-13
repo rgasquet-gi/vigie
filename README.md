@@ -92,7 +92,7 @@ Toute la configuration passe par des variables d'environnement, documentées dan
 | `DEFAULT_TENANT_*` | Espace créé au premier démarrage (nom, domaines, statut revendeur) |
 | `STRICT_TENANT_DOMAINS` | Renvoie une 404 pour un domaine inconnu (recommandé en mode SaaS) |
 | `REQUIRE_MFA_FOR_PRIVILEGED` | Rend la MFA obligatoire pour les administrateurs et responsables (activé par défaut) |
-| `MAIL_MODE` | `log` : les e-mails sont journalisés, pas envoyés |
+| `MAIL_MODE` | `log` : e-mails journalisés ; `smtp` : envoyés par `SMTP_URL`, au nom de l'espace (`MAIL_FROM`) |
 
 ## Modes de déploiement
 

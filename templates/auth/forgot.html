@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Mot de passe oublié{% endblock %}
+{% block content %}
+<div class="auth auth-single">
+  <section class="panel" aria-labelledby="h-forgot">
+    <h1 id="h-forgot">Mot de passe oublié</h1>
+    {% if sent %}
+    <div class="alert success" role="status">Si un compte correspond à cette adresse, un e-mail vient de partir. Le lien reste valable une heure.</div>
+    <p><a href="/login">Retour à la connexion</a></p>
+    {% else %}
+    <p class="muted">Indiquez votre adresse : vous recevrez un lien pour choisir un nouveau mot de passe.</p>
+    <form method="post" action="/password/forgot" class="form">
+      <label>Adresse e-mail <input type="email" name="email" required autocomplete="username" autofocus></label>
+      <div class="actions"><button class="btn">Recevoir le lien</button></div>
+    </form>
+    <p class="small"><a href="/login">Retour à la connexion</a></p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

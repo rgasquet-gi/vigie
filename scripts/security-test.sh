@@ -41,6 +41,14 @@ c()    { local jar=$1; shift; curl -s -b "$jar" -c "$jar" -H "Origin: $BASE" -H 
 code() { local jar=$1; shift; curl -s -o /dev/null -w '%{http_code}' -b "$jar" -c "$jar" -H "Origin: $BASE" -H "Sec-Fetch-Site: same-origin" "$@"; }
 
 ADMIN="$TMP/admin"
+# Active un compte à partir de la page qui affiche son lien d'invitation (MAIL_MODE=log).
+# activate <html> <mot de passe> [Host]
+activate() {
+  local link; link=$(grep -o '/invitation/[0-9a-f]\{64\}' <<<"$1" | head -1)
+  [ -n "$link" ] || return 1
+  curl -s -o /dev/null -H "Host: ${3:-$HOST}" -H "Origin: http://${3:-$HOST}" "$BASE$link" -d "password=$2" -d "confirm=$2"
+  echo "$link"
+}
 
 echo "Préparation"
 c "$ADMIN" "$BASE/register" -d name=Admin -d email=admin@exemple.fr -d password=une-phrase-de-passe-solide -o /dev/null
@@ -69,8 +77,9 @@ check "même origine acceptée" '[ "$(code "$ADMIN" "$BASE/admin/users" -d email
 
 echo "V1 · Espaces clients"
 OUT=$(c "$ADMIN" "$BASE/admin/tenants" -d name=Client -d slug=client -d domain=securite.client.test -d admin_name=Claire -d admin_email=claire@client.test)
-CPW=$(grep -o '<code>[A-Za-z0-9]\{16\}</code>' <<<"$OUT" | head -1 | sed 's/<[^>]*>//g')
-check "l'administrateur du client est créé avec l'espace" '[ -n "$CPW" ] && [ "$(sql "SELECT count(*) FROM users u JOIN tenants t ON t.id=u.tenant_id WHERE t.slug='"'"'client'"'"' AND u.role='"'"'admin'"'"'")" = 1 ]'
+CPW=client-phrase-de-passe-solide
+CLINK=$(activate "$OUT" "$CPW")
+check "l'administrateur du client est créé et invité avec l'espace" '[ -n "$CLINK" ] && [ "$(sql "SELECT count(*) FROM users u JOIN tenants t ON t.id=u.tenant_id WHERE t.slug='"'"'client'"'"' AND u.role='"'"'admin'"'"'")" = 1 ]'
 check "le domaine du client n'est pas actif avant vérification" '[ "$(sql "SELECT verified FROM tenant_domains WHERE domain='"'"'securite.client.test'"'"'")" = f ]'
 check "vérification sans enregistrement TXT refusée" 'c "$ADMIN" "$BASE/admin/domains/verify" -d domain=securite.client.test -d back=tenants | grep -q "introuvable"'
 sql "UPDATE tenant_domains SET verified = TRUE WHERE domain='securite.client.test'" >/dev/null   # simule le TXT publié
@@ -122,7 +131,8 @@ head -c 3000000 /dev/zero | tr '\0' a > "$TMP/big"
 check "corps de plus de 2 Mo refusé" '[ "$(curl -s -o /dev/null -w "%{http_code}" -H "Origin: $BASE" "$BASE/login" --data-urlencode password@"$TMP/big" -d email=a@b.c)" = 413 ]'
 sql "UPDATE users SET department='=HYPERLINK(\"http://x\")' WHERE email='xss@exemple.fr'" >/dev/null
 check "formule neutralisée dans l'export CSV" 'c "$ADMIN" "$BASE/dashboard/export.csv" | grep -q "\"'"'"'=HYPERLINK"'
-LPW=$(c "$ADMIN" "$BASE/admin/users" -d email=apprenant@exemple.fr -d name=Apprenant | grep -o '<code>[A-Za-z0-9]\{16\}</code>' | head -1 | sed 's/<[^>]*>//g')
+LPW=apprenant-phrase-de-passe
+activate "$(c "$ADMIN" "$BASE/admin/users" -d email=apprenant@exemple.fr -d name=Apprenant)" "$LPW" >/dev/null
 L="$TMP/learner"; c "$L" "$BASE/login" -d email=apprenant@exemple.fr -d "password=$LPW" -o /dev/null
 for u in /admin/users /admin/branding /phishing /dashboard /dashboard/export.csv /admin/tenants; do
   check "collaborateur sur $u : 403" '[ "$(code "$L" "$BASE$u")" = 403 ]'
@@ -130,6 +140,23 @@ done
 LID=$(sql "SELECT id FROM users WHERE email='apprenant@exemple.fr'")
 c "$ADMIN" -X POST "$BASE/admin/users/$LID/deactivate" -o /dev/null
 check "session coupée à la désactivation" '[ "$(code "$L" "$BASE/")" = 303 ]'
+
+echo "Invitations et réinitialisation du mot de passe"
+check "lien d'invitation à usage unique" '[ "$(curl -s -o /dev/null -w "%{http_code}" "$BASE$CLINK")" = 404 ]'
+check "lien forgé refusé" '[ "$(curl -s -o /dev/null -w "%{http_code}" "$BASE/invitation/$(printf "b%.0s" $(seq 64))")" = 404 ]'
+check "jeton malformé refusé" '[ "$(curl -s -o /dev/null -w "%{http_code}" "$BASE/password/reset/abc")" = 404 ]'
+check "aucun jeton stocké en clair" '[ "$(sql "SELECT count(*) FROM account_tokens WHERE token_hash = '"'"'${CLINK##*/}'"'"'")" = 0 ]'
+check "aucun mot de passe temporaire affiché" '! c "$ADMIN" "$BASE/admin/users" -d email=sans-mdp@exemple.fr -d name=SansMdp | grep -qi "mot de passe temporaire"'
+check "compte invité : connexion impossible avant activation" 'curl -s -H "Origin: $BASE" "$BASE/login" -d email=sans-mdp@exemple.fr -d password=quelconque-mot-de-passe | grep -q "Identifiants incorrects"'
+KNOWN=$(curl -s -H "Origin: $BASE" "$BASE/password/forgot" -d email=admin@exemple.fr | sed 's/admin@exemple.fr//g')
+UNKNOWN=$(curl -s -H "Origin: $BASE" "$BASE/password/forgot" -d email=personne@exemple.fr | sed 's/personne@exemple.fr//g')
+check "mot de passe oublié : même réponse, compte connu ou non" '[ "$KNOWN" = "$UNKNOWN" ] && grep -q "Si un compte correspond" <<<"$KNOWN"'
+for i in 1 2 3; do curl -s -o /dev/null -H "Origin: $BASE" "$BASE/password/forgot" -d email=apprenant2@exemple.fr; done
+c "$ADMIN" "$BASE/admin/users" -d email=apprenant2@exemple.fr -d name=Apprenant2 -o /dev/null
+sql "DELETE FROM account_tokens WHERE purpose='reset'" >/dev/null
+curl -s -o /dev/null -H "Origin: $BASE" "$BASE/password/forgot" -d email=apprenant2@exemple.fr
+check "mot de passe oublié : 3 demandes par compte et par quart d'heure" '[ "$(sql "SELECT count(*) FROM account_tokens WHERE purpose='"'"'reset'"'"'")" = 0 ]'
+check "les jetons expirent (invitation 7 jours, réinitialisation 1 heure)" '[ "$(sql "SELECT bool_and(expires_at <= created_at + interval '"'"'7 days 1 minute'"'"') FROM account_tokens")" = t ]'
 
 echo "V3 · Force brute sur le code MFA"
 M="$TMP/mfa"

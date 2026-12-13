@@ -4,6 +4,7 @@
 //! SSO OIDC / SAML et provisionnement SCIM : voir ROADMAP.md. Le schéma
 //! (`users.external_id`, `password_hash` facultatif) est déjà prêt.
 
+pub mod account;
 pub mod mfa;
 pub mod password;
 pub mod session;
@@ -41,6 +42,7 @@ pub fn routes() -> Router<AppState> {
         .route("/register", get(register_page).post(register_submit))
         .route("/logout", post(logout))
         .route("/account/mfa", get(mfa_setup_page).post(mfa_setup_submit))
+        .merge(account::routes())
 }
 
 // ---------------------------------------------------------------------------
@@ -97,7 +99,7 @@ const MAX_LOGIN_FAILURES_PER_ACCOUNT: i64 = 10;
 const MAX_LOGIN_FAILURES_PER_IP: i64 = 50;
 const MAX_MFA_FAILURES: i64 = 5;
 /// Au-delà, le mot de passe n'est même pas haché (protection contre l'épuisement CPU).
-const MAX_PASSWORD_BYTES: usize = 1024;
+pub(crate) const MAX_PASSWORD_BYTES: usize = 1024;
 
 #[derive(Template)]
 #[template(path = "auth/mfa_setup.html")]

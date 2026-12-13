@@ -42,4 +42,4 @@ Les événements ne sont enregistrés que pendant que la campagne est **en cours
 
 ## Envoi
 
-Dans cette version, les e-mails sont journalisés au lieu d'être envoyés (`MAIL_MODE=log`) : voir [Configuration](../demarrer/configuration.md#envoi-des-e-mails).
+Les e-mails partent par le relais SMTP de l'instance (`MAIL_MODE=smtp`), au nom de l'espace. En `MAIL_MODE=log`, ils sont seulement journalisés. Si un envoi échoue en cours de campagne, relancez-la : seules les personnes qui n'ont rien reçu sont visées. Voir [Configuration](../demarrer/configuration.md#envoi-des-e-mails).

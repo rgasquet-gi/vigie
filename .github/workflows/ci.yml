@@ -53,6 +53,16 @@ jobs:
           pip install playwright
           python -m playwright install --with-deps chromium
           BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" python3 scripts/browser-test.py
+      - name: Envoi réel des e-mails par SMTP
+        run: |
+          pip install aiosmtpd
+          mkdir -p maildir
+          python3 scripts/smtp-sink.py maildir 1025 > smtp-sink.log 2>&1 &
+          pkill -f target/debug/vigie; sleep 1
+          MAIL_MODE=smtp SMTP_URL='smtp://127.0.0.1:1025?tls=none' MAIL_FROM=securite@exemple.fr \
+            ./target/debug/vigie >> vigie.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
+          BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" MAILDIR=maildir scripts/mail-test.sh
       - if: failure()
         run: cat vigie.log
 
@@ -156,6 +166,8 @@ jobs:
           ! grep -E 'runAsUser|fsGroup' out/openshift.yaml
           # Une configuration sans base doit être refusée.
           ! helm template v charts/vigie --set postgresql.enabled=false
+          helm template v charts/vigie --set config.mailMode=smtp --set config.smtpUrlSecret=smtp | grep -q "key: SMTP_URL"
+          ! helm template v charts/vigie --set config.mailMode=smtp
       - uses: docker/setup-buildx-action@v3
       - name: Image locale
         uses: docker/build-push-action@v6

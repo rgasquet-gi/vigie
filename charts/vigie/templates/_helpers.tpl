@@ -159,6 +159,12 @@ présente dans le cluster (stable entre les mises à jour), sinon aléatoire.
 {{- if and .Values.route.enabled (not .Values.route.host) -}}
 {{- fail "route.enabled=true exige route.host (le domaine sert aussi à identifier l'espace)." -}}
 {{- end -}}
+{{- if and (eq .Values.config.mailMode "smtp") (not .Values.config.smtpUrlSecret) (not .Values.extraEnv) -}}
+{{- fail "config.mailMode=smtp exige config.smtpUrlSecret (Secret contenant la clé SMTP_URL)." -}}
+{{- end -}}
+{{- if not (has .Values.config.mailMode (list "log" "smtp")) -}}
+{{- fail "config.mailMode doit valoir log ou smtp." -}}
+{{- end -}}
 {{- end }}
 
 {{/* Annotations rendues en chaînes (une valeur numérique serait refusée par l'API). */}}

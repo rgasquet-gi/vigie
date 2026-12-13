@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Réinitialiser votre mot de passe</title></head>
+<body style="margin:0;padding:24px;background:#F4F3FA;font-family:Arial,Helvetica,sans-serif;color:#23215C">
+<div style="max-width:520px;margin:0 auto;background:#ffffff;padding:28px">
+<h1 style="font-size:22px;margin:0 0 16px">Bonjour {{ name }},</h1>
+<p style="font-size:16px;line-height:1.5">Une demande de nouveau mot de passe a été faite pour votre compte {{ brand.name }}.</p>
+<p style="margin:24px 0"><a href="{{ link }}" style="background:{{ brand.primary_color }};color:#ffffff;padding:12px 20px;text-decoration:none;font-weight:bold;display:inline-block">Choisir un nouveau mot de passe</a></p>
+<p style="font-size:14px;line-height:1.5;color:#4D4B73">Ce lien est valable une heure et ne sert qu'une fois. Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe actuel reste valable.</p>
+{% if let Some(mail) = brand.support_email %}<p style="font-size:14px;color:#4D4B73">Une question : {{ mail }}</p>{% endif %}
+</div>
+</body></html>

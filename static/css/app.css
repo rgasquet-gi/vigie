@@ -112,6 +112,9 @@ legend { font-weight: 700; padding: 0; margin-bottom: .5rem; }
 .badge.warn { background: var(--warn-bg); color: var(--warn); }
 .badge.ko { background: var(--ko-bg); color: var(--ko); }
 .badge.info { background: #E9E6FB; color: #3B30B0; }
+code.break { word-break: break-all; }
+.row-actions { display: flex; gap: 1rem; flex-wrap: wrap; }
+.auth-single .panel { flex-basis: 460px; }
 
 /* --- Connexion ---------------------------------------------------------- */
 .auth { display: flex; flex-wrap: wrap; gap: 2.5rem; justify-content: center; align-items: flex-start; padding: 4.5rem 2rem; }

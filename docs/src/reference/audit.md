@@ -124,6 +124,6 @@ Le premier scan de l'image a relevé **16 vulnérabilités de gravité élevée*
 ## Risques résiduels
 
 - **Adresse du logo** : un logo hébergé sur un domaine tiers permet à ce domaine de constater les visites. La politique CSP autorise les images HTTPS pour cette raison. L'hébergement des logos dans Vigie est prévu.
-- **Mots de passe temporaires** : affichés une fois à l'administrateur, ils transitent par un canal qu'il choisit. Les invitations par e-mail les remplaceront.
+- **Invitations** (depuis la 0.2) : un lien d'activation à usage unique, valable 7 jours, remplace les mots de passe temporaires. Seule son empreinte est stockée. En `MAIL_MODE=log`, le lien s'affiche à l'administrateur, qui pourrait l'utiliser à la place de la personne : réservez ce mode à l'évaluation.
 - **Durée de session** : 12 heures par défaut, sans expiration sur inactivité. La durée est réglable avec `SESSION_TTL_HOURS`.
 - **Jetons d'API, SSO, SCIM** : absents de cette version, ils feront l'objet d'un audit à leur arrivée.

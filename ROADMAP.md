@@ -8,8 +8,9 @@ Version actuelle : **0.1 (MVP)**. Les quatre modules du cahier des charges fonct
 
 ## v0.2 : prêt pour un premier client
 
-- [ ] **Envoi SMTP** (`MAIL_MODE=smtp`, crate `lettre`) : expéditeur et serveur configurables par espace, envoi étalé dans le temps, file d'attente.
-- [ ] **Invitations par e-mail** pour remplacer les mots de passe temporaires, réinitialisation de mot de passe.
+- [x] **Envoi SMTP** (`MAIL_MODE=smtp`, crate `lettre`, TLS exigé) : invitations, mot de passe oublié et simulations, au nom de l'espace.
+- [x] **Invitations par e-mail** à la place des mots de passe temporaires, renvoi d'invitation, réinitialisation de mot de passe.
+- [ ] Expéditeur et relais SMTP propres à chaque espace, envoi étalé dans le temps et file d'attente.
 - [ ] **QR code** d'enrôlement MFA, codes de secours.
 
 ## v0.3 : intégration en entreprise

@@ -9,6 +9,8 @@ N'ouvrez pas d'issue publique : utilisez le [signalement privé de GitHub](https
 ### Authentification et sessions
 
 - Mots de passe hachés avec **Argon2id**, 12 caractères minimum. La vérification prend le même temps qu'un compte existe ou non, pour ne pas révéler les adresses inscrites.
+- Comptes activés par **invitation** : lien de 256 bits à usage unique (7 jours ; 1 heure pour un mot de passe oublié), dont seule l'empreinte SHA-256 est stockée. Son utilisation révoque les autres liens du compte et ferme ses sessions. La demande de mot de passe oublié répond de la même façon pour toute adresse et se limite à 3 par quart d'heure.
+- E-mails envoyés en **TLS** : STARTTLS exigé par défaut, certificat du relais vérifié, en-têtes nettoyés des retours à la ligne.
 - **Double authentification TOTP** (RFC 6238), obligatoire par défaut pour les administrateurs et les responsables.
 - Session : jeton aléatoire de 256 bits dans un cookie `HttpOnly`, `SameSite=Lax`, `Secure` en production. Seule son empreinte SHA-256 est stockée en base.
 - Une session n'est valable que sur l'espace qui l'a émise. Désactiver un compte supprime ses sessions.
