@@ -140,6 +140,12 @@ jobs:
             ./target/debug/vigie >> vigie.log 2>&1 &
           for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
           BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" CONTENT=http://127.0.0.1:9401 python3 scripts/scorm-test.py
+      - name: Données personnelles (conservation, export, effacement, purge)
+        run: |
+          pkill -f target/debug/vigie; sleep 1
+          JOBS_INTERVAL_SECONDS=1 PURGE_INTERVAL_SECONDS=1 ./target/debug/vigie >> vigie.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
+          BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" scripts/privacy-test.sh
       - name: Métriques Prometheus et journaux JSON
         run: BASE=http://localhost:8080 VIGIE_BIN=./target/debug/vigie scripts/metrics-test.sh
       # En dernier : le test redémarre Vigie et laisse les secrets chiffrés.

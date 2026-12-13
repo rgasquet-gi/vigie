@@ -85,7 +85,7 @@ Toute autre réponse (JSON, fichier, page complète) est renvoyée telle quelle.
 
 ### Événements
 
-Les événements auxquels le satellite est abonné lui sont livrés en `POST <url>/vigie/events`, au format des [webhooks](integrations.md#webhooks) : corps `{id, type, tenant, created_at, data}` et en-tête `X-Vigie-Signature: t=<horodatage>,v1=<HMAC-SHA256(secret, "<t>.<corps>")>`. Seuls les espaces où le satellite est actif produisent des livraisons. Une réponse autre que 2xx déclenche de nouvelles tentatives (1 min, 5 min, 30 min, 2 h, 12 h).
+Les événements auxquels le satellite est abonné lui sont livrés en `POST <url>/vigie/events`, au format des [webhooks](integrations.md#webhooks) : corps `{id, type, tenant, created_at, data}` et en-tête `X-Vigie-Signature: t=<horodatage>,v1=<HMAC-SHA256(secret, "<t>.<corps>")>`. Seuls les espaces où le satellite est actif produisent des livraisons. Un satellite qui conserve des données personnelles doit traiter `user.erased` (voir [Données personnelles](donnees-personnelles.md)). Une réponse autre que 2xx déclenche de nouvelles tentatives (1 min, 5 min, 30 min, 2 h, 12 h).
 
 ### Accès à l'API
 

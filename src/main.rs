@@ -30,7 +30,7 @@ use tracing_subscriber::EnvFilter;
 pub use error::AppError;
 use modules::{
     admin, assignments, certificates, content, dashboard, exercises, gamification, logos, media,
-    phishing, qr, reports, scim, toolkit, training,
+    phishing, privacy, qr, reports, scim, toolkit, training,
 };
 use state::AppState;
 
@@ -170,6 +170,7 @@ fn router(state: AppState) -> Router {
         .merge(report::routes())
         .merge(qr::routes())
         .merge(reports::routes())
+        .merge(privacy::routes())
         .merge(certificates::routes())
         .merge(media::routes())
         .merge(integrations::api::routes())

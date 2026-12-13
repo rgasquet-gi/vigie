@@ -11,6 +11,7 @@ pub mod gamification;
 pub mod logos;
 pub mod media;
 pub mod phishing;
+pub mod privacy;
 pub mod qr;
 pub mod reports;
 pub mod scim;
