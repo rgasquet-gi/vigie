@@ -168,6 +168,7 @@ struct IndexTpl {
     total: Option<DeptRow>,
     departments: Vec<DeptRow>,
     campaigns: i64,
+    report_delay: Option<String>,
 }
 
 async fn index(
@@ -193,6 +194,7 @@ async fn index(
         total: total.first().map(|s| to_row(s)),
         departments: departments.into_iter().map(to_row).collect(),
         campaigns,
+        report_delay: super::phishing::mean_report_delay(&state, tenant.id, None).await?,
     })
 }
 

@@ -30,6 +30,7 @@
       <div class="kpi"><strong>{{ t.score }}</strong>score moyen aux quiz</div>
       <div class="kpi"><strong>{{ t.click }}</strong>taux de clic</div>
       <div class="kpi"><strong>{{ t.report }}</strong>taux de signalement</div>
+      {% if let Some(d) = report_delay %}<div class="kpi"><strong>{{ d }}</strong>délai moyen de signalement</div>{% endif %}
     </div>
   </section>
   {% endif %}

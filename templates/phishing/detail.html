@@ -65,6 +65,7 @@
     <div class="kpi"><strong>{{ opened }}</strong>ouvertures</div>
     <div class="kpi bad"><strong>{{ clicked }}</strong>clics</div>
     <div class="kpi good"><strong>{{ reported }}</strong>signalements</div>
+    {% if let Some(d) = report_delay %}<div class="kpi good"><strong>{{ d }}</strong>délai moyen de signalement</div>{% endif %}
   </div>
 
   <div class="row">

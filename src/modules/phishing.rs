@@ -127,6 +127,8 @@ struct DetailTpl {
     spread_hours: i32,
     recurrence: Option<String>,
     timezone: String,
+    /// Délai moyen de signalement après l'envoi.
+    report_delay: Option<String>,
 }
 
 #[derive(Template)]
@@ -419,6 +421,7 @@ async fn detail(
             }
         }),
         timezone: state.config.default_timezone.clone(),
+        report_delay: mean_report_delay(&state, tenant.id, Some(id)).await?,
     })
 }
 
@@ -722,6 +725,7 @@ pub async fn send_due(state: &AppState, campaign: Option<Uuid>) -> AppResult<u32
                 from_name: &sender_name,
                 subject: &subject,
                 html: &html,
+                simulation: Some(&token),
             })
             .await?;
         client
@@ -931,8 +935,30 @@ async fn track_report(
     Path(token): Path<String>,
 ) -> AppResult<LandingTpl> {
     let tpl = landing(&state, &token, true).await?;
-    if record(&state, &token, "reported").await? {
-        emit_target_event(&state, &token, "simulation.reported").await?;
+    register_report(&state, &token).await?;
+    Ok(tpl)
+}
+
+/// Jeton de simulation appartenant à l'espace (bouton « Signaler »).
+pub async fn token_of_tenant(state: &AppState, tenant_id: Uuid, token: &str) -> AppResult<bool> {
+    if !valid_token(token) {
+        return Ok(false);
+    }
+    let client = state.pool.get().await?;
+    Ok(client
+        .query_opt(
+            "SELECT 1 FROM phishing_targets pt JOIN phishing_campaigns c ON c.id = pt.campaign_id \
+             WHERE pt.token = $1 AND c.tenant_id = $2",
+            &[&token, &tenant_id],
+        )
+        .await?
+        .is_some())
+}
+
+/// Enregistre le signalement d'une simulation : événement, points et badges.
+pub async fn register_report(state: &AppState, token: &str) -> AppResult<()> {
+    if record(state, token, "reported").await? {
+        emit_target_event(state, token, "simulation.reported").await?;
     }
     // Le bon réflexe est récompensé (le clic, lui, n'est jamais pénalisé).
     let client = state.pool.get().await?;
@@ -958,12 +984,50 @@ async fn track_report(
         .await?;
         gamification::evaluate_badges(&state.pool, user_id, tenant_id).await?;
     }
-    Ok(tpl)
+    Ok(())
+}
+
+/// Durée lisible : « 4 min », « 2 h 05 », « 3 j ».
+pub fn format_delay(secs: f64) -> String {
+    let m = (secs / 60.0).round().max(1.0) as i64;
+    match m {
+        m if m < 60 => format!("{m} min"),
+        m if m < 48 * 60 => format!("{} h {:02}", m / 60, m % 60),
+        m => format!("{} j", (m + 720) / 1440),
+    }
+}
+
+/// Délai moyen entre l'envoi et le signalement (une campagne, ou tout l'espace).
+pub async fn mean_report_delay(
+    state: &AppState,
+    tenant_id: Uuid,
+    campaign: Option<Uuid>,
+) -> AppResult<Option<String>> {
+    let client = state.pool.get().await?;
+    let secs: Option<f64> = client
+        .query_one(
+            "SELECT avg(extract(epoch FROM pt.reported_at - pt.sent_at))::float8 \
+             FROM phishing_targets pt JOIN phishing_campaigns c ON c.id = pt.campaign_id \
+             WHERE c.tenant_id = $1 AND ($2::uuid IS NULL OR c.id = $2) \
+               AND pt.reported_at >= pt.sent_at",
+            &[&tenant_id, &campaign],
+        )
+        .await?
+        .get(0);
+    Ok(secs.map(format_delay))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn delays() {
+        assert_eq!(format_delay(20.0), "1 min");
+        assert_eq!(format_delay(14.0 * 60.0), "14 min");
+        assert_eq!(format_delay(125.0 * 60.0), "2 h 05");
+        assert_eq!(format_delay(3.0 * 86400.0), "3 j");
+    }
 
     #[test]
     fn body_rendering_escapes_name() {

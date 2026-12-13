@@ -24,6 +24,7 @@
 - [Parcours et formation juste à temps](utiliser/parcours.md)
 - [Simulations de phishing](utiliser/phishing.md)
 - [Simulations par SMS](utiliser/sms.md)
+- [Bouton « Signaler »](utiliser/signaler.md)
 - [Boîte à outils](utiliser/boite-a-outils.md)
 - [Tableau de bord RSSI](utiliser/tableau-de-bord.md)
 
