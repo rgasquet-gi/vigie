@@ -52,7 +52,7 @@ check "entrée de menu du satellite" 'a "$BASE/" | grep -q "<a href=\"/m/sms/\">
 check "satellite sans menu : pas d'entrée" '! a "$BASE/" | grep -q "/m/hs/"'
 check "chemin public sans identité" '[ "$(curl -s "$BASE/m/sms/public/ping")" = "pong identite=non" ]'
 a -o "$TMP/h" -H "Authorization: Bearer x" "$BASE/m/sms/headers"
-check "ni cookie ni Authorization transmis ; espace et préfixe annoncés" 'python3 -c "import json,sys; h=json.load(open(sys.argv[1])); assert \"cookie\" not in h and \"authorization\" not in h, h; assert h[\"x-forwarded-prefix\"]==\"/m/sms\" and h[\"x-vigie-tenant\"] and h[\"x-vigie-identity\"]" "$TMP/h"'
+check "ni cookie ni Authorization transmis ; espace et préfixe annoncés" 'python3 -c "import json,sys; h=json.load(open(sys.argv[1])); assert \"cookie\" not in h and \"authorization\" not in h, h; assert h[\"x-forwarded-prefix\"]==\"/m/sms\" and h[\"x-vigie-tenant\"] and h[\"x-vigie-identity\"] and h[\"x-vigie-base-url\"].startswith(\"http\")" "$TMP/h"'
 check "redirection extérieure ramenée au satellite" '[ "$(loc -b "$A" "$BASE/m/sms/sortie")" = "$BASE/m/sms/" ]'
 check "redirection interne réécrite" '[ "$(loc -b "$A" "$BASE/m/sms/interne")" = "$BASE/m/sms/liste" ]'
 check "cookie du satellite écarté" '! a -D - -o /dev/null "$BASE/m/sms/cookie" | grep -qi "vigie_session=vol"'

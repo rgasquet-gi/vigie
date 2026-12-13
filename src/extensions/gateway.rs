@@ -12,7 +12,7 @@ use std::sync::OnceLock;
 use askama::Template;
 use axum::{
     body::Bytes,
-    extract::Path,
+    extract::{Path, State},
     http::{header, HeaderMap, HeaderName, HeaderValue, Method, StatusCode, Uri},
     response::{IntoResponse, Redirect, Response},
     routing::any,
@@ -92,6 +92,7 @@ struct PageTpl {
 
 #[allow(clippy::too_many_arguments)]
 async fn relay_root(
+    state: State<AppState>,
     tenant: Ext<Tenant>,
     user: Option<CurrentUser>,
     Path(slug): Path<String>,
@@ -100,11 +101,12 @@ async fn relay_root(
     headers: HeaderMap,
     body: Bytes,
 ) -> AppResult<Response> {
-    relay(tenant, user, slug, method, uri, headers, body).await
+    relay(state, tenant, user, slug, method, uri, headers, body).await
 }
 
 #[allow(clippy::too_many_arguments)]
 async fn relay_path(
+    state: State<AppState>,
     tenant: Ext<Tenant>,
     user: Option<CurrentUser>,
     Path((slug, _)): Path<(String, String)>,
@@ -113,7 +115,7 @@ async fn relay_path(
     headers: HeaderMap,
     body: Bytes,
 ) -> AppResult<Response> {
-    relay(tenant, user, slug, method, uri, headers, body).await
+    relay(state, tenant, user, slug, method, uri, headers, body).await
 }
 
 /// Chemin relayé (sans le préfixe `/m/<slug>`), tel que reçu : `/`, `/campagnes?x=1`…
@@ -182,6 +184,7 @@ fn identity(tenant: &Tenant, user: &CurrentUser, ext: &Extension) -> String {
 
 #[allow(clippy::too_many_arguments)]
 async fn relay(
+    State(state): State<AppState>,
     Ext(tenant): Ext<Tenant>,
     user: Option<CurrentUser>,
     slug: String,
@@ -215,7 +218,12 @@ async fn relay(
     request = request
         .header("X-Vigie-Tenant", &tenant.slug)
         .header("X-Vigie-Extension", &ext.slug)
-        .header("X-Forwarded-Prefix", format!("/m/{}", ext.slug));
+        .header("X-Forwarded-Prefix", format!("/m/{}", ext.slug))
+        // Adresse publique de l'espace, pour les liens envoyés (e-mail, SMS).
+        .header(
+            "X-Vigie-Base-Url",
+            crate::tenant::public_base_url(&state.pool, &state.config, tenant.id).await?,
+        );
     if let Some(u) = &user {
         request = request.header("X-Vigie-Identity", identity(&tenant, u, ext));
     }
