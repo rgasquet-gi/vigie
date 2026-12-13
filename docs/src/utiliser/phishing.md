@@ -52,3 +52,13 @@ Une campagne planifiée peut être lancée plus tôt ou remise en brouillon (**A
 ## Envoi
 
 Les e-mails partent par le relais SMTP de l'instance (`MAIL_MODE=smtp`), au nom de l'espace. En `MAIL_MODE=log`, ils sont seulement journalisés. Si un envoi échoue en cours de campagne, relancez-la : seules les personnes qui n'ont rien reçu sont visées. Voir [Configuration](../demarrer/configuration.md#envoi-des-e-mails).
+
+## Affiches QR (quishing)
+
+Un QR code collé dans les locaux peut mener vers un faux site. **Simulations → Affiches QR** crée une affiche d'exercice au format A4, à imprimer et à exposer :
+
+- quatre accroches réalistes : Wi-Fi invités, enquête de satisfaction, renouvellement des badges, parking ;
+- l'affiche ne porte pas la marque de l'espace : elle imite une communication interne ordinaire ;
+- chaque affiche a son propre lien ; un scan mène à une page pédagogique qui explique les bons réflexes et ne collecte rien.
+
+Les scans sont comptés **de façon anonyme** : Vigie enregistre seulement leur date, sans adresse IP ni identité. Le tableau des affiches indique le nombre de scans et le dernier scan de chacune. **Clôturer** une affiche arrête le comptage ; pensez à la retirer des murs.

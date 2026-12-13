@@ -8,7 +8,10 @@
       <h1>Simulations de phishing</h1>
       <p class="muted">Des exercices adressés aux collaborateurs de votre organisation. Une personne qui clique apprend aussitôt que c'était un exercice.</p>
     </div>
-    {% if let Some(u) = user %}{% if u.is_admin %}<a class="btn" href="/phishing/new">Nouvelle campagne</a>{% endif %}{% endif %}
+    <div class="row-actions">
+      <a class="btn ghost" href="/phishing/qr">Affiches QR</a>
+      {% if let Some(u) = user %}{% if u.is_admin %}<a class="btn" href="/phishing/new">Nouvelle campagne</a>{% endif %}{% endif %}
+    </div>
   </div>
   {% if campaigns.is_empty() %}
   <div class="panel">

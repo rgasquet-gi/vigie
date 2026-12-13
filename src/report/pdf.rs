@@ -51,6 +51,8 @@ pub const OK: Color = Color(0x0B, 0x7A, 0x53);
 pub const WARN: Color = Color(0xB2, 0x6B, 0x00);
 pub const KO: Color = Color(0xC8, 0x10, 0x2E);
 pub const WHITE: Color = Color(0xFF, 0xFF, 0xFF);
+/// Noir franc pour les codes QR (meilleure lecture par les téléphones).
+pub const INK_BLACK: Color = Color(0, 0, 0);
 
 #[derive(Clone, Debug)]
 enum Op {
@@ -171,6 +173,7 @@ pub struct Layout {
     y: f32,
     accent: Color,
     footer: String,
+    show_footer: bool,
 }
 
 /// Colonne de tableau : intitulé, largeur relative, alignement à droite.
@@ -187,6 +190,33 @@ impl Layout {
             y: MARGIN,
             accent,
             footer,
+            show_footer: true,
+        }
+    }
+
+    /// Sans pied de page ni pagination (affiches).
+    pub fn without_footer(mut self) -> Self {
+        self.show_footer = false;
+        self
+    }
+
+    /// Code QR : matrice carrée `width` × `width`, `true` pour un module foncé.
+    pub fn qr(&mut self, x: f32, y: f32, size: f32, width: usize, dark: &[bool]) {
+        let quiet = 4.0;
+        let cell = size / (width as f32 + 2.0 * quiet);
+        self.rect(x, y, size, size, WHITE);
+        for (i, d) in dark.iter().enumerate() {
+            if *d {
+                let (row, col) = (i / width, i % width);
+                // Léger chevauchement : pas de liseré blanc entre modules à l'impression.
+                self.rect(
+                    x + (col as f32 + quiet) * cell,
+                    y + (row as f32 + quiet) * cell,
+                    cell + 0.05,
+                    cell + 0.05,
+                    INK_BLACK,
+                );
+            }
         }
     }
 
@@ -370,7 +400,8 @@ impl Layout {
             .ok_or_else(|| anyhow::anyhow!("police illisible"))?;
         let count = self.pages.len();
         let footer = self.footer.clone();
-        for (i, page) in self.pages.iter_mut().enumerate() {
+        let show_footer = self.show_footer;
+        for (i, page) in self.pages.iter_mut().enumerate().filter(|_| show_footer) {
             let pagination = format!("{} / {count}", i + 1);
             page.push(Op::Text {
                 x: PAGE_W - MARGIN - text_width(&pagination, 8.0, false),

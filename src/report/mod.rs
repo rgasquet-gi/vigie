@@ -7,7 +7,7 @@
 //! SHA-256 est inscrite au journal d'audit : un auditeur peut vérifier qu'un
 //! exemplaire n'a pas été modifié.
 
-mod pdf;
+pub mod pdf;
 
 use axum::{
     extract::{Query, State},

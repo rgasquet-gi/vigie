@@ -25,7 +25,7 @@ use tracing_subscriber::EnvFilter;
 
 pub use error::AppError;
 use modules::{
-    admin, assignments, content, dashboard, exercises, gamification, logos, phishing, scim,
+    admin, assignments, content, dashboard, exercises, gamification, logos, phishing, qr, scim,
     toolkit, training,
 };
 use state::AppState;
@@ -154,6 +154,7 @@ fn router(state: AppState) -> Router {
         .merge(content::routes())
         .merge(assignments::routes())
         .merge(report::routes())
+        .merge(qr::routes())
         .layer(middleware::from_fn_with_state(
             state.clone(),
             tenant::resolve_tenant,
@@ -163,6 +164,7 @@ fn router(state: AppState) -> Router {
         .route("/health", get(|| async { "ok" }))
         .nest_service("/static", ServeDir::new(&state.config.static_dir))
         .merge(phishing::tracking_routes())
+        .merge(qr::public_routes())
         .merge(tenant_routes)
         .layer(middleware::from_fn(security::same_origin_writes))
         .layer(middleware::from_fn_with_state(
