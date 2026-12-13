@@ -87,4 +87,13 @@ sql "DELETE FROM tenants WHERE id='$OTHER'" >/dev/null
 check "annulation des affectations en cours" 'a -X POST "$BASE/admin/assignments/$COURSE/cancel" | grep -q "1 affectation(s) en cours annulée(s)"'
 check "historique des affectations terminées conservé" '[ "$(sql "SELECT count(*) FROM course_assignments WHERE course_id='"'"'$COURSE'"'"' AND completed_at IS NOT NULL")" = 1 ]'
 
+echo "Rapport de conformité"
+code=$(curl -s -b "$A" -o "$TMP/r.pdf" -D "$TMP/h" -w '%{http_code}' "$BASE/dashboard/report.pdf?months=6")
+check "rapport PDF généré" '[ "$code" = 200 ] && head -c 5 "$TMP/r.pdf" | grep -q "%PDF-" && grep -qi "content-type: application/pdf" "$TMP/h"'
+SHA=$(sha256sum "$TMP/r.pdf" | cut -d" " -f1)
+check "empreinte inscrite au journal d'audit" '[ "$(sql "SELECT detail->>'"'"'sha256'"'"' FROM audit_log WHERE action='"'"'report.generated'"'"' ORDER BY id DESC LIMIT 1")" = "$SHA" ]'
+check "police embarquée (texte accentué lisible)" 'grep -qa "AtkinsonHyperlegible" "$TMP/r.pdf"'
+check "collaborateur : rapport interdit (403)" '[ "$(curl -s -o /dev/null -w "%{http_code}" -b "$TMP/chloe" "$BASE/dashboard/report.pdf")" = 403 ]'
+check "période bornée (36 mois au plus)" '[ "$(curl -s -o /dev/null -w "%{http_code}" -b "$A" "$BASE/dashboard/report.pdf?months=999")" = 200 ] && [ "$(sql "SELECT detail->>'"'"'months'"'"' FROM audit_log WHERE action='"'"'report.generated'"'"' ORDER BY id DESC LIMIT 1")" = 36 ]'
+
 [ "$FAILED" = 0 ] && echo && echo "Tous les tests des parcours sont passés." || { echo; echo "Échec de tests des parcours."; exit 1; }

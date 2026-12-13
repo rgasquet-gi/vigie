@@ -8,7 +8,14 @@
       <h1>Tableau de bord</h1>
       <p class="muted">{% if let Some(t) = total %}{{ t.users }} collaborateur(s) actif(s), {% endif %}{{ campaigns }} campagne(s) de simulation.</p>
     </div>
-    <a class="btn ghost" href="/dashboard/export.csv">Exporter en CSV</a>
+    <div class="row-actions">
+      <form method="get" action="/dashboard/report.pdf" class="inline-form">
+        <label class="inline">Période
+          <select name="months"><option value="3">3 mois</option><option value="6">6 mois</option><option value="12" selected>12 mois</option><option value="24">24 mois</option></select></label>
+        <button class="btn">Rapport de conformité (PDF)</button>
+      </form>
+      <a class="btn ghost" href="/dashboard/export.csv">Exporter en CSV</a>
+    </div>
   </div>
 
   {% if let Some(t) = total %}
