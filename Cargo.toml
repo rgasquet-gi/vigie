@@ -19,7 +19,7 @@ anyhow = "1"
 argon2 = "0.5"
 askama = { version = "0.12", features = ["with-axum"] }
 askama_axum = "0.4"
-axum = { version = "0.7", features = ["macros"] }
+axum = { version = "0.7", features = ["macros", "multipart"] }
 axum-extra = { version = "0.9", features = ["cookie"] }
 deadpool-postgres = "0.14"
 dotenvy = "0.15"

@@ -216,8 +216,10 @@ meter { flex: 1; height: 10px; min-width: 80px; }
 .swatches { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
 .swatch { width: 44px; height: 44px; border: 3px solid transparent; outline: 2px solid #fff; outline-offset: -5px; cursor: pointer; padding: 0; }
 .swatch[aria-pressed="true"] { border-color: var(--ink); }
-.swatch.blue { background: #4B3FD1; } .swatch.green { background: #0B7A53; }
+.swatch.indigo { background: #4B3FD1; } .swatch.green { background: #0B7A53; }
 .swatch.purple { background: #6B2FA3; } .swatch.brick { background: #B4361C; }
+.logo-preview { margin: 0 0 1rem; padding: 1rem; background: var(--bg); border: 1px dashed var(--line); }
+.logo-preview img { max-height: 64px; max-width: 240px; display: block; }
 .preview { background: var(--bg); border: 1px solid #CCC9E3; }
 .preview-bar { background: #fff; border-bottom: 4px solid var(--preview, var(--primary)); padding: .75rem 1rem; display: flex; align-items: center; gap: .6rem; font-weight: 700; }
 .preview-bar .brand-mark, .preview .btn { background: var(--preview, var(--primary)); }

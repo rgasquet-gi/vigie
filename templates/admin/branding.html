@@ -18,12 +18,14 @@
       <form method="post" action="/admin/branding" class="panel form" id="branding-form">
         <h2>Marque</h2>
         <label>Nom affiché <input name="name" id="brand-name" value="{{ brand.name }}" maxlength="60" required></label>
-        <label>Adresse du logo <span class="hint">URL en https:// ou chemin commençant par /. SVG ou PNG à fond transparent.</span>
+        {% if allow_external_logos %}
+        <label>Adresse du logo <span class="hint">URL en https:// ou chemin commençant par /. Vous pouvez aussi envoyer le fichier ci-dessous.</span>
           <input name="logo_url" value="{{ logo_url }}" placeholder="https://exemple.fr/logo.svg"></label>
+        {% endif %}
         <fieldset>
           <legend>Couleur principale</legend>
           <div class="swatches">
-            <button type="button" class="swatch blue" data-color="#1f4fa0" aria-label="Bleu" aria-pressed="false"></button>
+            <button type="button" class="swatch indigo" data-color="#4b3fd1" aria-label="Indigo" aria-pressed="false"></button>
             <button type="button" class="swatch green" data-color="#0b7a53" aria-label="Vert" aria-pressed="false"></button>
             <button type="button" class="swatch purple" data-color="#6b2fa3" aria-label="Violet" aria-pressed="false"></button>
             <button type="button" class="swatch brick" data-color="#b4361c" aria-label="Brique" aria-pressed="false"></button>
@@ -36,6 +38,17 @@
           <input type="email" name="support_email" value="{{ support_email }}"></label>
         <div class="actions"><button class="btn dark">Enregistrer</button></div>
       </form>
+
+      <section class="panel section" aria-labelledby="h-logo">
+        <h2 id="h-logo">Logo</h2>
+        {% if !logo_url.is_empty() %}<p class="logo-preview"><img src="{{ logo_url }}" alt="Logo actuel"></p>{% endif %}
+        <form method="post" action="/admin/branding/logo" enctype="multipart/form-data" class="form">
+          <label>Fichier <span class="hint">SVG, PNG, WebP ou JPEG, 512 Ko au plus. Fond transparent conseillé. Hébergé par Vigie : aucune image n'est chargée depuis un autre site.</span>
+            <input type="file" name="logo" accept="image/svg+xml,image/png,image/webp,image/jpeg" required></label>
+          <div class="actions"><button class="btn">Envoyer le logo</button></div>
+        </form>
+        {% if hosted_logo %}<form method="post" action="/admin/branding/logo/delete"><button class="link danger">Retirer le logo</button></form>{% endif %}
+      </section>
 
       <section class="panel section" aria-labelledby="h-domains">
         <h2 id="h-domains">Domaines</h2>

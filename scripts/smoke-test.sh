@@ -129,6 +129,19 @@ curl -s -b "$JAR" "$BASE/admin/branding" -d name=Acme -d primary_color=%23f2b800
 get / | grep -q 'style=' && fail "aucun style en ligne attendu (CSP)" || pass "aucun style en ligne sur l'accueil"
 curl -s -b "$JAR" "$BASE/admin/branding" -d name=Acme -d 'primary_color=red;}body{x' -d accent_color=%23005500 | grep -q "format #rrggbb" && pass "couleur invalide refusée" || fail "validation couleur"
 
+echo "Logo hébergé"
+printf '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#4B3FD1"/></svg>' > /tmp/vigie-logo.svg
+curl -s -b "$JAR" -c "$JAR" "$BASE/admin/branding/logo" -F "logo=@/tmp/vigie-logo.svg;type=image/svg+xml" | grep -q "Logo enregistré" && pass "logo envoyé" || fail "envoi du logo"
+L=$(get / | grep -o '/brand/logo?v=[0-9a-f]*' | head -1)
+[ -n "$L" ] && pass "logo affiché dans l'en-tête" || fail "logo dans l'en-tête"
+H=$(curl -sI "$BASE$L")
+grep -qi "content-type: image/svg+xml" <<<"$H" && grep -qi "sandbox" <<<"$H" && pass "logo servi par Vigie, SVG en sandbox" || fail "service du logo"
+curl -sI "$BASE/login" | grep -i "content-security-policy" | grep -q "img-src 'self';" && pass "CSP : images du seul domaine" || fail "CSP img-src"
+printf '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"></svg>' > /tmp/vigie-bad.svg
+curl -s -b "$JAR" -c "$JAR" "$BASE/admin/branding/logo" -F "logo=@/tmp/vigie-bad.svg" | grep -q "gestionnaires" && pass "SVG avec script refusé" || fail "SVG dangereux accepté"
+head -c 600000 /dev/urandom > /tmp/vigie-big.png
+curl -s -b "$JAR" -c "$JAR" "$BASE/admin/branding/logo" -F "logo=@/tmp/vigie-big.png" | grep -q "512 Ko" && pass "fichier trop lourd refusé" || fail "taille du logo"
+
 echo "Déconnexion / reconnexion avec MFA"
 post /logout >/dev/null
 r=$(post /login -d email=admin@exemple.fr -d password=une-phrase-de-passe-solide); [[ "$r" == 303*"/login/mfa" ]] && pass "second facteur demandé" || fail "login ($r)"

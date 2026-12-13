@@ -9,11 +9,13 @@ Dans **Administration → Personnalisation** :
 | Réglage | Contraintes |
 |---|---|
 | Nom affiché | Obligatoire |
-| Logo | URL en `https://` ou chemin commençant par `/` |
+| Logo | Fichier SVG, PNG, WebP ou JPEG de 512 Ko au plus, hébergé par Vigie |
 | Couleur principale et couleur secondaire | Format `#rrggbb` |
 | E-mail de support | Affiché en pied de page |
 
 Choisissez une couleur principale assez foncée : elle sert de fond aux boutons, avec un texte blanc par-dessus.
+
+Le logo est stocké par Vigie et servi depuis votre domaine : aucune image n'est chargée depuis un autre site. Un SVG qui contient du script, des liens ou des ressources externes est refusé ; exportez-le en « SVG simple » ou en PNG.
 
 L'icône d'onglet du navigateur suit aussi l'espace : un carré à sa couleur principale portant l'initiale de son nom.
 
