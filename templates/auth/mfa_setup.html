@@ -6,13 +6,27 @@
     <h1 id="h-setup">Double authentification</h1>
     {% if let Some(m) = message %}<div class="alert success" role="status">{{ m }}</div>{% endif %}
     {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
+    {% if !recovery_codes.is_empty() %}
+      <div class="recovery" aria-labelledby="h-recovery">
+        <h2 id="h-recovery">Vos codes de secours</h2>
+        <p>Ils remplacent le code de l'application si vous perdez votre téléphone. Chacun ne sert qu'une fois. <strong>Notez-les maintenant</strong> et rangez-les en lieu sûr (gestionnaire de mots de passe, coffre) : ils ne seront plus affichés.</p>
+        <ul class="recovery-codes">{% for c in recovery_codes %}<li><code>{{ c }}</code></li>{% endfor %}</ul>
+      </div>
+    {% endif %}
     {% if enabled %}
       <p>La double authentification est <strong>active</strong> sur votre compte.</p>
-      <a class="btn" href="/">Retour à l'accueil</a>
+      <p class="{% if recovery_left <= 2 %}alert warn{% else %}muted{% endif %}">Codes de secours restants : <strong>{{ recovery_left }}</strong>.{% if recovery_left <= 2 %} Générez-en de nouveaux.{% endif %}</p>
+      <form method="post" action="/account/mfa/recovery" class="form">
+        <label>Code de votre application <input class="code" name="code" inputmode="numeric" pattern="[0-9 ]{6,7}" autocomplete="one-time-code" required></label>
+        <div class="actions"><button class="btn ghost">Générer de nouveaux codes de secours</button></div>
+      </form>
+      <p><a class="btn" href="/">Retour à l'accueil</a></p>
     {% else %}
       <ol>
         <li>Ouvrez votre application d'authentification (Microsoft Authenticator, Google Authenticator, FreeOTP, Bitwarden…).</li>
-        <li>Sur mobile, <a href="{{ otpauth_url }}">touchez ce lien</a>. Sinon, ajoutez un compte avec cette clé :<br><code class="secret">{{ secret }}</code></li>
+        <li>Scannez ce QR code{% if !otpauth_url.is_empty() %}, ou sur mobile <a href="{{ otpauth_url }}">touchez ce lien</a>{% endif %}.
+          <div class="qr-box">{{ qr|safe }}</div>
+          Sinon, ajoutez un compte avec cette clé :<br><code class="secret">{{ secret }}</code></li>
         <li>Saisissez le code à 6 chiffres affiché pour confirmer.</li>
       </ol>
       <form method="post" action="/account/mfa" class="form">
