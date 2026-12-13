@@ -7,6 +7,7 @@ mod config;
 mod db;
 mod dns;
 mod error;
+mod integrations;
 mod jobs;
 mod mailer;
 mod markdown;
@@ -157,6 +158,8 @@ fn router(state: AppState) -> Router {
         .merge(qr::routes())
         .merge(certificates::routes())
         .merge(media::routes())
+        .merge(integrations::api::routes())
+        .merge(integrations::admin::routes())
         .layer(middleware::from_fn_with_state(
             state.clone(),
             tenant::resolve_tenant,

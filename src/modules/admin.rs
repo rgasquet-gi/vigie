@@ -204,6 +204,14 @@ async fn invite_new(
     created: &mut Vec<CreatedCredential>,
     errors: &mut Vec<String>,
 ) -> AppResult<()> {
+    db::audit(
+        &state.pool,
+        tenant.id,
+        Some(id),
+        "admin.user_invited",
+        serde_json::json!({ "email": u.email, "role": u.role }),
+    )
+    .await;
     match account::invite(state, tenant, id, &u.email, &u.name).await {
         Ok(link) => created.push(CreatedCredential {
             email: u.email.clone(),

@@ -41,7 +41,13 @@ pub async fn run_once(state: &AppState) -> anyhow::Result<()> {
     let campaigns = crate::modules::phishing::run_scheduled(state)
         .await
         .map_err(|e| anyhow::anyhow!("campagnes : {e:?}"));
-    let result = reminders(state).await.and(campaigns);
+    let webhooks = crate::integrations::webhooks::deliver_due(state).await;
+    let syslog = crate::integrations::syslog::export(state).await;
+    let result = reminders(state)
+        .await
+        .and(campaigns)
+        .and(webhooks)
+        .and(syslog);
     client
         .execute("SELECT pg_advisory_unlock($1)", &[&JOBS_LOCK])
         .await?;

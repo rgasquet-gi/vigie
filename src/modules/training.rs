@@ -329,6 +329,13 @@ async fn submit_quiz(
         )
         .await?
     {
+        crate::integrations::emit(
+            &state.pool,
+            tenant.id,
+            "course.completed",
+            serde_json::json!({ "user_id": user.id, "course_id": id, "score": score }),
+        )
+        .await;
         rewards.push(Reward {
             label: "Module validé".into(),
             points: points::MODULE_VALIDE,

@@ -92,6 +92,15 @@ jobs:
         run: BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" scripts/media-test.sh
       - name: Modules activables
         run: BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" scripts/modules-test.sh
+      - name: API, webhooks et export syslog
+        run: |
+          mkdir -p sink
+          python3 scripts/webhook-sink.py sink 9100 5514 > webhook-sink.log 2>&1 &
+          pkill -f target/debug/vigie; sleep 1
+          JOBS_INTERVAL_SECONDS=1 WEBHOOK_ALLOW_HTTP=true WEBHOOK_ALLOW_PRIVATE_NETWORKS=true \
+            SYSLOG_TARGET=udp://127.0.0.1:5514 ./target/debug/vigie >> vigie.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
+          BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" SINK=sink scripts/integrations-test.sh
       - if: failure()
         run: cat vigie.log
 

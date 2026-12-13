@@ -23,6 +23,8 @@ data:
   REMINDER_AFTER_HOURS: {{ .Values.config.reminders.afterHours | quote }}
   REMINDER_EVERY_HOURS: {{ .Values.config.reminders.everyHours | quote }}
   DEFAULT_TIMEZONE: {{ .Values.config.timezone | quote }}
+  SYSLOG_TARGET: {{ .Values.config.syslogTarget | quote }}
+  WEBHOOK_ALLOW_PRIVATE_NETWORKS: {{ .Values.config.webhookAllowPrivateNetworks | quote }}
   RUST_LOG: {{ .Values.config.logLevel | quote }}
   TRUST_PROXY_HEADERS: {{ .Values.config.trustProxyHeaders | quote }}
   DOMAIN_VERIFICATION: {{ .Values.config.domainVerification | quote }}

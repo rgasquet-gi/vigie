@@ -44,7 +44,7 @@ pub fn routes() -> Router<AppState> {
 pub async fn assign_after_click(state: &AppState, token: &str) -> AppResult<()> {
     let client = state.pool.get().await?;
     let inserted = client
-        .execute(
+        .query(
             "INSERT INTO course_assignments (tenant_id, user_id, course_id, reason, source_id, due_at) \
              SELECT c.tenant_id, pt.user_id, tpl.learning_course_id, 'simulation', c.id, \
                     now() + make_interval(days => $2) \
@@ -55,12 +55,20 @@ pub async fn assign_after_click(state: &AppState, token: &str) -> AppResult<()> 
              WHERE pt.token = $1 AND course_visible(co.tenant_id, co.id, c.tenant_id) \
                AND NOT EXISTS (SELECT 1 FROM course_assignments a WHERE a.user_id = pt.user_id \
                                AND a.course_id = co.id AND a.source_id = c.id) \
-             ON CONFLICT DO NOTHING",
+             ON CONFLICT DO NOTHING \
+             RETURNING tenant_id, user_id, course_id",
             &[&token, &JUST_IN_TIME_DAYS],
         )
         .await?;
-    if inserted > 0 {
-        tracing::info!("formation juste à temps : module assigné après un clic");
+    for r in &inserted {
+        let (tenant_id, user_id, course_id): (Uuid, Uuid, Uuid) = (r.get(0), r.get(1), r.get(2));
+        crate::integrations::emit(
+            &state.pool,
+            tenant_id,
+            "assignment.created",
+            serde_json::json!({ "user_id": user_id, "course_id": course_id, "via": "simulation" }),
+        )
+        .await;
     }
     Ok(())
 }
@@ -356,6 +364,13 @@ async fn create(
             continue;
         };
         let (email, name): (String, String) = (u.get(0), u.get(1));
+        crate::integrations::emit(
+            &state.pool,
+            tenant.id,
+            "assignment.created",
+            serde_json::json!({ "user_id": uid, "course_id": course_id, "via": "admin" }),
+        )
+        .await;
         if let Err(e) = notify(
             &state, &tenant, &email, &name, course_id, &title, &due, false,
         )
