@@ -41,6 +41,12 @@ pub struct Config {
     pub oidc_allow_private_networks: bool,
     /// Autorise les logos hébergés sur d'autres sites (CSP `img-src https:`).
     pub allow_external_logos: bool,
+    /// Période des tâches de fond (relances), en secondes.
+    pub jobs_interval_seconds: u64,
+    /// Première relance d'un module assigné, en heures après l'affectation.
+    pub reminder_after_hours: i32,
+    /// Intervalle entre deux relances, en heures.
+    pub reminder_every_hours: i32,
 }
 
 impl Config {
@@ -77,6 +83,11 @@ impl Config {
             oidc_allow_http: env_bool("OIDC_ALLOW_HTTP", false),
             oidc_allow_private_networks: env_bool("OIDC_ALLOW_PRIVATE_NETWORKS", false),
             allow_external_logos: env_bool("ALLOW_EXTERNAL_LOGOS", false),
+            jobs_interval_seconds: env_or("JOBS_INTERVAL_SECONDS", "900")
+                .parse()
+                .unwrap_or(900),
+            reminder_after_hours: env_or("REMINDER_AFTER_HOURS", "48").parse().unwrap_or(48),
+            reminder_every_hours: env_or("REMINDER_EVERY_HOURS", "72").parse().unwrap_or(72),
         })
     }
 }
@@ -107,6 +118,9 @@ impl Config {
             oidc_allow_http: false,
             oidc_allow_private_networks: false,
             allow_external_logos: false,
+            jobs_interval_seconds: 900,
+            reminder_after_hours: 48,
+            reminder_every_hours: 72,
         }
     }
 }

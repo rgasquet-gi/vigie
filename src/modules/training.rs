@@ -311,6 +311,10 @@ async fn submit_quiz(
         )
         .await?;
 
+    if passed {
+        super::assignments::complete(&state.pool, user.id, id).await?;
+    }
+
     // Récompenses : attribuées une seule fois par module.
     let mut rewards = Vec::new();
     let reference = id.to_string();

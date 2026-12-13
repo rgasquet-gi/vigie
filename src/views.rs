@@ -65,6 +65,7 @@ pub struct HomeTpl {
     pub next: Option<CourseCard>,
     pub points: i64,
     pub level: gamification::Level,
+    pub assigned: Vec<crate::modules::assignments::Pending>,
 }
 
 pub async fn home(
@@ -76,7 +77,9 @@ pub async fn home(
     let completed = courses.iter().filter(|c| c.done).count();
     let next = courses.iter().find(|c| !c.done).cloned();
     let points = gamification::total_points(&state.pool, user.id).await?;
+    let assigned = crate::modules::assignments::pending_for(&state, &tenant, user.id).await?;
     Ok(HomeTpl {
+        assigned,
         level: gamification::level(points),
         points,
         brand: tenant.brand(),

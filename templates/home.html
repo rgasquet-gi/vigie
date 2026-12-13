@@ -11,6 +11,20 @@
   <div class="alert warn">Votre rôle donne accès à des fonctions sensibles : <a href="/account/mfa">activez la double authentification</a>.</div>
   {% endif %}
 
+  {% if !assigned.is_empty() %}
+  <section class="panel assigned section" aria-labelledby="h-assigned">
+    <h2 id="h-assigned">À suivre</h2>
+    <ul class="list">
+      {% for a in assigned %}
+      <li class="list-row">
+        <a href="/training/{{ a.course_id }}"><strong>{{ a.title }}</strong></a>
+        <span class="small {% if a.overdue %}overdue{% else %}muted{% endif %}">{% if a.overdue %}En retard, échéance {% else %}Avant le {% endif %}{{ a.due }}{% if a.after_simulation %} (proposé après un exercice de simulation){% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
   <div class="row stretch">
     <section class="panel accent grow-2" aria-labelledby="h-next">
       {% if let Some(c) = next %}
