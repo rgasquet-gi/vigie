@@ -56,6 +56,15 @@ pub struct UserView {
     pub simulations: bool,
     pub toolkit: bool,
     pub dashboard: bool,
+    /// Entrées de menu des modules satellites accessibles.
+    pub extensions: Vec<NavLink>,
+}
+
+/// Lien de navigation vers un module satellite.
+#[derive(Clone, Debug)]
+pub struct NavLink {
+    pub href: String,
+    pub label: String,
 }
 
 #[derive(Template)]

@@ -72,6 +72,29 @@ config:
 # Variables d'environnement supplémentaires (liste de EnvVar).
 extraEnv: []
 
+# Modules satellites : services HTTP optionnels, branchés sur Vigie par la
+# passerelle /m/<slug>/ (voir la documentation « Modules satellites »).
+# Chaque satellite s'active ensuite espace par espace, comme un module.
+extensions: []
+#  - slug: sms                      # minuscules, chiffres, tirets
+#    name: Simulations SMS
+#    menu: SMS                      # entrée de menu (facultative)
+#    roles: [admin, manager]        # rôles autorisés (tous par défaut)
+#    events: [simulation.clicked]   # événements reçus (tous si vide)
+#    # Déployé par le chart :
+#    image:
+#      repository: rgasquet-gi/vigie-sms
+#      tag: ""                      # par défaut : appVersion
+#    port: 8000
+#    healthPath: /health
+#    env: []                        # variables propres au satellite
+#    resources: {}
+#    # Ou service existant (aucun Deployment créé) :
+#    # url: http://sms.autre-namespace.svc:8000
+#    # Secret partagé : vide = généré et conservé ; sinon Secret existant
+#    # avec la clé EXTENSION_SECRET (32 caractères au moins).
+#    existingSecret: ""
+
 # Base de données externe (recommandé en production : CloudNativePG, base managée…).
 # Priorité : existingSecret > url > postgresql.enabled.
 database:

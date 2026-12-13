@@ -65,6 +65,7 @@ Dans **Administration → Authentification unique**, section *Provisionnement au
 | `userName` (adresse e-mail) | adresse de connexion |
 | `displayName`, ou `name.givenName` et `name.familyName` | nom |
 | `urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department` | service |
+| `phoneNumbers` (type `mobile` de préférence, format international) | téléphone |
 | `active` | compte actif ou désactivé |
 | `externalId` | identifiant de l'annuaire |
 

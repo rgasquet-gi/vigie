@@ -26,6 +26,7 @@
         {% if u.simulations %}<a href="/phishing" {% block nav_phishing %}{% endblock %}>Simulations</a>{% endif %}
         {% if u.dashboard %}<a href="/dashboard" {% block nav_dashboard %}{% endblock %}>Tableau de bord</a>{% endif %}
         {% endif %}
+        {% for x in u.extensions %}<a href="{{ x.href }}">{{ x.label }}</a>{% endfor %}
         {% if u.is_admin %}<a href="/admin/users" {% block nav_admin %}{% endblock %}>Administration</a>{% endif %}
       </nav>
       <div class="account">

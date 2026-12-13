@@ -59,5 +59,20 @@ async fn try_emit(
             &[&tenant_id, &id, &event_type],
         )
         .await?;
+    // Satellites abonnés et actifs pour l'espace.
+    for ext in crate::extensions::registry()
+        .iter()
+        .filter(|e| e.events.is_empty() || e.events.iter().any(|t| t == event_type))
+    {
+        client
+            .execute(
+                "INSERT INTO webhook_deliveries (extension, event_id) \
+                 SELECT $2, $3 FROM tenants t WHERE t.id = $1 \
+                   AND module_active(t.licensed_modules, t.disabled_modules, $4) \
+                 ON CONFLICT DO NOTHING",
+                &[&tenant_id, &ext.slug, &id, &ext.module],
+            )
+            .await?;
+    }
     Ok(())
 }

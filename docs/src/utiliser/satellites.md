@@ -1,0 +1,114 @@
+# Modules satellites
+
+Un module satellite est un **service HTTP déployé à côté de Vigie**, écrit dans le langage de votre choix. Vigie s'occupe de l'authentification, de la marque blanche, des menus et des droits ; le satellite n'implémente que sa fonction (simulations par SMS, intégration à un outil interne…).
+
+Le cœur ne change pas : on ajoute ou on retire un satellite par configuration.
+
+## Déclarer un satellite
+
+C'est l'**opérateur** de l'instance qui déclare les satellites, dans la variable `EXTENSIONS` (JSON), avec un secret partagé par satellite dans `EXTENSION_SECRET_<SLUG>` (32 caractères au moins ; tirets remplacés par `_`) :
+
+```bash
+EXTENSIONS='[{"slug": "sms", "name": "Simulations SMS", "url": "http://vigie-sms:8000",
+              "menu": "SMS", "roles": ["admin", "manager"], "events": ["simulation.clicked"]}]'
+EXTENSION_SECRET_SMS=…
+```
+
+| Champ | Rôle |
+|---|---|
+| `slug` | Identifiant : minuscules, chiffres et tirets, 32 caractères au plus. Le satellite répond sous `/m/<slug>/`. |
+| `name` | Nom affiché dans l'administration. |
+| `url` | Adresse interne du service (non exposée). |
+| `menu` | Libellé de l'entrée de menu (facultatif : pas d'entrée sans lui). |
+| `roles` | Rôles autorisés parmi `admin`, `manager`, `learner` (tous par défaut). |
+| `events` | Événements à recevoir (tous si la liste est vide ou absente). |
+
+Une déclaration invalide empêche le démarrage, avec un message explicite.
+
+Avec le chart Helm, la valeur `extensions` déploie chaque satellite (Deployment, Service et Secret partagé généré puis conservé) et renseigne ces variables :
+
+```yaml
+extensions:
+  - slug: sms
+    name: Simulations SMS
+    menu: SMS
+    roles: [admin, manager]
+    image:
+      repository: rgasquet-gi/vigie-sms
+    port: 8000
+```
+
+Le conteneur du satellite reçoit `VIGIE_URL` (adresse interne de Vigie), `VIGIE_EXTENSION_SLUG` et `VIGIE_EXTENSION_SECRET`. Pour un service déjà déployé ailleurs, indiquez `url` au lieu d'`image`.
+
+## Activer par espace
+
+Un satellite déclaré apparaît dans **Administration → Personnalisation → Modules**, sous le code `ext:<slug>`, et dans l'**offre** que fixe un revendeur pour ses clients. Désactivé, il disparaît des menus, sa passerelle répond « introuvable », il ne reçoit plus d'événements et ses appels à l'API sont refusés.
+
+## Contrat d'un satellite
+
+### Passerelle
+
+Vigie relaie `/m/<slug>/<chemin>` vers `<url>/<chemin>`, avec la méthode, la requête et le corps d'origine :
+
+- la personne doit être **connectée** et avoir un **rôle autorisé** (sinon renvoi vers la connexion, ou 403) ;
+- le chemin `/m/<slug>/public/…` est relayé **sans identité** et sans connexion (liens de suivi, pages publiques) ;
+- les **cookies** et l'en-tête `Authorization` ne sont jamais transmis ; seuls passent `Accept`, `Accept-Language`, `Content-Type`, `If-None-Match`, `If-Modified-Since`, `Range` et `User-Agent` ;
+- Vigie ajoute `X-Vigie-Tenant` (identifiant de l'espace), `X-Vigie-Extension` et `X-Forwarded-Prefix: /m/<slug>` ;
+- la réponse ne peut pas poser de cookie ; une redirection hors de `/m/<slug>/` est ramenée à sa racine ; les segments `..` sont refusés ; délai de 20 secondes et 20 Mo au plus.
+
+Les formulaires sont protégés comme le reste de l'application (contrôle d'origine). Le satellite partage l'origine de Vigie : déclarez uniquement des services de confiance, maintenus comme le cœur.
+
+### Identité signée
+
+Pour une personne connectée, l'en-tête `X-Vigie-Identity` vaut `<charge utile>.<signature>` :
+
+- la charge utile est un JSON encodé en base64url (sans remplissage) :
+
+  ```json
+  {"ext": "sms", "iat": 1765630800, "exp": 1765630860,
+   "tenant": {"id": "…", "slug": "acme", "name": "Acme"},
+   "user": {"id": "…", "email": "alice@acme.fr", "name": "Alice Martin",
+            "role": "manager", "department": "Finance"}}
+  ```
+
+- la signature est `HMAC-SHA256(secret, <charge utile>)` en hexadécimal.
+
+Le satellite **vérifie la signature** (comparaison en temps constant) et **refuse un jeton expiré** (`exp`, 60 secondes). Il ne doit jamais faire confiance à un en-tête non signé.
+
+### Mise en page
+
+Une réponse HTML portant `X-Vigie-Layout: fragment` est insérée dans la mise en page de l'espace (en-tête, menu, couleurs, pied de page) ; `X-Vigie-Title` donne le titre de la page. Le satellite n'a donc rien à faire pour la marque blanche. Il peut s'appuyer sur les classes de la feuille de style de Vigie (`panel`, `btn`, `form`, `table`…). La politique de sécurité du contenu s'applique : pas de script en ligne ; servez vos scripts et images sous `/m/<slug>/`.
+
+Toute autre réponse (JSON, fichier, page complète) est renvoyée telle quelle.
+
+### Événements
+
+Les événements auxquels le satellite est abonné lui sont livrés en `POST <url>/vigie/events`, au format des [webhooks](integrations.md#webhooks) : corps `{id, type, tenant, created_at, data}` et en-tête `X-Vigie-Signature: t=<horodatage>,v1=<HMAC-SHA256(secret, "<t>.<corps>")>`. Seuls les espaces où le satellite est actif produisent des livraisons. Une réponse autre que 2xx déclenche de nouvelles tentatives (1 min, 5 min, 30 min, 2 h, 12 h).
+
+### Accès à l'API
+
+Le satellite appelle l'[API REST](integrations.md#api-rest) d'un espace avec :
+
+```
+Authorization: Extension <slug>:<horodatage>:<HMAC-SHA256(secret, "<slug>:<espace>:<horodatage>")>
+```
+
+où `<espace>` est l'identifiant de l'espace (`tenant.slug` de l'identité, ou `tenant` d'un événement) et `<horodatage>` le temps Unix en secondes (±5 minutes). La requête doit viser le domaine de l'espace (en-tête `Host`). L'accès vaut lecture et écriture, uniquement dans les espaces où le satellite est actif.
+
+## Exemple minimal (Python)
+
+```python
+import base64, hashlib, hmac, json, os, time
+
+SECRET = os.environ["VIGIE_EXTENSION_SECRET"].encode()
+
+def identity(header):
+    body, _, mac = (header or "").rpartition(".")
+    expected = hmac.new(SECRET, body.encode(), hashlib.sha256).hexdigest()
+    if not body or not hmac.compare_digest(expected, mac):
+        return None
+    data = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
+    return data if data["exp"] >= time.time() else None
+```
+
+Le satellite factice des tests (`scripts/satellite-mock.py`) montre l'ensemble du contrat : page en fragment, chemin public, réception d'événements et appel de l'API.

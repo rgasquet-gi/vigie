@@ -173,3 +173,45 @@ présente dans le cluster (stable entre les mises à jour), sinon aléatoire.
 {{ $k }}: {{ $v | toString | quote }}
 {{- end }}
 {{- end }}
+
+{{/* Nom des ressources d'un satellite. */}}
+{{- define "vigie.extension.fullname" -}}
+{{- printf "%s-ext-%s" (include "vigie.fullname" .root) .ext.slug | trunc 63 | trimSuffix "-" -}}
+{{- end }}
+
+{{/* Adresse d'un satellite : celle fournie, sinon son Service. */}}
+{{- define "vigie.extension.url" -}}
+{{- if .ext.url -}}
+{{- .ext.url -}}
+{{- else -}}
+{{- printf "http://%s:%v" (include "vigie.extension.fullname" .) (.ext.port | default 8000) -}}
+{{- end -}}
+{{- end }}
+
+{{/* Secret d'un satellite : Secret existant ou Secret généré par le chart. */}}
+{{- define "vigie.extension.secretName" -}}
+{{- default (include "vigie.extension.fullname" .) .ext.existingSecret -}}
+{{- end }}
+
+{{/* Secret partagé généré : conservé lors des mises à jour. */}}
+{{- define "vigie.extension.secret" -}}
+{{- $existing := lookup "v1" "Secret" .root.Release.Namespace (include "vigie.extension.fullname" .) -}}
+{{- if and $existing $existing.data (index $existing.data "EXTENSION_SECRET") -}}
+{{- index $existing.data "EXTENSION_SECRET" | b64dec -}}
+{{- else -}}
+{{- randAlphaNum 48 -}}
+{{- end -}}
+{{- end }}
+
+{{/* Déclaration EXTENSIONS (JSON) lue par Vigie. */}}
+{{- define "vigie.extensions" -}}
+{{- $list := list -}}
+{{- range .Values.extensions -}}
+{{- $e := dict "slug" .slug "name" (.name | default .slug) "url" (include "vigie.extension.url" (dict "root" $ "ext" .)) -}}
+{{- with .menu }}{{ $_ := set $e "menu" . }}{{ end -}}
+{{- with .roles }}{{ $_ := set $e "roles" . }}{{ end -}}
+{{- with .events }}{{ $_ := set $e "events" . }}{{ end -}}
+{{- $list = append $list $e -}}
+{{- end -}}
+{{- toJson $list -}}
+{{- end }}

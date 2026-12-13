@@ -39,6 +39,11 @@ mod hmac_sha256 {
     }
 }
 
+/// HMAC-SHA256 en hexadécimal (signatures des satellites).
+pub fn hmac_hex(secret: &str, message: &str) -> String {
+    hex::encode(hmac(secret.as_bytes(), message.as_bytes()))
+}
+
 /// Signature d'un corps de webhook au format `vigie`.
 pub fn signature(secret: &str, timestamp: u64, body: &str) -> String {
     let mac = hmac(secret.as_bytes(), format!("{timestamp}.{body}").as_bytes());
@@ -61,14 +66,15 @@ pub async fn deliver_due(state: &AppState) -> anyhow::Result<()> {
     let client = state.pool.get().await?;
     let rows = client
         .query(
-            "SELECT d.id, d.attempts, w.url, w.format, w.secret, e.id AS event_id, e.type, e.payload, \
+            "SELECT d.id, d.attempts, d.extension, w.url, w.format, w.secret, e.id AS event_id, e.type, e.payload, \
                     to_char(e.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created, \
                     extract(epoch FROM e.created_at)::float8 AS epoch, t.slug \
              FROM webhook_deliveries d \
-             JOIN webhooks w ON w.id = d.webhook_id AND w.active \
+             LEFT JOIN webhooks w ON w.id = d.webhook_id \
              JOIN events e ON e.id = d.event_id \
-             JOIN tenants t ON t.id = w.tenant_id \
+             JOIN tenants t ON t.id = e.tenant_id \
              WHERE d.delivered_at IS NULL AND d.attempts < $1 AND d.next_attempt_at <= now() \
+               AND (d.extension IS NOT NULL OR w.active) \
              ORDER BY d.next_attempt_at LIMIT 200",
             &[&MAX_ATTEMPTS],
         )
@@ -80,16 +86,36 @@ pub async fn deliver_due(state: &AppState) -> anyhow::Result<()> {
     for r in &rows {
         let id: i64 = r.get("id");
         let attempts: i32 = r.get("attempts");
-        let url: String = r.get("url");
-        let format: String = r.get("format");
-        let secret: String = r.get("secret");
+        let extension: Option<String> = r.get("extension");
+        // Un satellite reçoit le format `vigie` sur `<url>/vigie/events`,
+        // signé avec son propre secret ; son adresse interne est de confiance.
+        let satellite = extension.as_deref().map(crate::extensions::find);
+        let (url, format, secret) = match satellite {
+            Some(Some(ext)) => (
+                format!("{}/vigie/events", ext.url),
+                "vigie".to_string(),
+                ext.secret.clone(),
+            ),
+            Some(None) => (String::new(), String::new(), String::new()),
+            None => (r.get("url"), r.get("format"), r.get("secret")),
+        };
         let event_id: i64 = r.get("event_id");
         let event_type: String = r.get("type");
         let payload: serde_json::Value = r.get("payload");
         let created: String = r.get("created");
         let epoch: f64 = r.get("epoch");
         let slug: String = r.get("slug");
-        let result = match check_url(state, &url).await {
+        let checked = match satellite {
+            Some(Some(_)) => Ok(()),
+            Some(None) => Err("satellite non déclaré".to_string()),
+            None => check_url(state, &url).await,
+        };
+        let http = if satellite.is_some() {
+            crate::extensions::gateway::http()
+        } else {
+            &http
+        };
+        let result = match checked {
             Err(e) => Err(e),
             Ok(()) => {
                 let request = if format == "splunk_hec" {
