@@ -194,17 +194,19 @@ async fn report(
             html_escape(&sender),
             html_escape(&subject),
         );
-        let sent = state
-            .mailer
-            .send(mailer::OutgoingEmail {
+        let sent = mailer::send_for(
+            &state,
+            tenant.id,
+            mailer::OutgoingEmail {
                 to,
                 to_name: &tenant.name,
                 from_name: &tenant.name,
                 subject: "Message suspect signalé",
                 html: &html,
                 simulation: None,
-            })
-            .await;
+            },
+        )
+        .await;
         if let Err(e) = sent {
             tracing::warn!(error = ?e, "alerte de signalement non envoyée");
         }

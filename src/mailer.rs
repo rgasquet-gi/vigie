@@ -92,6 +92,26 @@ impl Mailer {
     }
 
     pub async fn send(&self, mail: OutgoingEmail<'_>) -> AppResult<()> {
+        self.send_from(mail, None).await
+    }
+
+    async fn send_from(
+        &self,
+        mail: OutgoingEmail<'_>,
+        relay: Option<(&AsyncSmtpTransport<Tokio1Executor>, &lettre::Address)>,
+    ) -> AppResult<()> {
+        if let Some((transport, from)) = relay {
+            let message = self.build_from(&mail, from)?;
+            transport.send(message).await.map_err(|e| {
+                AppError::Internal(anyhow::anyhow!("envoi SMTP (relais de l'espace) : {e}"))
+            })?;
+            tracing::info!(
+                to = mail.to,
+                subject = mail.subject,
+                "[mail:espace] e-mail envoyé"
+            );
+            return Ok(());
+        }
         match &self.transport {
             Transport::Log => {
                 tracing::info!(
@@ -125,14 +145,19 @@ impl Mailer {
     }
 
     fn build(&self, mail: &OutgoingEmail<'_>) -> AppResult<Message> {
+        self.build_from(mail, &self.from_address)
+    }
+
+    fn build_from(
+        &self,
+        mail: &OutgoingEmail<'_>,
+        from_address: &lettre::Address,
+    ) -> AppResult<Message> {
         let to_address: lettre::Address = mail
             .to
             .parse()
             .map_err(|_| AppError::BadRequest(format!("Adresse invalide : {}", mail.to)))?;
-        let from = Mailbox::new(
-            Some(clean_header(mail.from_name)),
-            self.from_address.clone(),
-        );
+        let from = Mailbox::new(Some(clean_header(mail.from_name)), from_address.clone());
         let to = Mailbox::new(Some(clean_header(mail.to_name)), to_address);
         let mut builder = Message::builder()
             .from(from)
@@ -247,6 +272,100 @@ fn attr(tag: &str, name: &str) -> Option<String> {
     let i = tag.find(&key)? + key.len();
     let j = tag[i..].find('"')?;
     Some(tag[i..i + j].to_string())
+}
+
+// --- Relais propre à un espace ----------------------------------------------------
+
+use std::collections::HashMap;
+use std::sync::Mutex;
+
+type Relay = (String, AsyncSmtpTransport<Tokio1Executor>);
+
+/// Transports SMTP des espaces, par espace et adresse du relais.
+static RELAYS: Mutex<Option<HashMap<uuid::Uuid, Relay>>> = Mutex::new(None);
+
+/// Vérifie l'adresse d'un relais d'espace : `smtp://` (STARTTLS exigé) ou
+/// `smtps://`, hôte public sauf `SMTP_ALLOW_PRIVATE_NETWORKS=true`.
+pub async fn check_relay_url(url: &str) -> Result<(), String> {
+    let allow_private = std::env::var("SMTP_ALLOW_PRIVATE_NETWORKS").is_ok_and(|v| v == "true");
+    let parsed = reqwest_url(url)?;
+    let default_port = match parsed.scheme() {
+        "smtp" => 587,
+        "smtps" => 465,
+        _ => return Err("Adresse du relais : smtp:// ou smtps:// attendu.".into()),
+    };
+    if url.contains("tls=none") && !allow_private {
+        return Err("Le relais doit chiffrer la connexion (tls=none refusé).".into());
+    }
+    let host = parsed
+        .host_str()
+        .ok_or("Adresse du relais : hôte manquant.")?;
+    let port = parsed.port().unwrap_or(default_port);
+    let addrs: Vec<std::net::IpAddr> =
+        tokio::net::lookup_host((host.trim_matches(['[', ']']), port))
+            .await
+            .map_err(|_| format!("{host} : nom introuvable."))?
+            .map(|a| a.ip())
+            .collect();
+    if addrs.is_empty() {
+        return Err(format!("{host} : nom introuvable."));
+    }
+    if !allow_private && addrs.iter().any(|ip| crate::auth::sso::is_private(*ip)) {
+        return Err(format!(
+            "{host} pointe vers une adresse privée : refusé (SMTP_ALLOW_PRIVATE_NETWORKS=true pour un relais interne)."
+        ));
+    }
+    Ok(())
+}
+
+fn reqwest_url(url: &str) -> Result<openidconnect::url::Url, String> {
+    openidconnect::url::Url::parse(url).map_err(|_| "Adresse du relais invalide.".to_string())
+}
+
+/// Envoie un e-mail au nom d'un espace : par son relais s'il en a un,
+/// sinon par celui de l'instance.
+pub async fn send_for(
+    state: &crate::state::AppState,
+    tenant_id: uuid::Uuid,
+    mail: OutgoingEmail<'_>,
+) -> AppResult<()> {
+    let row = state
+        .pool
+        .get()
+        .await?
+        .query_opt(
+            "SELECT smtp_url, from_address FROM tenant_mail WHERE tenant_id = $1",
+            &[&tenant_id],
+        )
+        .await?;
+    let Some(row) = row else {
+        return state.mailer.send(mail).await;
+    };
+    let url = crate::crypto::open("tenant_mail.smtp_url", row.get("smtp_url"))?;
+    let from: lettre::Address = row
+        .get::<_, String>("from_address")
+        .parse()
+        .map_err(|_| AppError::BadRequest("Adresse d'expédition de l'espace invalide.".into()))?;
+    // Contrôle à chaque envoi : le nom du relais peut avoir changé d'adresse.
+    check_relay_url(&url)
+        .await
+        .map_err(|e| AppError::Internal(anyhow::anyhow!("relais de l'espace : {e}")))?;
+    let transport = {
+        let mut cache = RELAYS.lock().unwrap_or_else(|e| e.into_inner());
+        let map = cache.get_or_insert_with(HashMap::new);
+        match map.get(&tenant_id) {
+            Some((u, t)) if *u == url => t.clone(),
+            _ => {
+                let t = smtp_transport(&url)?;
+                map.insert(tenant_id, (url.clone(), t.clone()));
+                t
+            }
+        }
+    };
+    state
+        .mailer
+        .send_from(mail, Some((&transport, &from)))
+        .await
 }
 
 #[cfg(test)]

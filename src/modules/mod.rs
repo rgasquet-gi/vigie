@@ -9,6 +9,7 @@ pub mod dashboard;
 pub mod exercises;
 pub mod gamification;
 pub mod logos;
+pub mod mail_settings;
 pub mod media;
 pub mod phishing;
 pub mod privacy;
