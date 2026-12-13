@@ -83,4 +83,7 @@ a -o /dev/null "$BASE/admin/modules" -d module=formation -d module=boite_a_outil
 check "module Simulations désactivé : bouton inactif" '[ "$(report "$NEW" "{}")" = 404 ]'
 a -o /dev/null "$BASE/admin/modules" -d module=formation -d module=simulations -d module=boite_a_outils -d module=tableau_de_bord
 
+# Remise en état pour les tests suivants.
+sql "UPDATE users SET totp_enabled=FALSE, totp_secret=NULL WHERE email='chloe@exemple.fr'" >/dev/null
+
 exit $FAILED

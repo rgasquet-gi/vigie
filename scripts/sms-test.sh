@@ -81,4 +81,7 @@ check "responsable : consultation sans création" 'curl -s -b "$M" "$BASE/m/sms/
 check "sans session : renvoi vers la connexion" '[ "$(code "$BASE/m/sms/")" = 303 ] || [ "$(code "$BASE/m/sms/")" = 302 ]'
 check "appel direct sans identité refusé par le satellite" '[ "$(code "${SATELLITE:-http://127.0.0.1:9300}/")" = 401 ]'
 
+# Remise en état pour les tests suivants.
+sql "UPDATE users SET totp_enabled=FALSE, totp_secret=NULL WHERE email='chloe@exemple.fr'" >/dev/null
+
 exit $FAILED
