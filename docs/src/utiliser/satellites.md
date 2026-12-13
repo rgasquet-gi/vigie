@@ -53,7 +53,7 @@ Vigie relaie `/m/<slug>/<chemin>` vers `<url>/<chemin>`, avec la méthode, la re
 - la personne doit être **connectée** et avoir un **rôle autorisé** (sinon renvoi vers la connexion, ou 403) ;
 - le chemin `/m/<slug>/public/…` est relayé **sans identité** et sans connexion (liens de suivi, pages publiques) ;
 - les **cookies** et l'en-tête `Authorization` ne sont jamais transmis ; seuls passent `Accept`, `Accept-Language`, `Content-Type`, `If-None-Match`, `If-Modified-Since`, `Range` et `User-Agent` ;
-- Vigie ajoute `X-Vigie-Tenant` (identifiant de l'espace), `X-Vigie-Extension` et `X-Forwarded-Prefix: /m/<slug>` ;
+- Vigie ajoute `X-Vigie-Tenant` (identifiant de l'espace), `X-Vigie-Base-Url` (adresse publique de l'espace, pour construire des liens), `X-Vigie-Extension` et `X-Forwarded-Prefix: /m/<slug>` ;
 - la réponse ne peut pas poser de cookie ; une redirection hors de `/m/<slug>/` est ramenée à sa racine ; les segments `..` sont refusés ; délai de 20 secondes et 20 Mo au plus.
 
 Les formulaires sont protégés comme le reste de l'application (contrôle d'origine). Le satellite partage l'origine de Vigie : déclarez uniquement des services de confiance, maintenus comme le cœur.
