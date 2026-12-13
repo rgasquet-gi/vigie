@@ -21,18 +21,30 @@ use deadpool_postgres::Pool;
 use crate::{error::AppResult, state::AppState, AppError};
 
 /// Politique CSP : aucune ressource tierce, aucun script ni style en ligne.
-/// Les logos des espaces peuvent être servis en HTTPS depuis un autre domaine.
-const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https:; \
+/// Les logos sont hébergés par Vigie (`/brand/logo`).
+const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; \
+                   font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; \
+                   base-uri 'none'; manifest-src 'self'";
+/// Variante pour `ALLOW_EXTERNAL_LOGOS=true` : logos en HTTPS sur d'autres sites.
+const CSP_EXTERNAL_LOGOS: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https:; \
                    font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; \
                    base-uri 'none'; manifest-src 'self'";
 
 pub async fn security_headers(State(state): State<AppState>, req: Request, next: Next) -> Response {
     let mut res = next.run(req).await;
     let h = res.headers_mut();
-    h.insert(
-        header::CONTENT_SECURITY_POLICY,
-        HeaderValue::from_static(CSP),
-    );
+    // Une réponse qui fixe sa propre politique (logo SVG en « sandbox ») la garde.
+    if !h.contains_key(header::CONTENT_SECURITY_POLICY) {
+        let csp = if state.config.allow_external_logos {
+            CSP_EXTERNAL_LOGOS
+        } else {
+            CSP
+        };
+        h.insert(
+            header::CONTENT_SECURITY_POLICY,
+            HeaderValue::from_static(csp),
+        );
+    }
     h.insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
     h.insert(
         header::X_CONTENT_TYPE_OPTIONS,
@@ -55,7 +67,7 @@ pub async fn security_headers(State(state): State<AppState>, req: Request, next:
         HeaderValue::from_static("same-origin"),
     );
     // « credentialless » plutôt que « require-corp » : les logos des espaces
-    // peuvent être hébergés ailleurs. Pas de CORP global : les webmails doivent
+    // peuvent encore être hébergés ailleurs (ALLOW_EXTERNAL_LOGOS). Pas de CORP global : les webmails doivent
     // pouvoir charger le pixel de suivi des simulations.
     h.insert(
         HeaderName::from_static("cross-origin-embedder-policy"),

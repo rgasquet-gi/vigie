@@ -39,6 +39,8 @@ pub struct Config {
     pub oidc_allow_http: bool,
     /// Autorise un fournisseur OIDC sur un réseau privé (Keycloak interne…).
     pub oidc_allow_private_networks: bool,
+    /// Autorise les logos hébergés sur d'autres sites (CSP `img-src https:`).
+    pub allow_external_logos: bool,
 }
 
 impl Config {
@@ -74,6 +76,7 @@ impl Config {
             domain_verification: env_or("DOMAIN_VERIFICATION", "dns"),
             oidc_allow_http: env_bool("OIDC_ALLOW_HTTP", false),
             oidc_allow_private_networks: env_bool("OIDC_ALLOW_PRIVATE_NETWORKS", false),
+            allow_external_logos: env_bool("ALLOW_EXTERNAL_LOGOS", false),
         })
     }
 }
@@ -103,6 +106,7 @@ impl Config {
             domain_verification: "dns".into(),
             oidc_allow_http: false,
             oidc_allow_private_networks: false,
+            allow_external_logos: false,
         }
     }
 }

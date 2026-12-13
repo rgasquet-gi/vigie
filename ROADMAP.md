@@ -1,34 +1,62 @@
 # Feuille de route
 
-Version actuelle : **0.1 (MVP)**. Les quatre modules du cahier des charges fonctionnent de bout en bout, avec le multi-tenant, la marque blanche, les revendeurs, la MFA et l'import CSV.
+Vigie avance par versions. Chaque élément livré est testé en CI (tests de fumée, de sécurité, de navigateur et d'intégration) et documenté.
 
-## Fait avant la 0.1.0
+## Livré
 
-- [x] Test d'intrusion et correctifs : limitation des tentatives, protection intersite, CSP, vérification DNS des domaines (voir le rapport d'audit).
+- [x] **0.1** : formation et quiz, simulations de phishing, boîte à outils, tableau de bord RSSI ; multi-tenant, marque blanche, revendeurs, MFA, import CSV ; test d'intrusion et correctifs.
+- [x] **Envoi SMTP** (TLS exigé) : invitations, mot de passe oublié et simulations, au nom de l'espace.
+- [x] **Invitations par e-mail** à la place des mots de passe temporaires ; renvoi ; réinitialisation de mot de passe.
+- [x] **SSO OpenID Connect** par espace (Entra ID, Google Workspace, Okta, Keycloak) : PKCE, création à la première connexion, domaines autorisés.
+- [x] **Provisionnement SCIM 2.0** des utilisateurs : création, mise à jour, désactivation, jetons par espace.
+- [x] **Logos hébergés** par Vigie : la politique CSP n'autorise plus d'images d'autres sites.
 
-## v0.2 : prêt pour un premier client
+## Contenus et pilotage
 
-- [x] **Envoi SMTP** (`MAIL_MODE=smtp`, crate `lettre`, TLS exigé) : invitations, mot de passe oublié et simulations, au nom de l'espace.
-- [x] **Invitations par e-mail** à la place des mots de passe temporaires, renvoi d'invitation, réinitialisation de mot de passe.
-- [ ] Expéditeur et relais SMTP propres à chaque espace, envoi étalé dans le temps et file d'attente.
-- [ ] **QR code** d'enrôlement MFA, codes de secours.
-
-## v0.3 : intégration en entreprise
-
-- [x] **SSO OIDC** par espace (Entra ID, Google Workspace, Okta, Keycloak) : PKCE, création des comptes à la première connexion, domaines autorisés.
-- [ ] **SSO SAML 2.0** (en attendant : Keycloak en intermédiaire, voir la documentation SSO).
-- [x] **Provisionnement SCIM 2.0** (utilisateurs) : création, mise à jour, désactivation, jetons par espace.
-- [ ] Groupes SCIM et synchronisation LDAP planifiée.
-- [ ] **Bouton « Signaler »** pour Outlook et Gmail, branché sur `/t/r/:token`.
-
-## v0.4 : contenus et pilotage
-
-- [ ] Éditeur de cours et de modèles de phishing dans l'interface, avec contenus propres à chaque espace.
-- [ ] Parcours de formation assignés et relances automatiques.
+- [ ] **Éditeur de contenus** dans l'interface : cours, quiz et modèles de simulation propres à chaque espace.
+- [ ] **Formation juste à temps** : un clic sur une simulation assigne aussitôt un micro-module ciblé, avec relance.
+- [ ] **Parcours assignés** et relances automatiques par e-mail.
+- [ ] **Rapports de conformité NIS 2 / ISO 27001** en PDF : preuves de sensibilisation, taux de complétion, tendances.
+- [ ] **Campagnes planifiées**, récurrentes et étalées dans le temps.
+- [ ] **Simulations multicanal** : affiches QR à imprimer (quishing), SMS (smishing, module satellite).
+- [ ] **Certificats** de fin de parcours et **saisons** de défis.
 - [ ] Vidéos et contenus multimédias, import SCORM.
-- [ ] Rapports PDF pour la conformité (NIS 2, ISO 27001), historique et tendances.
-- [ ] Planification de campagnes récurrentes et aléatoires.
-- [ ] Internationalisation (anglais).
+
+## Architecture modulaire : un cœur et des modules satellites
+
+Le cœur reste un binaire unique avec PostgreSQL. Les fonctions optionnelles s'y ajoutent sans le modifier.
+
+- [ ] **Modules activables par espace** (formation, simulations, boîte à outils, tableau de bord…) : base des offres et des licences.
+- [ ] **Contrat d'extension** pour les modules externes, dans n'importe quel langage : manifeste (menus, permissions), passerelle `/m/<module>` transmettant l'identité dans un jeton signé, événements par webhooks signés (file en base).
+- [ ] **Sous-charts Helm** activables pour déployer les modules satellites.
+
+## Intégrations
+
+- [ ] **API REST** avec jetons par espace, **webhooks** signés, export vers un **SIEM** (syslog, Splunk).
+- [ ] **Bouton « Signaler »** pour Outlook et Gmail, branché sur `/t/r/:token`, et indicateur de **temps moyen de signalement**.
+- [ ] Notifications et **micro-quiz dans Teams ou Slack** (module satellite).
+- [ ] **SSO SAML 2.0** (en attendant : Keycloak en intermédiaire).
+- [ ] Groupes SCIM et synchronisation LDAP planifiée.
+- [ ] Expéditeur et relais SMTP propres à chaque espace, file d'envoi.
+
+## Revendeurs et MSP
+
+- [ ] **Tableau de bord consolidé** de tous les clients, avec un repère anonyme entre eux.
+- [ ] **Bibliothèque de modèles partagés** (cours, campagnes) poussée vers les espaces clients.
+- [ ] **Comptage des licences** par siège et par module.
+
+## Sécurité et exploitation
+
+- [ ] **Passkeys (WebAuthn)**, QR code d'enrôlement TOTP et **codes de secours**.
+- [ ] **Chiffrement au repos** des secrets (graines TOTP, secrets OIDC) avec une clé dédiée.
+- [ ] **Rétention et purge RGPD** paramétrables par espace (droit à l'effacement).
+- [ ] **Métriques Prometheus** et traces OpenTelemetry ; guide de sauvegarde et de restauration.
+
+## Version 1.0
+
+- [ ] **Traduction** en anglais, puis en espagnol et en allemand.
+- [ ] **Accessibilité** : vérification RGAA.
+- [ ] Audit de sécurité externe.
 
 ## Toujours hors périmètre
 

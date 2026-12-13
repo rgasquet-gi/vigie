@@ -24,7 +24,7 @@ Chaque requête est rattachée à un espace par son domaine, et chaque requête 
 ### Application
 
 - Gabarits compilés avec échappement HTML automatique.
-- Couleurs, domaines, identifiants et URLs de logo validés côté serveur.
+- Couleurs, domaines et identifiants validés côté serveur. Logos hébergés par Vigie, reconnus par leur contenu ; SVG avec script, gestionnaires d'événements ou références externes refusés, et servis avec une CSP `sandbox`.
 - Export CSV protégé contre l'injection de formules.
 - Jetons de suivi des simulations de 244 bits d'aléa.
 - Journal d'audit des actions sensibles.

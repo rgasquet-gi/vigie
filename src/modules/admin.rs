@@ -31,6 +31,8 @@ pub fn routes() -> Router<AppState> {
         .route("/admin/users/:id/deactivate", post(user_deactivate))
         .route("/admin/users/:id/invite", post(user_reinvite))
         .route("/admin/branding", get(branding_page).post(branding_submit))
+        .route("/admin/branding/logo", post(logo_upload))
+        .route("/admin/branding/logo/delete", post(logo_delete))
         .route("/admin/sso", get(sso_page).post(sso_submit))
         .route("/admin/scim/tokens", post(scim_token_create))
         .route("/admin/scim/tokens/revoke", post(scim_token_revoke))
@@ -667,6 +669,8 @@ struct BrandingTpl {
     brand: Brand,
     user: Option<UserView>,
     logo_url: String,
+    hosted_logo: bool,
+    allow_external_logos: bool,
     support_email: String,
     domains: Vec<DomainRow>,
     message: Option<String>,
@@ -695,6 +699,11 @@ async fn branding_tpl(
         brand: tenant.brand(),
         user: Some(user.view(tenant)),
         logo_url: tenant.logo_url.clone().unwrap_or_default(),
+        hosted_logo: tenant
+            .logo_url
+            .as_deref()
+            .is_some_and(|u| u.starts_with("/brand/logo")),
+        allow_external_logos: state.config.allow_external_logos,
         support_email: tenant.support_email.clone().unwrap_or_default(),
         domains,
         message,
@@ -714,8 +723,8 @@ async fn branding_page(
 #[derive(Deserialize)]
 struct BrandingForm {
     name: String,
-    #[serde(default)]
-    logo_url: String,
+    /// Absent du formulaire quand les logos externes sont interdits.
+    logo_url: Option<String>,
     primary_color: String,
     accent_color: String,
     #[serde(default)]
@@ -730,7 +739,7 @@ async fn branding_submit(
 ) -> AppResult<BrandingTpl> {
     require_admin(&user, &state)?;
     let name = form.name.trim();
-    let logo = form.logo_url.trim();
+    let logo = form.logo_url.as_deref().map(str::trim);
     let support = form.support_email.trim();
     let error = if name.is_empty() {
         Some("Le nom est obligatoire.")
@@ -738,8 +747,13 @@ async fn branding_submit(
         Some("Les couleurs doivent être au format #rrggbb.")
     } else if contrast_with_white(&form.primary_color) < 4.5 {
         Some("La couleur principale est trop claire : le texte blanc des boutons serait illisible. Choisissez une teinte plus foncée.")
-    } else if !logo.is_empty() && !(logo.starts_with("https://") || logo.starts_with('/')) {
+    } else if logo
+        .is_some_and(|l| !l.is_empty() && !(l.starts_with("https://") || l.starts_with('/')))
+    {
         Some("Le logo doit être une URL https:// ou un chemin commençant par /.")
+    } else if logo.is_some_and(|l| l.starts_with("https://")) && !state.config.allow_external_logos
+    {
+        Some("Les logos hébergés ailleurs sont désactivés : envoyez le fichier du logo.")
     } else if !support.is_empty() && !support.contains('@') {
         Some("Adresse de support invalide.")
     } else {
@@ -748,7 +762,11 @@ async fn branding_submit(
     if let Some(e) = error {
         return branding_tpl(&state, &tenant, &user, None, Some(e.into())).await;
     }
-    let logo = Some(logo.to_string()).filter(|s| !s.is_empty());
+    // Sans champ d'adresse, le logo actuel (hébergé) est conservé.
+    let logo = match logo {
+        Some(l) => Some(l.to_string()).filter(|s| !s.is_empty()),
+        None => tenant.logo_url.clone(),
+    };
     let support = Some(support.to_string()).filter(|s| !s.is_empty());
     let client = state.pool.get().await?;
     client
@@ -779,6 +797,54 @@ async fn branding_submit(
         None,
     )
     .await
+}
+
+async fn logo_upload(
+    State(state): State<AppState>,
+    Extension(mut tenant): Extension<Tenant>,
+    user: CurrentUser,
+    form: axum::extract::Multipart,
+) -> AppResult<BrandingTpl> {
+    require_admin(&user, &state)?;
+    match super::logos::store(&state, tenant.id, form).await? {
+        Ok(url) => {
+            db::audit(
+                &state.pool,
+                tenant.id,
+                Some(user.id),
+                "admin.logo_uploaded",
+                serde_json::json!({}),
+            )
+            .await;
+            tenant.logo_url = Some(url);
+            branding_tpl(
+                &state,
+                &tenant,
+                &user,
+                Some("Logo enregistré.".into()),
+                None,
+            )
+            .await
+        }
+        Err(e) => branding_tpl(&state, &tenant, &user, None, Some(e)).await,
+    }
+}
+
+async fn logo_delete(
+    State(state): State<AppState>,
+    Extension(mut tenant): Extension<Tenant>,
+    user: CurrentUser,
+) -> AppResult<BrandingTpl> {
+    require_admin(&user, &state)?;
+    super::logos::remove(&state, tenant.id).await?;
+    if tenant
+        .logo_url
+        .as_deref()
+        .is_some_and(|u| u.starts_with("/brand/logo"))
+    {
+        tenant.logo_url = None;
+    }
+    branding_tpl(&state, &tenant, &user, Some("Logo retiré.".into()), None).await
 }
 
 #[derive(Deserialize)]
