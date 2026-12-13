@@ -11,6 +11,7 @@
   <div class="alert warn">Votre rôle donne accès à des fonctions sensibles : <a href="/account/mfa">activez la double authentification</a>.</div>
   {% endif %}
 
+  {% if u.formation %}
   {% if !assigned.is_empty() %}
   <section class="panel assigned section" aria-labelledby="h-assigned">
     <h2 id="h-assigned">À suivre</h2>
@@ -61,10 +62,12 @@
     </ul>
   </section>
 
+  {% endif %}
+
   <section class="section inline-links" aria-labelledby="h-doubt">
     <h2 id="h-doubt">Un doute sur un message ?</h2>
-    <a href="/toolkit/tools/url">Analyser un lien avant de cliquer</a>
-    <a href="/toolkit">Que faire après un clic suspect</a>
+    {% if u.toolkit %}<a href="/toolkit/tools/url">Analyser un lien avant de cliquer</a>
+    <a href="/toolkit">Que faire après un clic suspect</a>{% endif %}
     {% if let Some(mail) = brand.support_email %}<a href="mailto:{{ mail }}">Écrire à l'équipe sécurité</a>{% endif %}
   </section>
 
@@ -72,8 +75,8 @@
   <section class="section" aria-labelledby="h-admin">
     <h2 id="h-admin">Pilotage</h2>
     <div class="tiles">
-      <a class="tile" href="/dashboard"><strong>Tableau de bord</strong>Score de risque et indicateurs par service.</a>
-      <a class="tile" href="/phishing"><strong>Simulations de phishing</strong>Campagnes de sensibilisation et résultats.</a>
+      {% if u.dashboard %}<a class="tile" href="/dashboard"><strong>Tableau de bord</strong>Score de risque et indicateurs par service.</a>{% endif %}
+      {% if u.simulations %}<a class="tile" href="/phishing"><strong>Simulations de phishing</strong>Campagnes de sensibilisation et résultats.</a>{% endif %}
       {% if u.is_admin %}
       <a class="tile" href="/admin/users"><strong>Utilisateurs</strong>Ajout, import CSV et désactivation.</a>
       <a class="tile" href="/admin/branding"><strong>Personnalisation</strong>Nom, logo, couleurs et domaines.</a>

@@ -16,7 +16,51 @@ use crate::{config::Config, error::AppResult, state::AppState, views::Brand, App
 
 /// Colonnes d'un tenant, à utiliser avec l'alias `t`.
 pub const TENANT_COLS: &str = "t.id, t.parent_id, t.slug, t.name, t.logo_url, t.primary_color, \
-                               t.accent_color, t.support_email, t.is_reseller, t.allow_self_bootstrap";
+                               t.accent_color, t.support_email, t.is_reseller, t.allow_self_bootstrap, \
+                               t.licensed_modules, t.disabled_modules";
+
+/// Modules activables : (code, libellé, description, préfixes d'URL).
+pub const MODULES: [(&str, &str, &str, &[&str]); 4] = [
+    (
+        "formation",
+        "Formation",
+        "Modules, quiz, exercices, progression, parcours et certificats.",
+        &[
+            "/training",
+            "/progression",
+            "/admin/assignments",
+            "/admin/seasons",
+        ],
+    ),
+    (
+        "simulations",
+        "Simulations",
+        "Campagnes d'hameçonnage par e-mail et affiches QR.",
+        &["/phishing"],
+    ),
+    (
+        "boite_a_outils",
+        "Boîte à outils",
+        "Testeur de mot de passe, analyseur de lien et fiches réflexes.",
+        &["/toolkit"],
+    ),
+    (
+        "tableau_de_bord",
+        "Tableau de bord",
+        "Indicateurs par service, export CSV et rapport de conformité.",
+        &["/dashboard"],
+    ),
+];
+
+/// Module dont relève une adresse, s'il y en a un.
+pub fn module_for_path(path: &str) -> Option<&'static str> {
+    MODULES.iter().find_map(|(code, _, _, prefixes)| {
+        prefixes
+            .iter()
+            .any(|p| path == *p || path.starts_with(&format!("{p}/")))
+            .then_some(*code)
+    })
+}
 
 #[derive(Clone, Debug)]
 #[allow(dead_code)] // champs exposés pour les modules à venir
@@ -32,6 +76,10 @@ pub struct Tenant {
     pub is_reseller: bool,
     /// Le premier administrateur peut-il s'inscrire lui-même (espace racine) ?
     pub allow_self_bootstrap: bool,
+    /// Modules ouverts par le parent ou l'opérateur (None : tous).
+    pub licensed_modules: Option<Vec<String>>,
+    /// Modules désactivés par l'espace lui-même.
+    pub disabled_modules: Vec<String>,
 }
 
 impl Tenant {
@@ -47,7 +95,21 @@ impl Tenant {
             support_email: row.get("support_email"),
             is_reseller: row.get("is_reseller"),
             allow_self_bootstrap: row.get("allow_self_bootstrap"),
+            licensed_modules: row.get("licensed_modules"),
+            disabled_modules: row.get("disabled_modules"),
         }
+    }
+
+    /// Le module est-il ouvert (licence) à cet espace ?
+    pub fn licensed(&self, code: &str) -> bool {
+        self.licensed_modules
+            .as_ref()
+            .map_or(true, |l| l.iter().any(|m| m == code))
+    }
+
+    /// Le module est-il actif (ouvert et non désactivé) ?
+    pub fn has_module(&self, code: &str) -> bool {
+        self.licensed(code) && !self.disabled_modules.iter().any(|m| m == code)
     }
 
     pub fn brand(&self) -> Brand {
@@ -112,6 +174,12 @@ pub async fn resolve_tenant(
             .await?
             .ok_or(AppError::TenantNotFound)?,
     };
+    // Un module inactif n'existe pas pour l'espace : 404, comme une page inconnue.
+    if let Some(module) = module_for_path(req.uri().path()) {
+        if !tenant.has_module(module) {
+            return Err(AppError::NotFound);
+        }
+    }
     req.extensions_mut().insert(tenant);
     Ok(next.run(req).await)
 }

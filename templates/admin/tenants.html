@@ -32,7 +32,7 @@
       {% else %}
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th scope="col">Client</th><th scope="col">Domaine</th><th scope="col" class="num">Utilisateurs</th></tr></thead>
+          <thead><tr><th scope="col">Client</th><th scope="col">Domaine</th><th scope="col" class="num">Utilisateurs</th><th scope="col">Modules</th></tr></thead>
           <tbody>
           {% for c in children %}
           <tr>
@@ -47,6 +47,14 @@
               {% endif %}
             </td>
             <td class="num">{{ c.users }}</td>
+            <td>
+              <details><summary class="link">Offre</summary>
+                <form method="post" action="/admin/tenants/{{ c.slug }}/modules" class="form small">
+                  {% for m in c.modules %}<label class="check"><input type="checkbox" name="module" value="{{ m.code }}"{% if m.licensed %} checked{% endif %}> {{ m.label }}</label>{% endfor %}
+                  <button class="btn ghost">Enregistrer</button>
+                </form>
+              </details>
+            </td>
           </tr>
           {% endfor %}
           </tbody>

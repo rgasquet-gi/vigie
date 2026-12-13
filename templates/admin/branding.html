@@ -34,6 +34,21 @@
         <div class="actions"><button class="btn dark">Enregistrer</button></div>
       </form>
 
+      <section class="panel section" aria-labelledby="h-modules">
+        <h2 id="h-modules">Modules</h2>
+        <p class="small muted">Désactivez ce dont votre organisation n'a pas besoin : le module disparaît des menus et ses pages ne répondent plus. Les données sont conservées.</p>
+        <form method="post" action="/admin/modules" class="form">
+          {% for m in modules %}
+          {% if m.licensed %}
+          <label class="check"><input type="checkbox" name="module" value="{{ m.code }}"{% if m.enabled %} checked{% endif %}> <span><strong>{{ m.label }}</strong> <span class="small muted">{{ m.description }}</span></span></label>
+          {% else %}
+          <p class="small muted">{{ m.label }} : non inclus dans votre offre.</p>
+          {% endif %}
+          {% endfor %}
+          <div class="actions"><button class="btn">Enregistrer les modules</button></div>
+        </form>
+      </section>
+
       <section class="panel section" aria-labelledby="h-logo">
         <h2 id="h-logo">Logo</h2>
         {% if !logo_url.is_empty() %}<p class="logo-preview"><img src="{{ logo_url }}" alt="Logo actuel"></p>{% endif %}
