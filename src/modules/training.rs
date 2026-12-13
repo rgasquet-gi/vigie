@@ -114,7 +114,7 @@ pub async fn course_cards(
                     (p.completed_at IS NOT NULL) AS done \
              FROM courses c \
              LEFT JOIN course_progress p ON p.course_id = c.id AND p.user_id = $2 \
-             WHERE c.published AND (c.tenant_id IS NULL OR c.tenant_id = $1) \
+             WHERE c.published AND course_visible(c.tenant_id, c.id, $1) \
              ORDER BY c.position, c.title",
             &[&tenant.id, &user.id],
         )
@@ -203,7 +203,7 @@ async fn load_course(
     let row = client
         .query_opt(
             "SELECT title, content_html, duration_minutes FROM courses \
-             WHERE id = $1 AND published AND (tenant_id IS NULL OR tenant_id = $2)",
+             WHERE id = $1 AND published AND course_visible(tenant_id, id, $2)",
             &[&id, &tenant.id],
         )
         .await?

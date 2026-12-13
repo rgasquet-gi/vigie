@@ -3,12 +3,7 @@
 {% block nav_admin %}aria-current="page"{% endblock %}
 {% block content %}
 <div class="page">
-  <nav class="subnav" aria-label="Administration">
-    <a href="/admin/users">Utilisateurs</a>
-    <a href="/admin/branding" aria-current="page">Personnalisation</a>
-    <a href="/admin/sso">Authentification unique</a>
-    {% if let Some(u) = user %}{% if u.is_reseller_admin %}<a href="/admin/tenants">Espaces clients</a>{% endif %}{% endif %}
-  </nav>
+  {% let section = "branding" %}{% include "partials/admin_nav.html" %}
   <h1>Personnalisation de l'espace</h1>
   {% if let Some(m) = message %}<div class="alert success" role="status">{{ m }}</div>{% endif %}
   {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}

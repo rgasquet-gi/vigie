@@ -172,7 +172,7 @@ async fn load(
             "SELECT e.kind, e.title, e.intro, e.data, c.title AS course_title FROM exercises e \
              JOIN courses c ON c.id = e.course_id \
              WHERE e.id = $1 AND e.course_id = $2 AND c.published \
-             AND (c.tenant_id IS NULL OR c.tenant_id = $3)",
+             AND course_visible(c.tenant_id, c.id, $3)",
             &[&exercise, &course, &tenant.id],
         )
         .await?

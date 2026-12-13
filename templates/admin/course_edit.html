@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{% if id.is_some() %}Modifier le module{% else %}Nouveau module{% endif %}{% endblock %}
+{% block nav_admin %}aria-current="page"{% endblock %}
+{% block content %}
+<div class="page">
+  {% let section = "content" %}{% include "partials/admin_nav.html" %}
+  <p class="small"><a href="/admin/content">Contenus</a></p>
+  <h1>{% if id.is_some() %}{{ title }}{% else %}Nouveau module{% endif %}</h1>
+  {% if let Some(m) = message %}<div class="alert success" role="status">{{ m }}</div>{% endif %}
+  {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
+  <form method="post" action="{% if let Some(i) = id %}/admin/content/courses/{{ i }}{% else %}/admin/content/courses/new{% endif %}" class="form editor">
+    <div class="row">
+      <div class="panel form grow-1">
+        <label>Titre <input name="title" value="{{ title }}" maxlength="120" required></label>
+        <label>Résumé <span class="hint">Affiché dans la liste des modules.</span><input name="summary" value="{{ summary }}" maxlength="300"></label>
+        <label>Durée (minutes) <input name="duration" type="number" min="1" max="120" value="{{ duration }}"></label>
+        <label class="check"><input type="checkbox" name="published" value="on"{% if published %} checked{% endif %}> Publier pour les collaborateurs</label>
+      </div>
+      <aside class="panel grow-1 small" aria-labelledby="h-help">
+        <h2 id="h-help">Mise en forme</h2>
+        <ul>
+          <li><code>## Titre</code> pour un intertitre</li>
+          <li><code>**gras**</code>, <code>_italique_</code></li>
+          <li><code>- élément</code> pour une liste</li>
+          <li><code>[texte](https://…)</code> pour un lien</li>
+          <li><code>&gt; texte</code> pour un encadré</li>
+        </ul>
+        <p class="muted">Le HTML est affiché tel quel, sans être interprété.</p>
+      </aside>
+    </div>
+    <label>Contenu {% if keeps_catalog_html %}<span class="hint">Ce module reprend un contenu du catalogue, animations comprises. Il est conservé tant que ce champ reste vide.</span>{% endif %}
+      <textarea name="content_md" class="code" rows="16">{{ content_md }}</textarea></label>
+    <label>Quiz <span class="hint">« ? » une question, « + » la bonne réponse, « - » les autres, « &gt; » l'explication. Une ligne vide entre deux questions. 80 % de bonnes réponses valident le module.</span>
+      <textarea name="quiz" class="code" rows="12">{{ quiz }}</textarea></label>
+    <div class="actions">
+      <button class="btn" name="action" value="save">Enregistrer</button>
+      <button class="btn ghost" name="action" value="preview">Aperçu</button>
+    </div>
+  </form>
+  {% if let Some(p) = preview %}
+  <section class="section" aria-labelledby="h-preview">
+    <h2 id="h-preview">Aperçu</h2>
+    <article class="panel prose">{{ p|safe }}</article>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

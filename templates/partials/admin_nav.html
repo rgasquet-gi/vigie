@@ -1,0 +1,7 @@
+<nav class="subnav" aria-label="Administration">
+  <a href="/admin/users"{% if section == "users" %} aria-current="page"{% endif %}>Utilisateurs</a>
+  <a href="/admin/content"{% if section == "content" %} aria-current="page"{% endif %}>Contenus</a>
+  <a href="/admin/branding"{% if section == "branding" %} aria-current="page"{% endif %}>Personnalisation</a>
+  <a href="/admin/sso"{% if section == "sso" %} aria-current="page"{% endif %}>Authentification unique</a>
+  {% if let Some(u) = user %}{% if u.is_reseller_admin %}<a href="/admin/tenants"{% if section == "tenants" %} aria-current="page"{% endif %}>Espaces clients</a>{% endif %}{% endif %}
+</nav>

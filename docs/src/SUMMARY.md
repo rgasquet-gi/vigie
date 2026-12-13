@@ -17,6 +17,7 @@
 - [Marque blanche et domaines](utiliser/marque-blanche.md)
 - [Espaces revendeurs](utiliser/revendeurs.md)
 - [Formation et quiz](utiliser/formation.md)
+- [Éditeur de contenus](utiliser/contenus.md)
 - [Simulations de phishing](utiliser/phishing.md)
 - [Boîte à outils](utiliser/boite-a-outils.md)
 - [Tableau de bord RSSI](utiliser/tableau-de-bord.md)
