@@ -11,6 +11,7 @@ mod jobs;
 mod mailer;
 mod markdown;
 mod modules;
+mod report;
 mod security;
 mod state;
 mod tenant;
@@ -146,6 +147,7 @@ fn router(state: AppState) -> Router {
         .merge(logos::routes())
         .merge(content::routes())
         .merge(assignments::routes())
+        .merge(report::routes())
         .layer(middleware::from_fn_with_state(
             state.clone(),
             tenant::resolve_tenant,
