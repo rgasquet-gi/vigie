@@ -29,6 +29,18 @@
 
 Pour la sécurité de vos collaborateurs, le HTML saisi est affiché comme du texte, les images ne sont pas reprises et seuls les liens `https:`, `http:` et `mailto:` sont conservés.
 
+## Vidéos et sous-titres
+
+**Contenus → Vidéos et sous-titres** héberge des vidéos MP4 ou WebM (64 Mo au plus : une résolution de 720p suffit) et leurs sous-titres WebVTT. Les fichiers sont stockés par Vigie et visibles des seules personnes connectées de votre espace ; la lecture et l'avance rapide fonctionnent par plages, sans tout télécharger.
+
+Pour insérer une vidéo dans un module, ajoutez sur une ligne à part :
+
+```text
+::video 3f2c…(identifiant de la vidéo) 9a1b…(identifiant des sous-titres, facultatif)
+```
+
+La page des médias affiche la ligne à copier. Ajoutez des sous-titres : ils rendent la vidéo accessible aux personnes sourdes ou malentendantes et lisible sans le son.
+
 ## Adapter le catalogue
 
 Les modules du catalogue Vigie sont communs à tous les espaces et ne se modifient pas. Pour chacun :

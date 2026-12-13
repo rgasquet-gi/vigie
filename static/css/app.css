@@ -168,6 +168,8 @@ progress::-moz-progress-bar { background: var(--primary); }
 .prose { font-size: 1.06rem; line-height: 1.65; }
 .prose h2, .prose h3 { margin-top: 2rem; }
 .prose ul, .prose ol { padding-left: 1.6rem; display: flex; flex-direction: column; gap: .45rem; }
+.prose figure.video { margin: 1.5rem 0; }
+.prose video { width: 100%; max-width: 720px; background: #000; display: block; }
 .lede { font-size: 1.25rem; line-height: 1.5; }
 .quiz fieldset { margin-bottom: 1.75rem; }
 .options { display: flex; flex-direction: column; gap: .5rem; }

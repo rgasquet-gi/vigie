@@ -24,6 +24,59 @@ pub fn render(md: &str) -> String {
     render_with(md, None)
 }
 
+/// Variante des modules de formation : les lignes `::video <id> [<id des
+/// sous-titres>]` insèrent un lecteur vidéo. `media` liste les médias de
+/// l'espace (identifiant, nature) : toute autre référence est refusée.
+pub fn render_course(md: &str, media: &[(uuid::Uuid, String)]) -> Result<String, String> {
+    let kind_of = |id: &str| -> Option<&str> {
+        let id = uuid::Uuid::parse_str(id).ok()?;
+        media
+            .iter()
+            .find(|(m, _)| *m == id)
+            .map(|(_, k)| k.as_str())
+    };
+    let mut players = Vec::new();
+    let mut text = String::with_capacity(md.len());
+    for (n, line) in md.lines().enumerate() {
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix("::video") {
+            let parts: Vec<&str> = rest.split_whitespace().collect();
+            let (video, captions) = match parts.as_slice() {
+                [v] => (*v, None),
+                [v, c] => (*v, Some(*c)),
+                _ => return Err(format!("Ligne {} : écrivez « ::video <identifiant> », suivi au besoin de l'identifiant des sous-titres.", n + 1)),
+            };
+            if kind_of(video) != Some("video") {
+                return Err(format!("Ligne {} : vidéo inconnue dans cet espace.", n + 1));
+            }
+            if let Some(c) = captions {
+                if kind_of(c) != Some("captions") {
+                    return Err(format!(
+                        "Ligne {} : sous-titres inconnus dans cet espace.",
+                        n + 1
+                    ));
+                }
+            }
+            // Identifiants validés ci-dessus : uniquement [0-9a-f-].
+            let track = captions
+                .map(|c| format!("<track kind=\"captions\" src=\"/media/{c}\" srclang=\"fr\" label=\"Français\" default>"))
+                .unwrap_or_default();
+            players.push(format!(
+                "<figure class=\"video\"><video controls preload=\"metadata\" src=\"/media/{video}\">{track}Votre navigateur ne lit pas cette vidéo.</video></figure>"
+            ));
+            text.push_str(&format!("\n\nVIGIEVIDEO{}\n\n", players.len() - 1));
+        } else {
+            text.push_str(line);
+            text.push('\n');
+        }
+    }
+    let mut html = render(&text);
+    for (i, p) in players.iter().enumerate() {
+        html = html.replace(&format!("<p>VIGIEVIDEO{i}</p>"), p);
+    }
+    Ok(html)
+}
+
 /// Variante des modèles de simulation : le lien `{{link}}` est accepté.
 pub fn render_template(md: &str) -> String {
     // Le convertisseur encode les accolades dans les adresses : on les rétablit.
@@ -236,6 +289,26 @@ mod tests {
         let tpl = render_template("[Voir le document]({{link}})");
         assert!(tpl.contains("href=\"{{link}}\""));
         assert!(!render("[x]({{link}})").contains("{{link}}\""));
+    }
+
+    #[test]
+    fn video_directive() {
+        let v = uuid::Uuid::new_v4();
+        let c = uuid::Uuid::new_v4();
+        let media = vec![(v, "video".to_string()), (c, "captions".to_string())];
+        let html = render_course(&format!("Intro\n\n::video {v} {c}\n\nSuite"), &media).unwrap();
+        assert!(html.contains(&format!(
+            "<video controls preload=\"metadata\" src=\"/media/{v}\">"
+        )));
+        assert!(html.contains(&format!("src=\"/media/{c}\"")));
+        assert!(html.contains("<p>Suite</p>"));
+        assert!(render_course(&format!("::video {}", uuid::Uuid::new_v4()), &media).is_err());
+        assert!(render_course(&format!("::video {c}"), &media).is_err());
+        assert!(render_course("::video \"><script>", &media).is_err());
+        // Texte ordinaire inchangé, HTML toujours neutralisé.
+        assert!(!render_course("<script>x</script>", &media)
+            .unwrap()
+            .contains("<script"));
     }
 
     #[test]

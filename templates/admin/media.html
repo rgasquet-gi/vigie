@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Médias{% endblock %}
+{% block nav_admin %}aria-current="page"{% endblock %}
+{% block content %}
+<div class="page">
+  {% let section = "content" %}{% include "partials/admin_nav.html" %}
+  <p class="small"><a href="/admin/content">Contenus</a></p>
+  <h1>Vidéos et sous-titres</h1>
+  <p class="lead muted">Hébergés par Vigie et visibles des seules personnes connectées de votre espace. Pour insérer une vidéo dans un module, copiez la ligne indiquée dans son contenu.</p>
+  {% if let Some(m) = message %}<div class="alert success" role="status">{{ m }}</div>{% endif %}
+  {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
+  <form method="post" action="/admin/content/media/upload" enctype="multipart/form-data" class="panel form">
+    <h2>Ajouter un fichier</h2>
+    <div class="row">
+      <label class="grow-2">Fichier <span class="hint">Vidéo MP4 ou WebM (64 Mo au plus, 720p suffit), ou sous-titres WebVTT (.vtt). Des sous-titres rendent la vidéo accessible et lisible sans le son.</span>
+        <input type="file" name="file" accept="video/mp4,video/webm,.vtt,text/vtt" required></label>
+      <label class="grow-1">Nom <input name="name" maxlength="120" placeholder="Reconnaître un faux support"></label>
+    </div>
+    <div class="actions"><button class="btn">Envoyer</button></div>
+  </form>
+  <section class="section" aria-labelledby="h-media">
+    <h2 id="h-media">Fichiers</h2>
+    {% if media.is_empty() %}<p class="muted">Aucun fichier pour l'instant.</p>{% else %}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th scope="col">Nom</th><th scope="col">Nature</th><th scope="col" class="num">Taille</th><th scope="col">À copier dans le contenu</th><th scope="col"><span class="skip">Action</span></th></tr></thead>
+      <tbody>{% for m in media %}<tr><th scope="row">{{ m.name }}</th><td>{% if m.kind == "video" %}vidéo{% else %}sous-titres{% endif %}</td><td class="num">{{ m.size }}</td>
+        <td>{% if m.kind == "video" %}<code class="break">::video {{ m.id }}</code>{% else %}<code class="break">{{ m.id }}</code> <span class="small muted">(après l'identifiant de la vidéo)</span>{% endif %}</td>
+        <td><form method="post" action="/admin/content/media/{{ m.id }}/delete"><button class="link danger">Supprimer</button></form></td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

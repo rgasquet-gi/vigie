@@ -371,10 +371,16 @@ async fn save_course(
     };
     let keeps_catalog_html = matches!(&existing_html, Some((None, _)));
     let published = form.published.as_deref() == Some("on");
-    let preview_html = if form.content_md.trim().is_empty() {
-        existing_html.as_ref().map(|(_, h)| h.clone())
+    let media = super::media::owned_ids(state, tenant.id).await?;
+    let rendered = if form.content_md.trim().is_empty() {
+        None
     } else {
-        Some(markdown::render(&form.content_md))
+        Some(markdown::render_course(&form.content_md, &media))
+    };
+    let preview_html = match &rendered {
+        None => existing_html.as_ref().map(|(_, h)| h.clone()),
+        Some(Ok(h)) => Some(h.clone()),
+        Some(Err(_)) => None,
     };
     let mut tpl = CourseTpl {
         brand: tenant.brand(),
@@ -398,6 +404,10 @@ async fn save_course(
             return Ok(tpl.into_response());
         }
     };
+    if let Some(Err(e)) = &rendered {
+        tpl.error = Some(e.clone());
+        return Ok(tpl.into_response());
+    }
     if form.action == "preview" {
         tpl.preview = preview_html;
         return Ok(tpl.into_response());
@@ -407,7 +417,7 @@ async fn save_course(
     } else {
         (
             Some(form.content_md.clone()),
-            markdown::render(&form.content_md),
+            preview_html.clone().unwrap_or_default(),
         )
     };
     let mut client = state.pool.get().await?;
