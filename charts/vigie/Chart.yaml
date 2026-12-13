@@ -3,8 +3,8 @@ name: vigie
 description: Plateforme open source et en marque blanche de sensibilisation à la cybersécurité (formation, simulations de phishing, boîte à outils, tableau de bord RSSI).
 type: application
 # Versions mises à jour automatiquement par release-please.
-version: 0.2.0 # x-release-please-version
-appVersion: "0.2.0" # x-release-please-version
+version: 0.3.0 # x-release-please-version
+appVersion: "0.3.0" # x-release-please-version
 kubeVersion: ">=1.25.0-0"
 home: https://rgasquet-gi.github.io/vigie/
 sources:
