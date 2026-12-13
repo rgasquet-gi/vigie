@@ -44,5 +44,39 @@
       </ul>
     </aside>
   </div>
+
+  <section class="section" aria-labelledby="h-scim">
+    <h2 id="h-scim">Provisionnement automatique (SCIM 2.0)</h2>
+    <p class="lead muted">Votre annuaire crée, met à jour et désactive les comptes de l'espace. Les comptes créés sont des collaborateurs : les rôles se gèrent dans Vigie.</p>
+    {% if let Some(t) = new_scim_token %}
+    <div class="alert warn">
+      <p><strong>Nouveau jeton.</strong> Copiez-le maintenant dans votre annuaire : il ne sera plus affiché.</p>
+      <p><code class="break">{{ t }}</code></p>
+    </div>
+    {% endif %}
+    <div class="row">
+      <div class="panel grow-1">
+        <p>Adresse du service (tenant URL) :</p>
+        <p><code class="break">{{ scim_url }}</code></p>
+        <p class="small muted">Authentification : jeton porteur (<em>Bearer</em>). Ressource prise en charge : utilisateurs (pas de groupes). Une suppression désactive le compte.</p>
+        <form method="post" action="/admin/scim/tokens" class="form">
+          <label>Nom du jeton <input name="label" placeholder="Entra ID" maxlength="80"></label>
+          <div class="actions"><button class="btn">Créer un jeton</button></div>
+        </form>
+      </div>
+      <div class="panel grow-1">
+        <h3>Jetons actifs</h3>
+        {% if scim_tokens.is_empty() %}<p class="muted">Aucun jeton : le provisionnement est fermé.</p>{% else %}
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th scope="col">Nom</th><th scope="col">Créé le</th><th scope="col">Dernier usage</th><th scope="col"><span class="skip">Action</span></th></tr></thead>
+            <tbody>{% for t in scim_tokens %}<tr><th scope="row">{{ t.label }}</th><td>{{ t.created }}</td><td>{{ t.last_used }}</td>
+              <td><form method="post" action="/admin/scim/tokens/revoke"><input type="hidden" name="prefix" value="{{ t.prefix }}"><button class="link danger">Révoquer</button></form></td></tr>{% endfor %}</tbody>
+          </table>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </section>
 </div>
 {% endblock %}

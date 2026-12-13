@@ -51,6 +51,34 @@ Pour éviter que le SSO serve à sonder le réseau, Vigie refuse par défaut un 
 
 Pour un Keycloak hébergé dans le même cluster, autorisez les adresses privées : `OIDC_ALLOW_PRIVATE_NETWORKS=true` (chart : `config.oidcAllowPrivateNetworks=true`). L'émetteur doit rester en HTTPS.
 
+## Provisionnement automatique (SCIM 2.0)
+
+Avec SCIM, votre annuaire tient lui-même la liste des comptes : une arrivée crée le compte, un changement de service le met à jour, un départ le désactive. Vigie prend en charge la ressource **utilisateur** (pas les groupes).
+
+Dans **Administration → Authentification unique**, section *Provisionnement automatique* :
+
+1. créez un **jeton** et copiez-le aussitôt (il n'est affiché qu'une fois) ;
+2. dans votre annuaire, déclarez l'**adresse du service** affichée (par exemple `https://securite.acme.fr/scim/v2`) et ce jeton comme *secret token* (authentification *Bearer*).
+
+| Attribut SCIM | Dans Vigie |
+|---|---|
+| `userName` (adresse e-mail) | adresse de connexion |
+| `displayName`, ou `name.givenName` et `name.familyName` | nom |
+| `urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department` | service |
+| `active` | compte actif ou désactivé |
+| `externalId` | identifiant de l'annuaire |
+
+Garde-fous :
+
+- les comptes créés sont des **collaborateurs** : l'annuaire ne peut jamais attribuer un rôle de responsable ou d'administrateur ;
+- une suppression **désactive** le compte et ferme ses sessions, sans effacer son historique de formation ;
+- le dernier administrateur actif de l'espace ne peut pas être désactivé par SCIM ;
+- un jeton ne donne accès qu'à son espace ; révoquez-le depuis la même page.
+
+Les comptes créés par SCIM se connectent par le SSO. Sans SSO, envoyez-leur une invitation depuis **Utilisateurs**.
+
+Recherche prise en charge : `userName eq "…"` et `externalId eq "…"`, avec pagination (`startIndex`, `count`).
+
 ## SAML
 
 Vigie ne parle pas encore SAML 2.0. Si votre annuaire n'expose que SAML (ADFS, par exemple), placez un fournisseur intermédiaire comme Keycloak : il accepte votre SAML et présente de l'OpenID Connect à Vigie.

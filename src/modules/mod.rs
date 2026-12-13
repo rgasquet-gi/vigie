@@ -6,5 +6,6 @@ pub mod dashboard;
 pub mod exercises;
 pub mod gamification;
 pub mod phishing;
+pub mod scim;
 pub mod toolkit;
 pub mod training;
