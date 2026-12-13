@@ -60,11 +60,15 @@ pub async fn load(state: &AppState, tenant_id: Uuid) -> AppResult<Option<SsoConf
             &[&tenant_id],
         )
         .await?;
-    Ok(row.map(|r| SsoConfig {
+    let Some(r) = row else {
+        return Ok(None);
+    };
+    let client_secret = crate::crypto::open("tenant_sso.client_secret", r.get("client_secret"))?;
+    Ok(Some(SsoConfig {
         enabled: r.get("enabled"),
         issuer: r.get("issuer"),
         client_id: r.get("client_id"),
-        client_secret: r.get("client_secret"),
+        client_secret,
         allowed_domains: r.get("allowed_domains"),
         auto_create: r.get("auto_create"),
         button_label: r.get("button_label"),

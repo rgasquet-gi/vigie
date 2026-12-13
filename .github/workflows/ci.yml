@@ -126,6 +126,9 @@ jobs:
             ./target/debug/vigie >> vigie.log 2>&1 &
           for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
           BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" OUTBOX=smsdata/outbox scripts/sms-test.sh
+      # En dernier : le test redémarre Vigie et laisse les secrets chiffrés.
+      - name: Chiffrement des secrets (migration, rotation, mauvaise clé)
+        run: BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" VIGIE_BIN=./target/debug/vigie scripts/crypto-test.sh
       - if: failure()
         run: cat vigie.log
 

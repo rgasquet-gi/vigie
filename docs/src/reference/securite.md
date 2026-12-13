@@ -42,6 +42,7 @@ Chaque requête est rattachée à un espace par son domaine, et chaque requête 
 
 - Limitation des tentatives : 10 échecs de mot de passe par compte, 50 par adresse et 5 codes MFA en 15 minutes.
 - Codes de double authentification à usage unique, et nouvelle session après leur validation.
+- Secrets chiffrés en base (XChaCha20-Poly1305, données associées liées à la colonne) : graines TOTP, secret client OIDC, clés des webhooks ; rotation de clé sans interruption.
 - Dix codes de secours par compte (59 bits d'entropie chacun), stockés sous forme d'empreinte liée au compte, à usage unique ; leur utilisation, leur régénération et la réinitialisation par un administrateur sont journalisées.
 - Refus des requêtes d'écriture intersites (en-têtes `Sec-Fetch-Site` et `Origin`), cookie `__Host-` en HTTPS.
 - Politique CSP stricte, sans style ni script en ligne, et en-têtes de sécurité sur toutes les réponses ; aucun Referer transmis à un autre site.

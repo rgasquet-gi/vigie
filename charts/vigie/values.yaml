@@ -68,6 +68,12 @@ config:
   # Jeton exigé pour créer le premier administrateur (Secret existant, clé BOOTSTRAP_TOKEN).
   # Recommandé si l'instance est exposée avant d'avoir été configurée.
   bootstrapTokenSecret: ""
+  # Chiffrement au repos des secrets (graines TOTP, secret OIDC, clés des webhooks).
+  secretsKey:
+    # Secret existant avec la clé SECRETS_KEY (32 octets en base64 : openssl rand -base64 32)
+    # et, pendant une rotation, SECRETS_KEY_PREVIOUS. Vide : clé générée par le chart,
+    # conservée lors des mises à jour et à la désinstallation. Sauvegardez-la avec la base.
+    existingSecret: ""
 
 # Variables d'environnement supplémentaires (liste de EnvVar).
 extraEnv: []

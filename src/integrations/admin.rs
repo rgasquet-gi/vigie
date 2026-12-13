@@ -314,7 +314,13 @@ async fn webhook_create(
     client
         .execute(
             "INSERT INTO webhooks (tenant_id, url, format, secret, event_types) VALUES ($1, $2, $3, $4, $5)",
-            &[&tenant.id, &url, &format, &secret, &types],
+            &[
+                &tenant.id,
+                &url,
+                &format,
+                &crate::crypto::seal("webhooks.secret", &secret),
+                &types,
+            ],
         )
         .await?;
     db::audit(

@@ -97,7 +97,11 @@ pub async fn deliver_due(state: &AppState) -> anyhow::Result<()> {
                 ext.secret.clone(),
             ),
             Some(None) => (String::new(), String::new(), String::new()),
-            None => (r.get("url"), r.get("format"), r.get("secret")),
+            None => (
+                r.get("url"),
+                r.get("format"),
+                crate::crypto::open("webhooks.secret", r.get("secret"))?,
+            ),
         };
         let event_id: i64 = r.get("event_id");
         let event_type: String = r.get("type");

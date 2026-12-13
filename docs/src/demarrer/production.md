@@ -4,6 +4,7 @@
 
 - [ ] Vigie est servi **uniquement en HTTPS**, derrière un reverse proxy ou un Ingress, et `SECURE_COOKIES=true`.
 - [ ] La base est **sauvegardée** et testée en restauration. Le PostgreSQL embarqué du chart ne fait aucune sauvegarde.
+- [ ] `SECRETS_KEY` est définie (le chart la génère) et **sauvegardée à part de la base** : sans elle, les secrets chiffrés (double authentification, SSO, webhooks) sont perdus.
 - [ ] L'image est **épinglée sur une version** (`0.1.0`), jamais `latest`.
 - [ ] `STRICT_TENANT_DOMAINS=true` si vous hébergez plusieurs clients.
 - [ ] `REQUIRE_MFA_FOR_PRIVILEGED` est resté à `true`.
@@ -30,6 +31,16 @@ Tout l'état de Vigie est dans PostgreSQL : espaces, utilisateurs, progression, 
 ```bash
 pg_dump --format=custom --file=vigie-$(date +%F).dump "$DATABASE_URL"
 ```
+
+### Clé de chiffrement
+
+Les graines de double authentification, le secret client OIDC et les clés des webhooks sont chiffrés en base (XChaCha20-Poly1305) avec `SECRETS_KEY`. Une sauvegarde de la base seule ne les expose pas ; mais pour restaurer, il faut aussi la clé. Avec le chart, elle se trouve dans le Secret `<release>-vigie-secrets-key` :
+
+```bash
+kubectl get secret vigie-secrets-key -o jsonpath='{.data.SECRETS_KEY}' | base64 -d
+```
+
+Au premier démarrage avec une clé, les secrets encore en clair sont chiffrés. Pour changer de clé : placez la nouvelle dans `SECRETS_KEY` et l'ancienne dans `SECRETS_KEY_PREVIOUS`, redémarrez (les valeurs sont rechiffrées), puis retirez l'ancienne. Vigie refuse de démarrer s'il trouve un secret qu'il ne sait pas déchiffrer.
 
 Sur Kubernetes, préférez un opérateur qui gère les sauvegardes continues (CloudNativePG avec un stockage objet, par exemple).
 

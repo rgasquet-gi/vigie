@@ -297,6 +297,7 @@ async fn check_totp(state: &AppState, user_id: uuid::Uuid, code: &str) -> AppRes
     let Some(secret) = row.get::<_, Option<String>>(0) else {
         return Ok(false);
     };
+    let secret = crate::crypto::open("users.totp_secret", &secret)?;
     let Some(step) = mfa::verify_step(&secret, code)? else {
         return Ok(false);
     };
@@ -555,13 +556,13 @@ async fn load_or_create_secret(state: &AppState, user: &CurrentUser) -> AppResul
         .query_one("SELECT totp_secret FROM users WHERE id = $1", &[&user.id])
         .await?;
     if let Some(secret) = row.get::<_, Option<String>>(0) {
-        return Ok(secret);
+        return Ok(crate::crypto::open("users.totp_secret", &secret)?);
     }
     let secret = mfa::generate_secret();
     client
         .execute(
             "UPDATE users SET totp_secret = $2 WHERE id = $1 AND totp_enabled = FALSE",
-            &[&user.id, &secret],
+            &[&user.id, &crate::crypto::seal("users.totp_secret", &secret)],
         )
         .await?;
     Ok(secret)

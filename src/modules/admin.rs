@@ -715,6 +715,7 @@ async fn sso_submit(
         return fail(e).await;
     }
     let auto_create = form.auto_create.as_deref() == Some("on");
+    let secret = crate::crypto::seal("tenant_sso.client_secret", &secret);
     let client = state.pool.get().await?;
     client
         .execute(

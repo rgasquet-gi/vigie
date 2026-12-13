@@ -82,6 +82,19 @@ spec:
                   name: {{ . }}
                   key: SMTP_URL
             {{- end }}
+            - name: SECRETS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.config.secretsKey.existingSecret | default (printf "%s-secrets-key" (include "vigie.fullname" .)) }}
+                  key: SECRETS_KEY
+            {{- with .Values.config.secretsKey.existingSecret }}
+            - name: SECRETS_KEY_PREVIOUS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . }}
+                  key: SECRETS_KEY_PREVIOUS
+                  optional: true
+            {{- end }}
             {{- with .Values.config.bootstrapTokenSecret }}
             - name: BOOTSTRAP_TOKEN
               valueFrom:
