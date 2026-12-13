@@ -147,6 +147,10 @@ impl CurrentUser {
             is_admin: self.is_admin(),
             is_manager: self.is_manager_or_admin(),
             is_reseller_admin: self.is_admin() && tenant.is_reseller,
+            formation: tenant.has_module("formation"),
+            simulations: tenant.has_module("simulations"),
+            toolkit: tenant.has_module("boite_a_outils"),
+            dashboard: tenant.has_module("tableau_de_bord"),
         }
     }
 }

@@ -19,12 +19,12 @@
       {% if let Some(u) = user %}
       <nav class="nav" aria-label="Navigation principale">
         <a href="/" {% block nav_home %}{% endblock %}>Accueil</a>
-        <a href="/training" {% block nav_training %}{% endblock %}>Formation</a>
-        <a href="/toolkit" {% block nav_toolkit %}{% endblock %}>Boîte à outils</a>
-        <a href="/progression" {% block nav_progression %}{% endblock %}>Progression</a>
+        {% if u.formation %}<a href="/training" {% block nav_training %}{% endblock %}>Formation</a>{% endif %}
+        {% if u.toolkit %}<a href="/toolkit" {% block nav_toolkit %}{% endblock %}>Boîte à outils</a>{% endif %}
+        {% if u.formation %}<a href="/progression" {% block nav_progression %}{% endblock %}>Progression</a>{% endif %}
         {% if u.is_manager %}
-        <a href="/phishing" {% block nav_phishing %}{% endblock %}>Simulations</a>
-        <a href="/dashboard" {% block nav_dashboard %}{% endblock %}>Tableau de bord</a>
+        {% if u.simulations %}<a href="/phishing" {% block nav_phishing %}{% endblock %}>Simulations</a>{% endif %}
+        {% if u.dashboard %}<a href="/dashboard" {% block nav_dashboard %}{% endblock %}>Tableau de bord</a>{% endif %}
         {% endif %}
         {% if u.is_admin %}<a href="/admin/users" {% block nav_admin %}{% endblock %}>Administration</a>{% endif %}
       </nav>

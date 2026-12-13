@@ -18,7 +18,8 @@ use crate::{
     error::AppResult,
     state::AppState,
     tenant::{
-        contrast_with_white, is_hex_color, is_valid_slug, normalize_host, Tenant, TENANT_COLS,
+        contrast_with_white, is_hex_color, is_valid_slug, normalize_host, Tenant, MODULES,
+        TENANT_COLS,
     },
     views::{Brand, UserView},
     AppError,
@@ -39,6 +40,8 @@ pub fn routes() -> Router<AppState> {
         .route("/admin/domains", post(domain_add))
         .route("/admin/domains/verify", post(domain_verify))
         .route("/admin/tenants", get(tenants_page).post(tenant_create))
+        .route("/admin/modules", post(modules_submit))
+        .route("/admin/tenants/:slug/modules", post(child_modules_submit))
 }
 
 const ROLES: [&str; 3] = ["admin", "manager", "learner"];
@@ -673,6 +676,7 @@ struct BrandingTpl {
     allow_external_logos: bool,
     support_email: String,
     domains: Vec<DomainRow>,
+    modules: Vec<ModuleToggle>,
     message: Option<String>,
     error: Option<String>,
 }
@@ -706,6 +710,7 @@ async fn branding_tpl(
         allow_external_logos: state.config.allow_external_logos,
         support_email: tenant.support_email.clone().unwrap_or_default(),
         domains,
+        modules: module_toggles(tenant),
         message,
         error,
     })
@@ -1018,6 +1023,144 @@ pub struct ChildTenant {
     pub slug: String,
     pub users: i64,
     pub domain: Option<DomainRow>,
+    pub modules: Vec<ModuleToggle>,
+}
+
+/// Un module et son état pour un espace.
+pub struct ModuleToggle {
+    pub code: &'static str,
+    pub label: &'static str,
+    pub description: &'static str,
+    pub licensed: bool,
+    pub enabled: bool,
+}
+
+pub fn module_toggles(tenant: &Tenant) -> Vec<ModuleToggle> {
+    MODULES
+        .iter()
+        .map(|(code, label, description, _)| ModuleToggle {
+            code,
+            label,
+            description,
+            licensed: tenant.licensed(code),
+            enabled: tenant.has_module(code),
+        })
+        .collect()
+}
+
+/// Codes de modules cochés dans un formulaire (champs `module=<code>`).
+fn checked_modules(body: &str) -> Vec<String> {
+    url_pairs(body)
+        .filter(|(k, _)| k == "module")
+        .map(|(_, v)| v)
+        .filter(|v| MODULES.iter().any(|(c, ..)| c == v))
+        .collect()
+}
+
+fn url_pairs(body: &str) -> impl Iterator<Item = (String, String)> + '_ {
+    body.split('&').filter_map(|pair| {
+        let (k, v) = pair.split_once('=')?;
+        let decode = |s: &str| {
+            let s = s.replace('+', " ");
+            let bytes = s.as_bytes();
+            let mut out = Vec::with_capacity(bytes.len());
+            let mut i = 0;
+            while i < bytes.len() {
+                if bytes[i] == b'%' && i + 2 < bytes.len() {
+                    if let Ok(b) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
+                        out.push(b);
+                        i += 3;
+                        continue;
+                    }
+                }
+                out.push(bytes[i]);
+                i += 1;
+            }
+            String::from_utf8_lossy(&out).into_owned()
+        };
+        Some((decode(k), decode(v)))
+    })
+}
+
+/// L'espace active ou désactive les modules ouverts par son offre.
+async fn modules_submit(
+    State(state): State<AppState>,
+    Extension(mut tenant): Extension<Tenant>,
+    user: CurrentUser,
+    body: String,
+) -> AppResult<BrandingTpl> {
+    require_admin(&user, &state)?;
+    let checked = checked_modules(&body);
+    let disabled: Vec<String> = MODULES
+        .iter()
+        .map(|(c, ..)| c.to_string())
+        .filter(|c| tenant.licensed(c) && !checked.contains(c))
+        .collect();
+    let client = state.pool.get().await?;
+    client
+        .execute(
+            "UPDATE tenants SET disabled_modules = $2 WHERE id = $1",
+            &[&tenant.id, &disabled],
+        )
+        .await?;
+    db::audit(
+        &state.pool,
+        tenant.id,
+        Some(user.id),
+        "admin.modules_updated",
+        serde_json::json!({ "disabled": disabled }),
+    )
+    .await;
+    tenant.disabled_modules = disabled;
+    branding_tpl(
+        &state,
+        &tenant,
+        &user,
+        Some("Modules mis à jour.".into()),
+        None,
+    )
+    .await
+}
+
+/// Le revendeur fixe les modules ouverts à un espace client (son offre).
+async fn child_modules_submit(
+    State(state): State<AppState>,
+    Extension(tenant): Extension<Tenant>,
+    user: CurrentUser,
+    Path(slug): Path<String>,
+    body: String,
+) -> AppResult<TenantsTpl> {
+    require_admin(&user, &state)?;
+    require_reseller(&tenant)?;
+    let checked = checked_modules(&body);
+    let licensed: Option<Vec<String>> = (checked.len() < MODULES.len()).then_some(checked);
+    let client = state.pool.get().await?;
+    let n = client
+        .execute(
+            "UPDATE tenants SET licensed_modules = $3 WHERE slug = $1 AND parent_id = $2",
+            &[&slug, &tenant.id, &licensed],
+        )
+        .await?;
+    if n == 0 {
+        return Err(AppError::NotFound);
+    }
+    db::audit(
+        &state.pool,
+        tenant.id,
+        Some(user.id),
+        "reseller.modules_licensed",
+        serde_json::json!({ "slug": slug, "modules": licensed }),
+    )
+    .await;
+    tenants_tpl(
+        &state,
+        &tenant,
+        &user,
+        Some(format!("Offre de « {slug} » mise à jour.")),
+        None,
+        None,
+    )
+    .await
 }
 
 #[derive(Template)]
@@ -1042,7 +1185,7 @@ async fn tenants_tpl(
     let client = state.pool.get().await?;
     let children = client
         .query(
-            "SELECT t.name, t.slug, d.domain, COALESCE(d.verified, FALSE) AS verified, d.verification_token, \
+            "SELECT t.name, t.slug, t.licensed_modules, d.domain, COALESCE(d.verified, FALSE) AS verified, d.verification_token, \
                     (SELECT count(*) FROM users u WHERE u.tenant_id = t.id) AS users \
              FROM tenants t \
              LEFT JOIN LATERAL (SELECT domain, verified, verification_token FROM tenant_domains \
@@ -1057,6 +1200,19 @@ async fn tenants_tpl(
             slug: r.get("slug"),
             users: r.get("users"),
             domain: r.get::<_, Option<String>>("domain").map(|_| DomainRow::from_row(r)),
+            modules: {
+                let licensed: Option<Vec<String>> = r.get("licensed_modules");
+                MODULES
+                    .iter()
+                    .map(|(code, label, description, _)| ModuleToggle {
+                        code,
+                        label,
+                        description,
+                        licensed: licensed.as_ref().map_or(true, |l| l.iter().any(|m| m == code)),
+                        enabled: true,
+                    })
+                    .collect()
+            },
         })
         .collect();
     Ok(TenantsTpl {

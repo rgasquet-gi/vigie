@@ -681,6 +681,8 @@ pub async fn send_due(state: &AppState, campaign: Option<Uuid>) -> AppResult<u32
                     tpl.subject, tpl.sender_name, tpl.body_html \
              FROM phishing_targets pt \
              JOIN phishing_campaigns c ON c.id = pt.campaign_id AND c.status = 'running' \
+             JOIN tenants te ON te.id = c.tenant_id \
+               AND module_active(te.licensed_modules, te.disabled_modules, 'simulations') \
              JOIN phishing_templates tpl ON tpl.id = c.template_id \
              JOIN users u ON u.id = pt.user_id AND u.is_active \
              WHERE pt.sent_at IS NULL AND (pt.send_after IS NULL OR pt.send_after <= now()) \
@@ -740,8 +742,10 @@ pub async fn run_scheduled(state: &AppState) -> AppResult<()> {
         let client = state.pool.get().await?;
         client
             .query(
-                "SELECT id FROM phishing_campaigns WHERE status = 'scheduled' AND scheduled_at <= now() \
-                 ORDER BY scheduled_at LIMIT 50",
+                "SELECT c.id FROM phishing_campaigns c JOIN tenants t ON t.id = c.tenant_id \
+                 WHERE c.status = 'scheduled' AND c.scheduled_at <= now() \
+                   AND module_active(t.licensed_modules, t.disabled_modules, 'simulations') \
+                 ORDER BY c.scheduled_at LIMIT 50",
                 &[],
             )
             .await?

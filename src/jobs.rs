@@ -65,6 +65,7 @@ async fn reminders(state: &AppState) -> anyhow::Result<()> {
                    AND a.assigned_at <= now() - make_interval(hours => $2) \
                    AND (a.last_reminder_at IS NULL OR a.last_reminder_at <= now() - make_interval(hours => $3)) \
                    AND course_visible(c.tenant_id, c.id, a.tenant_id) \
+                   AND module_active(t.licensed_modules, t.disabled_modules, 'formation') \
                  ORDER BY a.due_at LIMIT 200"
             ),
             &[&MAX_REMINDERS, &after, &every],

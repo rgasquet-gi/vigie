@@ -51,6 +51,11 @@ pub struct UserView {
     pub is_admin: bool,
     pub is_manager: bool,
     pub is_reseller_admin: bool,
+    /// Modules actifs de l'espace, pour la navigation.
+    pub formation: bool,
+    pub simulations: bool,
+    pub toolkit: bool,
+    pub dashboard: bool,
 }
 
 #[derive(Template)]
