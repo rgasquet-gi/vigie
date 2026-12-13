@@ -89,6 +89,10 @@ extensions: []
 #    healthPath: /health
 #    env: []                        # variables propres au satellite
 #    resources: {}
+#    persistence:                   # volume monté sur /data (DATA_DIR)
+#      enabled: true
+#      size: 1Gi
+#      storageClass: ""
 #    # Ou service existant (aucun Deployment créé) :
 #    # url: http://sms.autre-namespace.svc:8000
 #    # Secret partagé : vide = généré et conservé ; sinon Secret existant
