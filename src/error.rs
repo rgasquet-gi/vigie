@@ -40,6 +40,14 @@ impl IntoResponse for AppError {
                 "Aucun espace n'est configuré pour ce domaine.".to_string(),
             ),
             AppError::BadRequest(msg) => (StatusCode::BAD_REQUEST, msg),
+            AppError::Internal(ref err) if seat_limit_of(err).is_some() => (
+                StatusCode::CONFLICT,
+                format!(
+                    "Nombre maximal de comptes actifs atteint pour votre offre ({}). \
+                     Désactivez des comptes ou contactez votre fournisseur.",
+                    seat_limit_of(err).unwrap_or_default()
+                ),
+            ),
             AppError::Internal(err) => {
                 tracing::error!(error = ?err, "erreur interne");
                 (
@@ -57,6 +65,24 @@ impl IntoResponse for AppError {
             msg = html_escape(&message),
         );
         (status, Html(body)).into_response()
+    }
+}
+
+/// Plafond de sièges dépassé (déclencheur `users_check_seats`) : renvoie le plafond.
+pub fn seat_limit_of(err: &anyhow::Error) -> Option<String> {
+    err.chain().find_map(|e| {
+        let db = e.downcast_ref::<tokio_postgres::Error>()?.as_db_error()?;
+        (db.message() == "vigie:seat_limit").then(|| db.detail().unwrap_or_default().to_string())
+    })
+}
+
+impl AppError {
+    /// Plafond de sièges dépassé.
+    pub fn seat_limit(&self) -> Option<String> {
+        match self {
+            AppError::Internal(e) => seat_limit_of(e),
+            _ => None,
+        }
     }
 }
 

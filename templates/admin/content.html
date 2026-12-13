@@ -15,8 +15,9 @@
       <thead><tr><th scope="col">Module</th><th scope="col">Questions</th><th scope="col">Statut</th><th scope="col"><span class="skip">Actions</span></th></tr></thead>
       <tbody>{% for c in own_courses %}<tr>
         <th scope="row"><a href="/admin/content/courses/{{ c.id }}">{{ c.title }}</a></th><td>{{ c.questions }}</td>
-        <td>{% if c.published %}<span class="badge ok">publié</span>{% else %}<span class="badge">brouillon</span>{% endif %}</td>
+        <td>{% if c.published %}<span class="badge ok">publié</span>{% else %}<span class="badge">brouillon</span>{% endif %}{% if c.shared %} <span class="badge">partagé</span>{% endif %}</td>
         <td class="row-actions"><a href="/admin/content/courses/{{ c.id }}">Modifier</a>
+          {% if let Some(u) = user %}{% if u.is_reseller_admin %}<form method="post" action="/admin/content/courses/{{ c.id }}/share"><input type="hidden" name="shared" value="{% if c.shared %}0{% else %}1{% endif %}"><button class="link">{% if c.shared %}Ne plus partager{% else %}Partager avec mes clients{% endif %}</button></form>{% endif %}{% endif %}
           <details class="confirm"><summary class="link danger">Supprimer</summary><div class="confirm-box"><p class="small">La progression des collaborateurs sur ce module sera effacée.</p><form method="post" action="/admin/content/courses/{{ c.id }}/delete"><button class="btn ko">Supprimer définitivement</button></form></div></details></td>
       </tr>{% endfor %}</tbody>
     </table></div>
@@ -24,8 +25,8 @@
   </section>
 
   <section class="section" aria-labelledby="h-catalog">
-    <h2 id="h-catalog">Catalogue Vigie</h2>
-    <p class="small muted">Commun à tous les espaces. Dupliquez un module pour l'adapter ; masquez-le pour qu'il disparaisse de la formation de vos collaborateurs.</p>
+    <h2 id="h-catalog">Catalogue</h2>
+    <p class="small muted">Catalogue de Vigie et modules partagés par votre fournisseur. Dupliquez un module pour l'adapter ; masquez-le pour qu'il disparaisse de la formation de vos collaborateurs.</p>
     <div class="table-wrap"><table class="table">
       <thead><tr><th scope="col">Module</th><th scope="col">Questions</th><th scope="col">Visibilité</th><th scope="col"><span class="skip">Actions</span></th></tr></thead>
       <tbody>{% for c in catalog_courses %}<tr{% if c.hidden %} class="inactive"{% endif %}>
@@ -46,11 +47,12 @@
       <thead><tr><th scope="col">Vos modèles</th><th scope="col">Difficulté</th><th scope="col"><span class="skip">Actions</span></th></tr></thead>
       <tbody>{% for t in own_templates %}<tr><th scope="row"><a href="/admin/content/templates/{{ t.id }}">{{ t.name }}</a></th><td>{{ t.difficulty }}</td>
         <td class="row-actions"><a href="/admin/content/templates/{{ t.id }}">Modifier</a>
+          {% if let Some(u) = user %}{% if u.is_reseller_admin %}<form method="post" action="/admin/content/templates/{{ t.id }}/share"><input type="hidden" name="shared" value="{% if t.shared %}0{% else %}1{% endif %}"><button class="link">{% if t.shared %}Ne plus partager{% else %}Partager avec mes clients{% endif %}</button></form>{% endif %}{% endif %}
           <form method="post" action="/admin/content/templates/{{ t.id }}/delete"><button class="link danger">Supprimer</button></form></td></tr>{% endfor %}</tbody>
     </table></div>
     {% endif %}
     <div class="table-wrap"><table class="table">
-      <thead><tr><th scope="col">Catalogue Vigie</th><th scope="col">Difficulté</th><th scope="col"><span class="skip">Actions</span></th></tr></thead>
+      <thead><tr><th scope="col">Catalogue</th><th scope="col">Difficulté</th><th scope="col"><span class="skip">Actions</span></th></tr></thead>
       <tbody>{% for t in catalog_templates %}<tr><th scope="row">{{ t.name }}</th><td>{{ t.difficulty }}</td>
         <td><form method="post" action="/admin/content/templates/{{ t.id }}/duplicate"><button class="link">Dupliquer</button></form></td></tr>{% endfor %}</tbody>
     </table></div>

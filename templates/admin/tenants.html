@@ -4,7 +4,7 @@
 {% block content %}
 <div class="page">
   {% let section = "tenants" %}{% include "partials/admin_nav.html" %}
-  <h1>Espaces clients</h1>
+  <div class="page-head"><h1>Espaces clients</h1><div class="row-actions"><a class="btn ghost" href="/admin/tenants/overview">Vue d'ensemble</a></div></div>
   {% if let Some(m) = message %}<div class="alert success" role="status">{{ m }}</div>{% endif %}
   {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
   {% if let Some(c) = created %}{% if let Some(l) = c.link %}
@@ -32,7 +32,7 @@
       {% else %}
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th scope="col">Client</th><th scope="col">Domaine</th><th scope="col" class="num">Utilisateurs</th><th scope="col">Modules</th></tr></thead>
+          <thead><tr><th scope="col">Client</th><th scope="col">Domaine</th><th scope="col" class="num">Comptes actifs</th><th scope="col">Offre</th></tr></thead>
           <tbody>
           {% for c in children %}
           <tr>
@@ -46,11 +46,15 @@
                 {% endif %}
               {% endif %}
             </td>
-            <td class="num">{{ c.users }}</td>
+            <td class="num">{{ c.users }}{% if let Some(s) = c.seats %} / {{ s }}{% endif %}</td>
             <td>
               <details><summary class="link">Offre</summary>
                 <form method="post" action="/admin/tenants/{{ c.slug }}/modules" class="form small">
                   {% for m in c.modules %}<label class="check"><input type="checkbox" name="module" value="{{ m.code }}"{% if m.licensed %} checked{% endif %}> {{ m.label }}</label>{% endfor %}
+                  <button class="btn ghost">Enregistrer</button>
+                </form>
+                <form method="post" action="/admin/tenants/{{ c.slug }}/seats" class="form small">
+                  <label>Sièges (comptes actifs au plus) <input name="seats" inputmode="numeric" value="{% if let Some(s) = c.seats %}{{ s }}{% endif %}" placeholder="illimité"></label>
                   <button class="btn ghost">Enregistrer</button>
                 </form>
               </details>

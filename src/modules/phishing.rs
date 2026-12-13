@@ -227,7 +227,7 @@ async fn new_tpl(
     let templates = client
         .query(
             "SELECT id, name, subject, difficulty FROM phishing_templates \
-             WHERE tenant_id IS NULL OR tenant_id = $1 ORDER BY name",
+             WHERE tenant_id = $1 OR catalog_visible(tenant_id, shared, $1) ORDER BY name",
             &[&tenant.id],
         )
         .await?
@@ -299,7 +299,7 @@ async fn new_submit(
     let tx = client.transaction().await?;
     let visible = tx
         .query_opt(
-            "SELECT 1 FROM phishing_templates WHERE id = $1 AND (tenant_id IS NULL OR tenant_id = $2)",
+            "SELECT 1 FROM phishing_templates WHERE id = $1 AND (tenant_id = $2 OR catalog_visible(tenant_id, shared, $2))",
             &[&form.template_id, &tenant.id],
         )
         .await?
@@ -661,7 +661,7 @@ async fn schedule_next(client: &deadpool_postgres::Object, id: Uuid, months: i32
                       to_char(COALESCE(c.scheduled_at, now()) + make_interval(months => $2), 'MM/YYYY') || ')', \
                     CASE WHEN c.rotate_templates THEN COALESCE( \
                         (SELECT t.id FROM phishing_templates t JOIN phishing_templates cur ON cur.id = c.template_id \
-                         WHERE (t.tenant_id IS NULL OR t.tenant_id = c.tenant_id) AND t.difficulty = cur.difficulty \
+                         WHERE (t.tenant_id = c.tenant_id OR catalog_visible(t.tenant_id, t.shared, c.tenant_id)) AND t.difficulty = cur.difficulty \
                            AND t.id <> c.template_id ORDER BY random() LIMIT 1), c.template_id) \
                          ELSE c.template_id END, \
                     'scheduled', c.created_by, COALESCE(c.scheduled_at, now()) + make_interval(months => $2), \

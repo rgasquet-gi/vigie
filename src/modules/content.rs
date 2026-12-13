@@ -62,6 +62,8 @@ pub fn routes() -> Router<AppState> {
             get(template_edit).post(template_save),
         )
         .route("/admin/content/templates/:id/delete", post(template_delete))
+        .route("/admin/content/courses/:id/share", post(share_course))
+        .route("/admin/content/templates/:id/share", post(share_template))
         .route(
             "/admin/content/templates/:id/duplicate",
             post(template_duplicate),
@@ -80,12 +82,15 @@ pub struct CourseRow {
     pub questions: i64,
     pub published: bool,
     pub hidden: bool,
+    /// Partagé par un revendeur avec ses espaces clients.
+    pub shared: bool,
 }
 
 pub struct TemplateRow {
     pub id: String,
     pub name: String,
     pub difficulty: String,
+    pub shared: bool,
 }
 
 #[derive(Template)]
@@ -109,10 +114,10 @@ async fn index_tpl(
     let client = state.pool.get().await?;
     let courses = client
         .query(
-            "SELECT c.id, c.title, c.published, (c.tenant_id IS NULL) AS catalog, \
+            "SELECT c.id, c.title, c.published, c.shared, (c.tenant_id IS DISTINCT FROM $1) AS catalog, \
                     (SELECT count(*) FROM quiz_questions q WHERE q.course_id = c.id) AS questions, \
                     EXISTS (SELECT 1 FROM tenant_hidden_courses h WHERE h.tenant_id = $1 AND h.course_id = c.id) AS hidden \
-             FROM courses c WHERE c.tenant_id IS NULL OR c.tenant_id = $1 \
+             FROM courses c WHERE c.tenant_id = $1 OR catalog_visible(c.tenant_id, c.shared, $1) \
              ORDER BY c.position, c.title",
             &[&tenant.id],
         )
@@ -125,6 +130,7 @@ async fn index_tpl(
             questions: r.get("questions"),
             published: r.get("published"),
             hidden: r.get("hidden"),
+            shared: r.get("shared"),
         };
         if r.get("catalog") {
             catalog_courses.push(row);
@@ -134,8 +140,8 @@ async fn index_tpl(
     }
     let templates = client
         .query(
-            "SELECT id, name, difficulty, (tenant_id IS NULL) AS catalog FROM phishing_templates \
-             WHERE tenant_id IS NULL OR tenant_id = $1 ORDER BY name",
+            "SELECT id, name, difficulty, shared, (tenant_id IS DISTINCT FROM $1) AS catalog FROM phishing_templates \
+             WHERE tenant_id = $1 OR catalog_visible(tenant_id, shared, $1) ORDER BY name",
             &[&tenant.id],
         )
         .await?;
@@ -145,6 +151,7 @@ async fn index_tpl(
             id: r.get::<_, Uuid>("id").to_string(),
             name: r.get("name"),
             difficulty: r.get("difficulty"),
+            shared: r.get("shared"),
         };
         if r.get("catalog") {
             catalog_templates.push(row);
@@ -526,6 +533,74 @@ async fn course_delete(
 }
 
 /// Copie un module du catalogue dans l'espace, non publié, avec son quiz.
+#[derive(Deserialize)]
+struct ShareForm {
+    shared: String,
+}
+
+/// Un revendeur partage (ou non) un de ses modules ou modèles avec ses clients.
+async fn share_course(
+    state: State<AppState>,
+    tenant: Extension<Tenant>,
+    user: CurrentUser,
+    Path(id): Path<String>,
+    form: Form<ShareForm>,
+) -> AppResult<Response> {
+    share(state, tenant, user, "courses", id, form).await
+}
+
+async fn share_template(
+    state: State<AppState>,
+    tenant: Extension<Tenant>,
+    user: CurrentUser,
+    Path(id): Path<String>,
+    form: Form<ShareForm>,
+) -> AppResult<Response> {
+    share(state, tenant, user, "templates", id, form).await
+}
+
+async fn share(
+    State(state): State<AppState>,
+    Extension(tenant): Extension<Tenant>,
+    user: CurrentUser,
+    kind: &str,
+    id: String,
+    Form(form): Form<ShareForm>,
+) -> AppResult<Response> {
+    require_admin(&user, &state)?;
+    if !tenant.is_reseller {
+        return Err(AppError::Forbidden);
+    }
+    let table = match kind {
+        "courses" => "courses",
+        "templates" => "phishing_templates",
+        _ => return Err(AppError::NotFound),
+    };
+    let id = parse_id(&id)?;
+    let shared = form.shared == "1";
+    let n = state
+        .pool
+        .get()
+        .await?
+        .execute(
+            &format!("UPDATE {table} SET shared = $3 WHERE id = $1 AND tenant_id = $2"),
+            &[&id, &tenant.id, &shared],
+        )
+        .await?;
+    if n == 0 {
+        return Err(AppError::NotFound);
+    }
+    db::audit(
+        &state.pool,
+        tenant.id,
+        Some(user.id),
+        "content.shared",
+        serde_json::json!({ "kind": kind, "id": id, "shared": shared }),
+    )
+    .await;
+    Ok(Redirect::to("/admin/content").into_response())
+}
+
 async fn course_duplicate(
     State(state): State<AppState>,
     Extension(tenant): Extension<Tenant>,
@@ -540,7 +615,7 @@ async fn course_duplicate(
         .query_opt(
             "INSERT INTO courses (tenant_id, title, summary, content_html, duration_minutes, position, published) \
              SELECT $2, title || ' (copie)', summary, content_html, duration_minutes, position, FALSE \
-             FROM courses WHERE id = $1 AND tenant_id IS NULL RETURNING id",
+             FROM courses WHERE id = $1 AND catalog_visible(tenant_id, shared, $2) RETURNING id",
             &[&id, &tenant.id],
         )
         .await?
@@ -581,8 +656,8 @@ async fn course_visibility(
     let client = state.pool.get().await?;
     let catalog = client
         .query_opt(
-            "SELECT 1 FROM courses WHERE id = $1 AND tenant_id IS NULL",
-            &[&id],
+            "SELECT 1 FROM courses WHERE id = $1 AND catalog_visible(tenant_id, shared, $2)",
+            &[&id, &tenant.id],
         )
         .await?
         .is_some();
@@ -934,7 +1009,7 @@ async fn template_duplicate(
         .query_opt(
             "INSERT INTO phishing_templates (tenant_id, name, subject, sender_name, difficulty, body_html, learning_course_id) \
              SELECT $2, name || ' (copie)', subject, sender_name, difficulty, body_html, learning_course_id \
-             FROM phishing_templates WHERE id = $1 AND tenant_id IS NULL RETURNING id",
+             FROM phishing_templates WHERE id = $1 AND catalog_visible(tenant_id, shared, $2) RETURNING id",
             &[&id, &tenant.id],
         )
         .await?

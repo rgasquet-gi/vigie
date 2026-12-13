@@ -14,6 +14,7 @@ pub mod phishing;
 pub mod privacy;
 pub mod qr;
 pub mod reports;
+pub mod reseller;
 pub mod scim;
 pub mod toolkit;
 pub mod training;

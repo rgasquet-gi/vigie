@@ -33,6 +33,12 @@
       {% if let Some(d) = report_delay %}<div class="kpi"><strong>{{ d }}</strong>délai moyen de signalement</div>{% endif %}
     </div>
   </section>
+  {% if let Some(b) = benchmark %}
+  <section class="panel section" aria-labelledby="h-bench">
+    <h2 id="h-bench">Repère anonyme</h2>
+    <p>Médiane de {{ b.peers }} autres organisations accompagnées par votre fournisseur : formation complétée <strong>{{ b.completion }}</strong>, taux de clic <strong>{{ b.click }}</strong>, risque <strong>{{ b.risk }}</strong> sur 100. Aucune organisation n'y est identifiable.</p>
+  </section>
+  {% endif %}
   {% endif %}
 
   <section class="section" aria-labelledby="h-depts">

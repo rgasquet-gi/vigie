@@ -94,6 +94,8 @@ jobs:
         run: BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" scripts/media-test.sh
       - name: Modules activables
         run: BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" scripts/modules-test.sh
+      - name: Revendeurs (vue d'ensemble, sièges, repère, bibliothèque)
+        run: BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" scripts/reseller-test.sh
       - name: Bouton « Signaler » et délai de signalement
         run: BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" scripts/report-test.sh
       - name: API, webhooks et export syslog
