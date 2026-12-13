@@ -40,6 +40,15 @@ Informez vos collaborateurs, en amont, que de tels exercices peuvent avoir lieu,
 
 Les événements ne sont enregistrés que pendant que la campagne est **en cours**.
 
+## Lancer, étaler, planifier
+
+Une campagne est créée en **brouillon** : relisez le message, puis choisissez sur sa page :
+
+- **Lancer maintenant**, avec un **étalement** facultatif (4 heures à 3 jours) : chaque message part à une heure tirée au hasard dans la fenêtre, ce qui évite que les collègues se préviennent entre eux ;
+- **Planifier** : date et heure de lancement (fuseau `DEFAULT_TIMEZONE`, Europe/Paris par défaut), étalement, et **répétition** facultative tous les 1, 3, 6 ou 12 mois. Chaque occurrence vise le même service, avec la liste des personnes actives au moment de son lancement ; cochez **Changer de modèle** pour tirer à chaque fois un autre modèle de même difficulté.
+
+Une campagne planifiée peut être lancée plus tôt ou remise en brouillon (**Annuler la planification**). Les lancements et les envois étalés sont assurés par la tâche de fond (toutes les minutes par défaut, `JOBS_INTERVAL_SECONDS`) ; avec plusieurs réplicas, une seule instance s'en charge.
+
 ## Envoi
 
 Les e-mails partent par le relais SMTP de l'instance (`MAIL_MODE=smtp`), au nom de l'espace. En `MAIL_MODE=log`, ils sont seulement journalisés. Si un envoi échoue en cours de campagne, relancez-la : seules les personnes qui n'ont rien reçu sont visées. Voir [Configuration](../demarrer/configuration.md#envoi-des-e-mails).

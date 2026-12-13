@@ -13,11 +13,11 @@ Vigie avance par versions. Chaque élément livré est testé en CI (tests de fu
 - [x] **Parcours assignés** par module et par service, avec échéance, suivi et **relances** par e-mail (tâche de fond verrouillée).
 - [x] **Formation juste à temps** : un clic sur une simulation assigne aussitôt le module associé au modèle.
 - [x] **Rapport de conformité NIS 2 / ISO 27001** en PDF : synthèse, services, tendances, campagnes, parcours, correspondance avec les référentiels, empreinte au journal d'audit.
+- [x] **Campagnes planifiées**, étalées dans le temps et récurrentes (avec rotation des modèles).
 - [x] **Éditeur de contenus** : modules (Markdown sûr, quiz au format texte) et modèles de simulation propres à chaque espace ; duplication et masquage du catalogue.
 
 ## Contenus et pilotage
 
-- [ ] **Campagnes planifiées**, récurrentes et étalées dans le temps.
 - [ ] **Simulations multicanal** : affiches QR à imprimer (quishing), SMS (smishing, module satellite).
 - [ ] **Certificats** de fin de parcours et **saisons** de défis.
 - [ ] Vidéos et contenus multimédias, import SCORM.

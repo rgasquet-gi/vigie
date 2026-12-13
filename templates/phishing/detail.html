@@ -17,20 +17,41 @@
   {% endif %}
 
   {% if let Some(u) = user %}{% if u.is_admin %}
-    {% if status == "draft" %}
-    <section class="panel section-tight" aria-labelledby="h-launch">
-      <h2 id="h-launch">Prête à partir</h2>
-      <p>{{ targets.len() }} e-mail(s) seront envoyés. Chaque clic mène à la page pédagogique, qui ne contient aucun formulaire.</p>
+    {% if status == "draft" || status == "scheduled" %}
+    {% if let Some(at) = scheduled %}
+    <div class="alert info" role="status">
+      <p><strong>Lancement planifié le {{ at }}</strong> ({{ timezone }}){% if spread_hours > 0 %}, envois répartis sur {{ spread_hours }} heure(s){% endif %}.{% if let Some(r) = recurrence %} Récurrence : {{ r }}.{% endif %}</p>
+      <form method="post" action="/phishing/{{ id }}/unschedule"><button class="link">Annuler la planification</button></form>
+    </div>
+    {% endif %}
+    <div class="row">
+    <section class="panel section-tight grow-1" aria-labelledby="h-launch">
+      <h2 id="h-launch">Lancer maintenant</h2>
+      <p>{{ targets.len() }} e-mail(s). Chaque clic mène à la page pédagogique, qui ne contient aucun formulaire.</p>
       <details class="confirm">
         <summary class="btn">Lancer la campagne</summary>
         <div class="confirm-box">
-          <p><strong>Lancer maintenant ? Les e-mails partent immédiatement et le lancement est journalisé.</strong></p>
-          <form method="post" action="/phishing/{{ id }}/launch" class="actions">
-            <button class="btn">Lancer les {{ targets.len() }} envois</button>
+          <form method="post" action="/phishing/{{ id }}/launch" class="form">
+            <label>Étaler les envois sur <span class="hint">0 : tout part immédiatement. Un envoi étalé évite que les collègues se préviennent entre eux.</span>
+              <select name="spread_hours"><option value="0">0 heure</option><option value="4">4 heures</option><option value="8">8 heures</option><option value="24">24 heures</option><option value="72">3 jours</option></select></label>
+            <div class="actions"><button class="btn">Confirmer le lancement</button></div>
           </form>
         </div>
       </details>
     </section>
+    <section class="panel section-tight grow-1" aria-labelledby="h-schedule">
+      <h2 id="h-schedule">Planifier</h2>
+      <form method="post" action="/phishing/{{ id }}/schedule" class="form">
+        <label>Date et heure <span class="hint">Fuseau {{ timezone }}.</span><input type="datetime-local" name="at" required></label>
+        <label>Étaler les envois sur
+          <select name="spread_hours"><option value="0">0 heure</option><option value="4">4 heures</option><option value="8" selected>8 heures</option><option value="24">24 heures</option><option value="72">3 jours</option></select></label>
+        <label>Répéter
+          <select name="recurrence_months"><option value="">Non</option><option value="1">Tous les mois</option><option value="3">Tous les 3 mois</option><option value="6">Tous les 6 mois</option><option value="12">Tous les ans</option></select></label>
+        <label class="check"><input type="checkbox" name="rotate_templates" value="on"> Changer de modèle (même difficulté) à chaque occurrence</label>
+        <div class="actions"><button class="btn ghost">Planifier</button></div>
+      </form>
+    </section>
+    </div>
     {% else if status == "running" %}
     <form method="post" action="/phishing/{{ id }}/complete" class="actions">
       <button class="btn ghost">Clôturer la campagne</button>

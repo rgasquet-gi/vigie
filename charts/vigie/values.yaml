@@ -52,6 +52,8 @@ config:
   reminders:
     afterHours: 48
     everyHours: 72
+  # Fuseau des dates de planification des campagnes.
+  timezone: Europe/Paris
   logLevel: "vigie=info,tower_http=info"
   # Derrière un Ingress ou une Route, l'adresse du client est lue dans
   # X-Forwarded-For (limitation des tentatives de connexion par adresse).

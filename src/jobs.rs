@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Tâches de fond : relances des modules assignés.
+//! Tâches de fond : campagnes planifiées et envois étalés, relances des
+//! modules assignés.
 //!
 //! Chaque réplique lance la boucle ; un verrou consultatif PostgreSQL garantit
 //! qu'une seule à la fois traite un tour (pas de relance en double quand le
@@ -37,7 +38,10 @@ pub async fn run_once(state: &AppState) -> anyhow::Result<()> {
     if !locked {
         return Ok(());
     }
-    let result = reminders(state).await;
+    let campaigns = crate::modules::phishing::run_scheduled(state)
+        .await
+        .map_err(|e| anyhow::anyhow!("campagnes : {e:?}"));
+    let result = reminders(state).await.and(campaigns);
     client
         .execute("SELECT pg_advisory_unlock($1)", &[&JOBS_LOCK])
         .await?;

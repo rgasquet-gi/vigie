@@ -115,6 +115,7 @@ legend { font-weight: 700; padding: 0; margin-bottom: .5rem; }
 .alert.success { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok); }
 .alert.warn { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn); }
 .alert.error { background: var(--ko-bg); border-color: var(--ko-line); color: var(--ko); }
+.alert.info { background: #EFEDFB; border-color: #CCC9E3; color: var(--ink); }
 .alert > :last-child { margin-bottom: 0; }
 
 .badge { display: inline-block; font-size: .9rem; font-weight: 700; padding: .2rem .6rem; background: #EFEEF7; color: var(--ink-2); white-space: nowrap; }
