@@ -16,6 +16,7 @@ Créez un **jeton** (lecture seule, ou lecture et écriture), puis appelez l'API
 | `GET /api/v1/stats` | Indicateurs par service (comme le tableau de bord) |
 | `GET /api/v1/events?after=<id>&type=` | Événements, par ordre croissant ; reprenez à `next_after` |
 | `POST /api/v1/assignments` | Assigner un module (jeton d'écriture) |
+| `POST /api/v1/external-completions` | Déclarer une formation suivie ailleurs (voir [Modules SCORM](scorm.md#formations-externes-dans-vigie)) |
 
 ```bash
 curl -s -H "Authorization: Bearer $JETON" https://securite.acme.fr/api/v1/stats

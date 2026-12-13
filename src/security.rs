@@ -30,16 +30,21 @@ const CSP_EXTERNAL_LOGOS: &str = "default-src 'none'; script-src 'self'; style-s
                    font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; \
                    base-uri 'none'; manifest-src 'self'; media-src 'self'";
 
+/// Politique de sécurité du contenu par défaut de l'instance.
+pub fn base_csp(config: &crate::config::Config) -> &'static str {
+    if config.allow_external_logos {
+        CSP_EXTERNAL_LOGOS
+    } else {
+        CSP
+    }
+}
+
 pub async fn security_headers(State(state): State<AppState>, req: Request, next: Next) -> Response {
     let mut res = next.run(req).await;
     let h = res.headers_mut();
     // Une réponse qui fixe sa propre politique (logo SVG en « sandbox ») la garde.
     if !h.contains_key(header::CONTENT_SECURITY_POLICY) {
-        let csp = if state.config.allow_external_logos {
-            CSP_EXTERNAL_LOGOS
-        } else {
-            CSP
-        };
+        let csp = base_csp(&state.config);
         h.insert(
             header::CONTENT_SECURITY_POLICY,
             HeaderValue::from_static(csp),

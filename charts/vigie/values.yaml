@@ -99,6 +99,12 @@ extensions: []
 #      enabled: true
 #      size: 1Gi
 #      storageClass: ""
+#    frameOrigins: []               # origines affichables en cadre (contenu isolé)
+#    maxBodyMb: 2                   # taille maximale des envois relayés
+#    public:                        # origine publique propre (ex. contenu SCORM)
+#      port: 8001                   # port du conteneur (variables PUBLIC_PORT, PUBLIC_URL)
+#      host: scorm.example.com      # exposé par l'Ingress ou la Route du chart
+#      tlsSecret: ""
 #    # Ou service existant (aucun Deployment créé) :
 #    # url: http://sms.autre-namespace.svc:8000
 #    # Secret partagé : vide = généré et conservé ; sinon Secret existant

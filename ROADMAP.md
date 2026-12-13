@@ -30,7 +30,7 @@ Le cœur reste un binaire unique avec PostgreSQL. Les fonctions optionnelles s'y
 - [x] **Modules activables par espace** (formation, simulations, boîte à outils, tableau de bord) et **offre** fixée par le revendeur pour chaque client.
 - [x] **Contrat d'extension** pour les modules externes, dans n'importe quel langage : déclaration (menus, rôles, événements), passerelle `/m/<module>` transmettant l'identité dans un jeton signé, événements par webhooks signés (file en base), accès à l'API par signature.
 - [x] **Déploiement Helm** des modules satellites (valeur `extensions` : Deployment, Service et secret partagé).
-- [ ] **Import SCORM** (module satellite) : un paquet SCORM exécute son propre JavaScript ; il doit tourner sur un domaine dédié, isolé de l'application, et dialoguer avec elle par messages.
+- [x] **Import SCORM** (module satellite) : paquets 1.2 et 2004 servis sur un domaine dédié, isolé de l'application, résultats transmis par messages et déclarés comme formations externes.
 
 ## Intégrations
 
