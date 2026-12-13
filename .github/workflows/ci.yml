@@ -111,6 +111,19 @@ jobs:
             ./target/debug/vigie >> vigie.log 2>&1 &
           for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
           BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" SAT=http://127.0.0.1:9200 scripts/satellites-test.sh
+      - name: Satellite « Simulations SMS »
+        run: |
+          python3 -m py_compile satellites/sms/app.py
+          export EXTENSION_SECRET_SMS=$(openssl rand -hex 24)
+          mkdir -p smsdata
+          pkill -f satellite-mock || true
+          VIGIE_URL=http://localhost:8080 VIGIE_EXTENSION_SECRET=$EXTENSION_SECRET_SMS PORT=9300 DATA_DIR=smsdata \
+            SMS_OUTBOX=smsdata/outbox SMS_RATE=50 python3 satellites/sms/app.py > sms.log 2>&1 &
+          pkill -f target/debug/vigie; sleep 1
+          EXTENSIONS='[{"slug":"sms","name":"Simulations SMS","url":"http://127.0.0.1:9300","menu":"SMS","roles":["admin","manager"],"events":[]}]' \
+            ./target/debug/vigie >> vigie.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
+          BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" OUTBOX=smsdata/outbox scripts/sms-test.sh
       - if: failure()
         run: cat vigie.log
 
@@ -295,6 +308,23 @@ jobs:
           docker run --rm vigie:ci > out.txt 2>&1 || true
           cat out.txt
           grep -q DATABASE_URL out.txt
+      - name: Image du satellite SMS
+        run: |
+          docker build -t vigie-sms:ci satellites/sms
+          test "$(docker image inspect vigie-sms:ci --format '{{.Config.User}}')" = "65532:65532"
+          # Sans secret, le satellite refuse de démarrer.
+          ! docker run --rm vigie-sms:ci
+          docker run -d --name sms -e VIGIE_EXTENSION_SECRET=$(openssl rand -hex 24) -e DATA_DIR=/tmp -p 9301:8000 vigie-sms:ci
+          for i in $(seq 1 20); do curl -sf localhost:9301/health && break; sleep 1; done
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:9301/)" = 401
+          docker rm -f sms
+      - name: Vulnérabilités de l'image du satellite SMS (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: vigie-sms:ci
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
       - name: Vulnérabilités de l'image (Trivy)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:

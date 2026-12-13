@@ -21,7 +21,7 @@ Vigie avance par versions. Chaque élément livré est testé en CI (tests de fu
 
 ## Contenus et pilotage
 
-- [ ] **Simulations par SMS** (smishing), en module satellite.
+- [x] **Simulations par SMS** (smishing), premier module satellite : Twilio ou Brevo, formation juste à temps au clic.
 
 ## Architecture modulaire : un cœur et des modules satellites
 

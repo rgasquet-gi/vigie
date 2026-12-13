@@ -35,6 +35,11 @@ metadata:
 spec:
   replicas: {{ .replicaCount | default 1 }}
   revisionHistoryLimit: 5
+  {{- if and .persistence .persistence.enabled }}
+  # Volume ReadWriteOnce : l'ancienne réplique s'arrête avant la nouvelle.
+  strategy:
+    type: Recreate
+  {{- end }}
   selector:
     matchLabels:
       {{- include "vigie.baseSelectorLabels" $ | nindent 6 }}
@@ -56,6 +61,7 @@ spec:
         {{- if not $openshift }}
         runAsUser: {{ .uid | default $.Values.uid }}
         runAsGroup: 0
+        fsGroup: 0
         {{- end }}
       containers:
         - name: {{ .slug }}
@@ -70,6 +76,8 @@ spec:
           env:
             - name: PORT
               value: {{ .port | default 8000 | quote }}
+            - name: DATA_DIR
+              value: /data
             - name: VIGIE_EXTENSION_SLUG
               value: {{ .slug | quote }}
             # Adresse interne de Vigie, pour l'API.
@@ -98,9 +106,40 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            - name: data
+              mountPath: /data
       volumes:
         - name: tmp
           emptyDir: {}
+        - name: data
+          {{- if and .persistence .persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "vigie.extension.fullname" $ctx }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+{{- if and .persistence .persistence.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "vigie.extension.fullname" $ctx }}
+  labels:
+    {{- include "vigie.commonLabels" $ | nindent 4 }}
+    {{- include "vigie.baseSelectorLabels" $ | nindent 4 }}
+    app.kubernetes.io/component: ext-{{ .slug }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .persistence.size | default "1Gi" }}
+  {{- with .persistence.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+{{- end }}
 ---
 apiVersion: v1
 kind: Service
