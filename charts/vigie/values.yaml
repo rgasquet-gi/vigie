@@ -36,7 +36,13 @@ config:
   strictTenantDomains: false
   requireMfaForPrivileged: true
   sessionTtlHours: 12
+  # "log" : e-mails journalisés, pas envoyés (évaluation).
+  # "smtp" : envoi par le relais de smtpUrlSecret (STARTTLS exigé par défaut).
   mailMode: log
+  # Adresse d'expédition ; le nom affiché est celui de l'espace.
+  mailFrom: "securite@exemple.fr"
+  # Secret existant contenant SMTP_URL, ex. smtp://utilisateur:secret@relais:587
+  smtpUrlSecret: ""
   logLevel: "vigie=info,tower_http=info"
   # Derrière un Ingress ou une Route, l'adresse du client est lue dans
   # X-Forwarded-For (limitation des tentatives de connexion par adresse).

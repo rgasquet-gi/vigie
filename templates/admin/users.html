@@ -13,16 +13,18 @@
   {% if let Some(m) = message %}<div class="alert success" role="status">{{ m }}</div>{% endif %}
   {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
 
-  {% if !created.is_empty() %}
+  {% if !created.is_empty() && !delivers %}
   <div class="alert warn">
-    <p><strong>Mots de passe temporaires.</strong> Ils ne seront plus affichés : transmettez-les par un canal sûr.</p>
+    <p><strong>Liens d'activation à transmettre.</strong> Les e-mails ne partent pas sur cette instance (<code>MAIL_MODE=log</code>) : envoyez ces liens personnels par un canal sûr. Chacun reste valable 7 jours.</p>
     <div class="table-wrap">
       <table class="table">
-        <thead><tr><th scope="col">Adresse e-mail</th><th scope="col">Mot de passe temporaire</th></tr></thead>
-        <tbody>{% for c in created %}<tr><th scope="row">{{ c.email }}</th><td><code>{{ c.temporary_password }}</code></td></tr>{% endfor %}</tbody>
+        <thead><tr><th scope="col">Adresse e-mail</th><th scope="col">Lien d'activation</th></tr></thead>
+        <tbody>{% for c in created %}<tr><th scope="row">{{ c.email }}</th><td>{% if let Some(l) = c.link %}<code class="break">{{ l }}</code>{% endif %}</td></tr>{% endfor %}</tbody>
       </table>
     </div>
   </div>
+  {% else if !created.is_empty() && created.len() > 1 %}
+  <div class="alert success" role="status">{{ created.len() }} invitations envoyées.</div>
   {% endif %}
 
   <div class="row">
@@ -42,7 +44,7 @@
     </form>
     <form method="post" action="/admin/users/import" class="panel form grow-1">
       <h2>Importer un fichier CSV</h2>
-      <p class="small muted">Une ligne par personne : <code>email;nom;service;rôle</code>. Rôle : <code>learner</code> (par défaut), <code>manager</code> ou <code>admin</code>. Les comptes existants sont mis à jour.</p>
+      <p class="small muted">Chaque nouvelle personne reçoit une invitation par e-mail pour choisir son mot de passe. Une ligne par personne : <code>email;nom;service;rôle</code>. Rôle : <code>learner</code> (par défaut), <code>manager</code> ou <code>admin</code>. Les comptes existants sont mis à jour.</p>
       <label>Contenu du fichier
         <textarea name="csv" placeholder="email;nom;service;role&#10;alice.martin@exemple.fr;Alice Martin;Finance;learner"></textarea>
       </label>
@@ -60,8 +62,8 @@
         <tr{% if !u.active %} class="inactive"{% endif %}>
           <th scope="row">{{ u.name }}</th><td>{{ u.email }}</td><td>{{ u.department }}</td><td>{{ u.role }}</td>
           <td>{% if u.mfa %}<span class="badge ok">active</span>{% else %}<span class="badge">non</span>{% endif %}</td>
-          <td>{% if u.active %}Actif{% else %}Désactivé{% endif %}</td>
-          <td>{% if u.active %}<form method="post" action="/admin/users/{{ u.id }}/deactivate"><button class="link danger">Désactiver</button></form>{% endif %}</td>
+          <td>{% if !u.active %}Désactivé{% else if u.pending %}<span class="badge warn">invité</span>{% else %}Actif{% endif %}</td>
+          <td class="row-actions">{% if u.active %}{% if u.pending %}<form method="post" action="/admin/users/{{ u.id }}/invite"><button class="link">Renvoyer l'invitation</button></form>{% endif %}<form method="post" action="/admin/users/{{ u.id }}/deactivate"><button class="link danger">Désactiver</button></form>{% endif %}</td>
         </tr>
         {% endfor %}
         </tbody>

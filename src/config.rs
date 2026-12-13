@@ -21,8 +21,13 @@ pub struct Config {
     pub require_mfa_for_privileged: bool,
     pub session_ttl_hours: i64,
     pub static_dir: String,
-    /// `log` (par défaut) : les e-mails sont journalisés, pas envoyés.
+    /// `log` (par défaut) : les e-mails sont journalisés, pas envoyés ;
+    /// `smtp` : envoyés par le relais `smtp_url`.
     pub mail_mode: String,
+    /// Relais SMTP, ex. `smtp://utilisateur:secret@relais:587`.
+    pub smtp_url: Option<String>,
+    /// Adresse d'expédition des e-mails (le nom affiché est celui de l'espace).
+    pub mail_from: String,
     /// Jeton exigé pour créer le premier administrateur de l'espace racine.
     pub bootstrap_token: Option<String>,
     /// Lit l'adresse du client dans X-Forwarded-For (derrière un proxy de confiance).
@@ -54,6 +59,10 @@ impl Config {
             session_ttl_hours: env_or("SESSION_TTL_HOURS", "12").parse().unwrap_or(12),
             static_dir: env_or("STATIC_DIR", "static"),
             mail_mode: env_or("MAIL_MODE", "log"),
+            smtp_url: std::env::var("SMTP_URL")
+                .ok()
+                .filter(|u| !u.trim().is_empty()),
+            mail_from: env_or("MAIL_FROM", "vigie@localhost"),
             bootstrap_token: std::env::var("BOOTSTRAP_TOKEN")
                 .ok()
                 .filter(|t| !t.trim().is_empty()),

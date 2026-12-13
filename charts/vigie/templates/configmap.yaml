@@ -17,6 +17,7 @@ data:
   REQUIRE_MFA_FOR_PRIVILEGED: {{ .Values.config.requireMfaForPrivileged | quote }}
   SESSION_TTL_HOURS: {{ .Values.config.sessionTtlHours | quote }}
   MAIL_MODE: {{ .Values.config.mailMode | quote }}
+  MAIL_FROM: {{ .Values.config.mailFrom | quote }}
   RUST_LOG: {{ .Values.config.logLevel | quote }}
   TRUST_PROXY_HEADERS: {{ .Values.config.trustProxyHeaders | quote }}
   DOMAIN_VERIFICATION: {{ .Values.config.domainVerification | quote }}

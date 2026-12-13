@@ -13,11 +13,13 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::{
-    auth::{password, require_admin, CurrentUser},
+    auth::{account, require_admin, CurrentUser},
     db,
     error::AppResult,
     state::AppState,
-    tenant::{contrast_with_white, is_hex_color, is_valid_slug, normalize_host, Tenant},
+    tenant::{
+        contrast_with_white, is_hex_color, is_valid_slug, normalize_host, Tenant, TENANT_COLS,
+    },
     views::{Brand, UserView},
     AppError,
 };
@@ -27,6 +29,7 @@ pub fn routes() -> Router<AppState> {
         .route("/admin/users", get(users_page).post(user_create))
         .route("/admin/users/import", post(users_import))
         .route("/admin/users/:id/deactivate", post(user_deactivate))
+        .route("/admin/users/:id/invite", post(user_reinvite))
         .route("/admin/branding", get(branding_page).post(branding_submit))
         .route("/admin/domains", post(domain_add))
         .route("/admin/domains/verify", post(domain_verify))
@@ -47,11 +50,15 @@ pub struct UserRow {
     pub role: String,
     pub active: bool,
     pub mfa: bool,
+    /// Invitation envoyée mais compte pas encore activé.
+    pub pending: bool,
 }
 
+/// Invitation émise. Le lien n'est conservé que si les e-mails ne partent pas
+/// (`MAIL_MODE=log`) : l'administrateur doit alors le transmettre lui-même.
 pub struct CreatedCredential {
     pub email: String,
-    pub temporary_password: String,
+    pub link: Option<String>,
 }
 
 #[derive(Template)]
@@ -61,6 +68,7 @@ struct UsersTpl {
     user: Option<UserView>,
     users: Vec<UserRow>,
     created: Vec<CreatedCredential>,
+    delivers: bool,
     message: Option<String>,
     error: Option<String>,
 }
@@ -76,7 +84,8 @@ async fn users_tpl(
     let client = state.pool.get().await?;
     let users = client
         .query(
-            "SELECT id, name, email, department, role, is_active, totp_enabled FROM users \
+            "SELECT id, name, email, department, role, is_active, totp_enabled, \
+                    (password_hash IS NULL AND external_id IS NULL) AS pending FROM users \
              WHERE tenant_id = $1 ORDER BY is_active DESC, department, name",
             &[&tenant.id],
         )
@@ -90,6 +99,7 @@ async fn users_tpl(
             role: r.get("role"),
             active: r.get("is_active"),
             mfa: r.get("totp_enabled"),
+            pending: r.get("pending"),
         })
         .collect();
     Ok(UsersTpl {
@@ -97,6 +107,7 @@ async fn users_tpl(
         user: Some(user.view(tenant)),
         users,
         created,
+        delivers: state.mailer.delivers(),
         message,
         error,
     })
@@ -152,8 +163,9 @@ fn parse_user(email: &str, name: &str, department: &str, role: &str) -> Result<N
     })
 }
 
-/// Crée ou met à jour un utilisateur. Renvoie le mot de passe temporaire s'il a été créé.
-async fn upsert_user(state: &AppState, tenant_id: Uuid, u: &NewUser) -> AppResult<Option<String>> {
+/// Crée ou met à jour un utilisateur. Renvoie son identifiant s'il vient d'être
+/// créé : le compte n'a pas encore de mot de passe et attend son invitation.
+async fn upsert_user(state: &AppState, tenant_id: Uuid, u: &NewUser) -> AppResult<Option<Uuid>> {
     let client = state.pool.get().await?;
     let updated = client
         .execute(
@@ -165,16 +177,40 @@ async fn upsert_user(state: &AppState, tenant_id: Uuid, u: &NewUser) -> AppResul
     if updated > 0 {
         return Ok(None);
     }
-    let temporary = password::generate_temporary();
-    let hash = password::hash_async(temporary.clone()).await?;
-    client
-        .execute(
-            "INSERT INTO users (tenant_id, email, name, department, role, password_hash) \
-             VALUES ($1, $2, $3, $4, $5, $6)",
-            &[&tenant_id, &u.email, &u.name, &u.department, &u.role, &hash],
+    let row = client
+        .query_one(
+            "INSERT INTO users (tenant_id, email, name, department, role) \
+             VALUES ($1, $2, $3, $4, $5) RETURNING id",
+            &[&tenant_id, &u.email, &u.name, &u.department, &u.role],
         )
         .await?;
-    Ok(Some(temporary))
+    Ok(Some(row.get(0)))
+}
+
+/// Envoie l'invitation ; un échec d'envoi n'annule pas la création du compte.
+async fn invite_new(
+    state: &AppState,
+    tenant: &Tenant,
+    id: Uuid,
+    u: &NewUser,
+    created: &mut Vec<CreatedCredential>,
+    errors: &mut Vec<String>,
+) -> AppResult<()> {
+    match account::invite(state, tenant, id, &u.email, &u.name).await {
+        Ok(link) => created.push(CreatedCredential {
+            email: u.email.clone(),
+            link,
+        }),
+        Err(AppError::Internal(e)) => {
+            tracing::warn!(error = ?e, email = %u.email, "invitation non envoyée");
+            errors.push(format!(
+                "Invitation non envoyée à {} : vérifiez la configuration SMTP, puis utilisez « Renvoyer l'invitation ».",
+                u.email
+            ));
+        }
+        Err(e) => return Err(e),
+    }
+    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -198,13 +234,12 @@ async fn user_create(
         Ok(n) => n,
         Err(msg) => return users_tpl(&state, &tenant, &user, vec![], None, Some(msg)).await,
     };
-    let created = match upsert_user(&state, tenant.id, &new).await? {
-        Some(p) => vec![CreatedCredential {
-            email: new.email.clone(),
-            temporary_password: p,
-        }],
-        None => vec![],
-    };
+    let mut created = Vec::new();
+    let mut errors = Vec::new();
+    let is_new = upsert_user(&state, tenant.id, &new).await?;
+    if let Some(id) = is_new {
+        invite_new(&state, &tenant, id, &new, &mut created, &mut errors).await?;
+    }
     db::audit(
         &state.pool,
         tenant.id,
@@ -213,12 +248,13 @@ async fn user_create(
         serde_json::json!({ "email": new.email, "role": new.role }),
     )
     .await;
-    let message = if created.is_empty() {
-        Some(format!("{} mis à jour.", new.email))
-    } else {
-        None
+    let message = match (is_new, state.mailer.delivers() && !created.is_empty()) {
+        (None, _) => Some(format!("{} mis à jour.", new.email)),
+        (Some(_), true) => Some(format!("Invitation envoyée à {}.", new.email)),
+        (Some(_), false) => None,
     };
-    users_tpl(&state, &tenant, &user, created, message, None).await
+    let error = (!errors.is_empty()).then(|| errors.join(" "));
+    users_tpl(&state, &tenant, &user, created, message, error).await
 }
 
 #[derive(Deserialize)]
@@ -259,10 +295,7 @@ async fn users_import(
         let get = |i: usize| cols.get(i).copied().unwrap_or("");
         match parse_user(get(0), get(1), get(2), get(3)) {
             Ok(u) => match upsert_user(&state, tenant.id, &u).await? {
-                Some(p) => created.push(CreatedCredential {
-                    email: u.email,
-                    temporary_password: p,
-                }),
+                Some(id) => invite_new(&state, &tenant, id, &u, &mut created, &mut errors).await?,
                 None => updated += 1,
             },
             Err(msg) => errors.push(format!("Ligne {} : {msg}", n + 1)),
@@ -289,6 +322,47 @@ async fn users_import(
     } else {
         Some(errors.join(" · "))
     };
+    users_tpl(&state, &tenant, &user, created, message, error).await
+}
+
+/// Renvoie l'invitation d'un compte pas encore activé (le lien précédent est révoqué).
+async fn user_reinvite(
+    State(state): State<AppState>,
+    Extension(tenant): Extension<Tenant>,
+    user: CurrentUser,
+    Path(id): Path<Uuid>,
+) -> AppResult<UsersTpl> {
+    require_admin(&user, &state)?;
+    let client = state.pool.get().await?;
+    let row = client
+        .query_opt(
+            "SELECT email, name FROM users WHERE id = $1 AND tenant_id = $2 AND is_active \
+             AND password_hash IS NULL AND external_id IS NULL",
+            &[&id, &tenant.id],
+        )
+        .await?
+        .ok_or(AppError::NotFound)?;
+    drop(client);
+    let u = NewUser {
+        email: row.get("email"),
+        name: row.get("name"),
+        department: String::new(),
+        role: String::new(),
+    };
+    let mut created = Vec::new();
+    let mut errors = Vec::new();
+    invite_new(&state, &tenant, id, &u, &mut created, &mut errors).await?;
+    db::audit(
+        &state.pool,
+        tenant.id,
+        Some(user.id),
+        "admin.user_reinvited",
+        serde_json::json!({ "user_id": id }),
+    )
+    .await;
+    let message = (state.mailer.delivers() && !created.is_empty())
+        .then(|| format!("Invitation renvoyée à {}.", u.email));
+    let error = (!errors.is_empty()).then(|| errors.join(" "));
     users_tpl(&state, &tenant, &user, created, message, error).await
 }
 
@@ -751,9 +825,6 @@ async fn tenant_create(
         )
         .await;
     }
-    let temporary = password::generate_temporary();
-    let hash = password::hash_async(temporary.clone()).await?;
-
     let mut client = state.pool.get().await?;
     let tx = client.transaction().await?;
     let child = tx
@@ -793,19 +864,34 @@ async fn tenant_create(
         )
         .await;
     }
-    tx.execute(
-        "INSERT INTO users (tenant_id, email, name, department, role, password_hash) \
-         VALUES ($1, $2, $3, $4, 'admin', $5)",
-        &[
-            &child_id,
-            &admin.email,
-            &admin.name,
-            &admin.department,
-            &hash,
-        ],
+    let admin_id: Uuid = tx
+        .query_one(
+            "INSERT INTO users (tenant_id, email, name, department, role) \
+             VALUES ($1, $2, $3, $4, 'admin') RETURNING id",
+            &[&child_id, &admin.email, &admin.name, &admin.department],
+        )
+        .await?
+        .get(0);
+    let child_tenant = Tenant::from_row(
+        &tx.query_one(
+            &format!("SELECT {TENANT_COLS} FROM tenants t WHERE t.id = $1"),
+            &[&child_id],
+        )
+        .await?,
+    );
+    tx.commit().await?;
+    drop(client);
+    let mut created = Vec::new();
+    let mut errors = Vec::new();
+    invite_new(
+        &state,
+        &child_tenant,
+        admin_id,
+        &admin,
+        &mut created,
+        &mut errors,
     )
     .await?;
-    tx.commit().await?;
     db::audit(
         &state.pool,
         tenant.id,
@@ -818,9 +904,12 @@ async fn tenant_create(
         &state,
         &tenant,
         &user,
-        Some(format!("Espace « {name} » créé. Vérifiez son domaine, puis transmettez ses identifiants à l'administrateur du client.")),
-        None,
-        Some(CreatedCredential { email: admin.email, temporary_password: temporary }),
+        Some(format!(
+            "Espace « {name} » créé. Vérifiez son domaine ; son administrateur ({}) a reçu une invitation.",
+            admin.email
+        )),
+        (!errors.is_empty()).then(|| errors.join(" ")),
+        created.into_iter().next(),
     )
     .await
 }

@@ -393,7 +393,7 @@ async fn detail(
         clicked: targets.iter().filter(|t| t.clicked).count(),
         reported: targets.iter().filter(|t| t.reported).count(),
         targets,
-        mail_mode: state.config.mail_mode.clone(),
+        mail_mode: state.mailer.mode().to_string(),
     })
 }
 
@@ -462,17 +462,16 @@ async fn launch(
             "{}<img src=\"{base}/t/o/{token}.gif\" width=\"1\" height=\"1\" alt=\"\">",
             render_body(&body, &name, &format!("{base}/t/c/{token}"))
         );
-        mailer::send(
-            &state.config,
-            mailer::OutgoingEmail {
+        state
+            .mailer
+            .send(mailer::OutgoingEmail {
                 to: &email,
                 to_name: &name,
                 from_name: &sender_name,
                 subject: &subject,
                 html: &html,
-            },
-        )
-        .await?;
+            })
+            .await?;
         client
             .execute(
                 "UPDATE phishing_targets SET sent_at = now() WHERE id = $1",
@@ -486,7 +485,7 @@ async fn launch(
         tenant.id,
         Some(user.id),
         "phishing.campaign_launched",
-        serde_json::json!({ "campaign_id": id, "sent": sent, "mail_mode": state.config.mail_mode }),
+        serde_json::json!({ "campaign_id": id, "sent": sent, "mail_mode": state.mailer.mode() }),
     )
     .await;
     Ok(Redirect::to(&format!("/phishing/{id}")).into_response())

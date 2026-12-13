@@ -11,12 +11,12 @@
   <h1>Espaces clients</h1>
   {% if let Some(m) = message %}<div class="alert success" role="status">{{ m }}</div>{% endif %}
   {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
-  {% if let Some(c) = created %}
+  {% if let Some(c) = created %}{% if let Some(l) = c.link %}
   <div class="alert warn">
-    <p><strong>Identifiants de l'administrateur du client.</strong> Ils ne seront plus affichés : transmettez-les par un canal sûr. La double authentification lui sera demandée à la première connexion.</p>
-    <p><code>{{ c.email }}</code> / <code>{{ c.temporary_password }}</code></p>
+    <p><strong>Lien d'activation de l'administrateur du client.</strong> Les e-mails ne partent pas sur cette instance (<code>MAIL_MODE=log</code>) : transmettez ce lien personnel à <code>{{ c.email }}</code> par un canal sûr. La double authentification lui sera demandée à la première connexion.</p>
+    <p><code class="break">{{ l }}</code></p>
   </div>
-  {% endif %}
+  {% endif %}{% endif %}
 
   <div class="row">
     <form method="post" action="/admin/tenants" class="panel form grow-1">

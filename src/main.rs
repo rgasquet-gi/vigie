@@ -50,10 +50,13 @@ async fn main() -> anyhow::Result<()> {
     db::migrate(&pool).await?;
     tenant::bootstrap_default(&pool, &config).await?;
 
+    let mailer = mailer::Mailer::from_config(&config)?;
+    tracing::info!(mode = mailer.mode(), "envoi des e-mails");
     let bind_addr = config.bind_addr.clone();
     let state = AppState {
         pool,
         config: Arc::new(config),
+        mailer: Arc::new(mailer),
     };
     let app = router(state);
 

@@ -57,6 +57,14 @@ CSV=$'email;nom;service;role\nalice@exemple.fr;Alice Martin;Finance;learner\nbob
 out=$(curl -s -b "$JAR" -c "$JAR" "$BASE/admin/users/import" --data-urlencode "csv=$CSV")
 echo "$out" | grep -q "3 créé(s)" && pass "3 comptes importés" || fail "import CSV"
 echo "$out" | grep -q "Ligne 5" && pass "ligne invalide signalée" || fail "erreur de ligne"
+[ "$(grep -o '/invitation/[0-9a-f]\{64\}' <<<"$out" | sort -u | wc -l)" = 3 ] && pass "3 liens d'activation affichés (MAIL_MODE=log)" || fail "liens d'activation"
+LINK=$(grep -o '/invitation/[0-9a-f]\{64\}' <<<"$out" | head -1)
+get "$LINK" | grep -q "Activer mon compte" && pass "page d'activation" || fail "page d'activation"
+r=$(curl -s "$BASE$LINK" -d password=court -d confirm=court); echo "$r" | grep -q "12 caractères" && pass "mot de passe trop court refusé" || fail "politique de mot de passe"
+r=$(curl -s "$BASE$LINK" -d password=alice-phrase-solide -d confirm=alice-phrase-solide); echo "$r" | grep -q "Compte activé" && pass "compte activé" || fail "activation"
+r=$(curl -s -o /dev/null -w '%{redirect_url}' "$BASE/login" -d email=alice@exemple.fr -d password=alice-phrase-solide); [[ "$r" == */ ]] && pass "connexion avec le mot de passe choisi" || fail "connexion après activation ($r)"
+get /admin/users | grep -q "invité" && pass "comptes en attente signalés" || fail "statut invité"
+get /password/forgot | grep -q "Recevoir le lien" && pass "page mot de passe oublié" || fail "mot de passe oublié"
 
 echo "Formation"
 COURSE=00000000-0000-4000-8000-000000000101

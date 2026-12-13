@@ -7,7 +7,6 @@ use argon2::{
     password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
     Argon2,
 };
-use rand::Rng;
 
 use crate::{error::AppResult, AppError};
 
@@ -54,15 +53,6 @@ pub async fn verify_async(password: String, stored: Option<String>) -> bool {
     .unwrap_or(false)
 }
 
-/// Mot de passe temporaire (affiché une seule fois à l'administrateur).
-pub fn generate_temporary() -> String {
-    rand::thread_rng()
-        .sample_iter(&rand::distributions::Alphanumeric)
-        .take(16)
-        .map(char::from)
-        .collect()
-}
-
 pub fn validate_strength(password: &str) -> Result<(), String> {
     if password.chars().count() < MIN_LENGTH {
         return Err(format!(
@@ -88,6 +78,5 @@ mod tests {
     fn strength() {
         assert!(validate_strength("court").is_err());
         assert!(validate_strength("tulipe-cadran-orage").is_ok());
-        assert_eq!(generate_temporary().len(), 16);
     }
 }
