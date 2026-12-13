@@ -43,9 +43,9 @@ Le cœur reste un binaire unique avec PostgreSQL. Les fonctions optionnelles s'y
 
 ## Revendeurs et MSP
 
-- [ ] **Tableau de bord consolidé** de tous les clients, avec un repère anonyme entre eux.
-- [ ] **Bibliothèque de modèles partagés** (cours, campagnes) poussée vers les espaces clients.
-- [ ] **Comptage des licences** par siège et par module.
+- [x] **Tableau de bord consolidé** de tous les clients, avec un repère anonyme entre eux.
+- [x] **Bibliothèque de modèles partagés** (modules, modèles de simulation) proposée aux espaces clients.
+- [x] **Sièges** par espace client, garantis par la base, en plus de l'offre de modules.
 
 ## Sécurité et exploitation
 

@@ -311,7 +311,17 @@ async fn user_create(
     };
     let mut created = Vec::new();
     let mut errors = Vec::new();
-    let is_new = upsert_user(&state, tenant.id, &new).await?;
+    let is_new = match upsert_user(&state, tenant.id, &new).await {
+        Ok(v) => v,
+        Err(e) if e.seat_limit().is_some() => {
+            let msg = format!(
+                "Nombre maximal de comptes actifs atteint pour votre offre ({}).",
+                e.seat_limit().unwrap_or_default()
+            );
+            return users_tpl(&state, &tenant, &user, vec![], None, Some(msg)).await;
+        }
+        Err(e) => return Err(e),
+    };
     if let Some(id) = is_new {
         invite_new(&state, &tenant, id, &new, &mut created, &mut errors).await?;
     }
@@ -369,9 +379,20 @@ async fn users_import(
         }
         let get = |i: usize| cols.get(i).copied().unwrap_or("");
         match parse_user(get(0), get(1), get(2), get(3), get(4)) {
-            Ok(u) => match upsert_user(&state, tenant.id, &u).await? {
-                Some(id) => invite_new(&state, &tenant, id, &u, &mut created, &mut errors).await?,
-                None => updated += 1,
+            Ok(u) => match upsert_user(&state, tenant.id, &u).await {
+                Ok(Some(id)) => {
+                    invite_new(&state, &tenant, id, &u, &mut created, &mut errors).await?
+                }
+                Ok(None) => updated += 1,
+                Err(e) if e.seat_limit().is_some() => {
+                    errors.push(format!(
+                        "Ligne {} : nombre maximal de comptes actifs atteint ({}) ; import arrêté.",
+                        n + 1,
+                        e.seat_limit().unwrap_or_default()
+                    ));
+                    break;
+                }
+                Err(e) => return Err(e),
             },
             Err(msg) => errors.push(format!("Ligne {} : {msg}", n + 1)),
         }
@@ -1133,6 +1154,7 @@ pub struct ChildTenant {
     pub name: String,
     pub slug: String,
     pub users: i64,
+    pub seats: Option<i32>,
     pub domain: Option<DomainRow>,
     pub modules: Vec<ModuleToggle>,
 }
@@ -1311,8 +1333,8 @@ async fn tenants_tpl(
     let client = state.pool.get().await?;
     let children = client
         .query(
-            "SELECT t.name, t.slug, t.licensed_modules, d.domain, COALESCE(d.verified, FALSE) AS verified, d.verification_token, \
-                    (SELECT count(*) FROM users u WHERE u.tenant_id = t.id) AS users \
+            "SELECT t.name, t.slug, t.licensed_modules, t.seat_limit, d.domain, COALESCE(d.verified, FALSE) AS verified, d.verification_token, \
+                    (SELECT count(*) FROM users u WHERE u.tenant_id = t.id AND u.is_active) AS users \
              FROM tenants t \
              LEFT JOIN LATERAL (SELECT domain, verified, verification_token FROM tenant_domains \
                                 WHERE tenant_id = t.id ORDER BY created_at LIMIT 1) d ON TRUE \
@@ -1325,6 +1347,7 @@ async fn tenants_tpl(
             name: r.get("name"),
             slug: r.get("slug"),
             users: r.get("users"),
+            seats: r.get("seat_limit"),
             domain: r.get::<_, Option<String>>("domain").map(|_| DomainRow::from_row(r)),
             modules: {
                 let licensed: Option<Vec<String>> = r.get("licensed_modules");

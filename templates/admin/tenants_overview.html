@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Vue d'ensemble des clients{% endblock %}
+{% block nav_admin %}aria-current="page"{% endblock %}
+{% block content %}
+<div class="page">
+  {% let section = "tenants" %}{% include "partials/admin_nav.html" %}
+  <p><a href="/admin/tenants">← Espaces clients</a></p>
+  <h1>Vue d'ensemble des clients</h1>
+  <div class="kpis section">
+    <div class="kpi"><strong>{{ clients.len() }}</strong>clients</div>
+    <div class="kpi"><strong>{{ seats_used }}</strong>comptes actifs sur {{ seats_total }} sièges</div>
+    <div class="kpi"><strong>{{ median_completion }}</strong>formation (médiane)</div>
+    <div class="kpi"><strong>{{ median_click }}</strong>taux de clic (médiane)</div>
+    <div class="kpi"><strong>{{ median_risk }}</strong>risque (médiane, sur 100)</div>
+  </div>
+  {% if clients.is_empty() %}
+  <div class="panel"><p>Aucun espace client pour l'instant.</p></div>
+  {% else %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th scope="col">Client</th><th scope="col" class="num">Comptes actifs</th><th scope="col" class="num">Sièges</th><th scope="col" class="num">Formation</th><th scope="col" class="num">Clic</th><th scope="col" class="num">Signalement</th><th scope="col" class="num">Risque</th></tr></thead>
+      <tbody>
+      {% for c in clients %}
+        <tr>
+          <th scope="row">{{ c.name }} <span class="muted small">({{ c.slug }})</span></th>
+          <td class="num">{{ c.users }}</td><td class="num">{{ c.seats }}</td>
+          <td class="num">{{ c.completion }}</td><td class="num">{{ c.click }}</td><td class="num">{{ c.report }}</td>
+          <td class="num"><span class="level {{ c.level }}">{{ c.risk }}</span></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="small muted">Chaque client voit dans son tableau de bord un repère anonyme : la médiane des autres clients, sans leur nom, dès qu'ils sont au moins trois.</p>
+  {% endif %}
+</div>
+{% endblock %}

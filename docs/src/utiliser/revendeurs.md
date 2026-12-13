@@ -24,3 +24,19 @@ Un espace client n'accepte jamais d'inscription libre : personne ne peut s'en ap
 ## Isolation
 
 Chaque espace est strictement séparé : utilisateurs, progression, campagnes et indicateurs sont filtrés par espace, et une session ouverte sur un espace n'est valable nulle part ailleurs, y compris sur ceux de vos clients. Le catalogue de contenus livré avec Vigie (cours, modèles, ressources) est partagé en lecture par tous les espaces.
+
+## Vue d'ensemble des clients
+
+**Espaces clients → Vue d'ensemble** réunit tous vos clients : comptes actifs et sièges, formation complétée, taux de clic et de signalement, score de risque, avec la médiane de l'ensemble.
+
+## Sièges
+
+Dans **Espaces clients**, « Offre » fixe aussi le nombre de **sièges** d'un client : le nombre maximal de comptes actifs. La base de données le fait respecter pour tous les chemins (ajout, import CSV, SCIM, SSO, réactivation) ; l'administrateur du client voit un message clair et peut désactiver des comptes pour libérer des sièges. Vide : illimité. Les comptes désactivés ne comptent pas.
+
+## Repère anonyme
+
+Le tableau de bord de chaque client affiche la **médiane** des autres clients du même revendeur (formation, taux de clic, risque), sans aucun nom. Le repère n'apparaît que si au moins trois autres clients ont des comptes, pour qu'aucun résultat individuel ne puisse être déduit.
+
+## Bibliothèque partagée
+
+Dans **Contenus**, un revendeur peut « Partager avec mes clients » ses propres modules de formation et modèles de simulation. Chez ses clients, ils apparaissent dans le catalogue, à côté de celui de Vigie : visibles dans la formation, masquables, utilisables pour une campagne et duplicables pour être adaptés, mais non modifiables. « Ne plus partager » les retire aussitôt (les copies déjà faites restent).

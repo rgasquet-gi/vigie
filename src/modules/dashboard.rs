@@ -169,6 +169,7 @@ struct IndexTpl {
     departments: Vec<DeptRow>,
     campaigns: i64,
     report_delay: Option<String>,
+    benchmark: Option<super::reseller::Benchmark>,
 }
 
 async fn index(
@@ -195,6 +196,7 @@ async fn index(
         departments: departments.into_iter().map(to_row).collect(),
         campaigns,
         report_delay: super::phishing::mean_report_delay(&state, tenant.id, None).await?,
+        benchmark: super::reseller::benchmark(&state, &tenant).await?,
     })
 }
 
