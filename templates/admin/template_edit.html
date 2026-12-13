@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{% if id.is_some() %}Modifier le modèle{% else %}Nouveau modèle{% endif %}{% endblock %}
+{% block nav_admin %}aria-current="page"{% endblock %}
+{% block content %}
+<div class="page">
+  {% let section = "content" %}{% include "partials/admin_nav.html" %}
+  <p class="small"><a href="/admin/content">Contenus</a></p>
+  <h1>{% if id.is_some() %}{{ name }}{% else %}Nouveau modèle de simulation{% endif %}</h1>
+  <div class="alert warn"><p>Les simulations servent à la <strong>sensibilisation interne</strong> : elles ne visent que les comptes de votre espace et ne recueillent aucune saisie. Le lien mène à une page pédagogique.</p></div>
+  {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
+  <form method="post" action="{% if let Some(i) = id %}/admin/content/templates/{{ i }}{% else %}/admin/content/templates/new{% endif %}" class="form editor">
+    <div class="row">
+      <div class="panel form grow-1">
+        <label>Nom du modèle <span class="hint">Visible des administrateurs seulement.</span><input name="name" value="{{ name }}" maxlength="120" required></label>
+        <label>Objet de l'e-mail <input name="subject" value="{{ subject }}" maxlength="200" required></label>
+        <label>Nom de l'expéditeur affiché <span class="hint">L'adresse reste celle de l'instance.</span><input name="sender_name" value="{{ sender_name }}" maxlength="80" required></label>
+      </div>
+      <div class="panel form grow-1">
+        <label>Difficulté
+          <select name="difficulty">
+            <option value="facile"{% if difficulty == "facile" %} selected{% endif %}>Facile</option>
+            <option value="moyen"{% if difficulty == "moyen" %} selected{% endif %}>Moyen</option>
+            <option value="difficile"{% if difficulty == "difficile" %} selected{% endif %}>Difficile</option>
+          </select></label>
+        <label>Module proposé après un clic
+          <select name="learning_course_id"><option value="">Aucun</option>
+            {% for c in courses %}<option value="{{ c.id }}"{% if c.selected %} selected{% endif %}>{{ c.title }}</option>{% endfor %}
+          </select></label>
+      </div>
+    </div>
+    <label>Message {% if keeps_catalog_html %}<span class="hint">Message repris du catalogue, conservé tant que ce champ reste vide.</span>{% else %}<span class="hint"><code>{{ "{{name}}" }}</code> : prénom et nom ; <code>[texte]({{ "{{link}}" }})</code> : lien de la simulation (obligatoire).</span>{% endif %}
+      <textarea name="body_md" class="code" rows="14">{{ body_md }}</textarea></label>
+    <div class="actions">
+      <button class="btn" name="action" value="save">Enregistrer</button>
+      <button class="btn ghost" name="action" value="preview">Aperçu</button>
+    </div>
+  </form>
+  {% if let Some(p) = preview %}
+  <section class="section" aria-labelledby="h-preview">
+    <h2 id="h-preview">Aperçu</h2>
+    <div class="mail-mock"><div class="mail-row"><span class="mail-label">De</span> {{ sender_name }}</div><div class="mail-row"><span class="mail-label">Objet</span> <strong>{{ subject }}</strong></div><div class="prose">{{ p|safe }}</div></div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

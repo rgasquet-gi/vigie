@@ -10,10 +10,10 @@ Vigie avance par versions. Chaque élément livré est testé en CI (tests de fu
 - [x] **SSO OpenID Connect** par espace (Entra ID, Google Workspace, Okta, Keycloak) : PKCE, création à la première connexion, domaines autorisés.
 - [x] **Provisionnement SCIM 2.0** des utilisateurs : création, mise à jour, désactivation, jetons par espace.
 - [x] **Logos hébergés** par Vigie : la politique CSP n'autorise plus d'images d'autres sites.
+- [x] **Éditeur de contenus** : modules (Markdown sûr, quiz au format texte) et modèles de simulation propres à chaque espace ; duplication et masquage du catalogue.
 
 ## Contenus et pilotage
 
-- [ ] **Éditeur de contenus** dans l'interface : cours, quiz et modèles de simulation propres à chaque espace.
 - [ ] **Formation juste à temps** : un clic sur une simulation assigne aussitôt un micro-module ciblé, avec relance.
 - [ ] **Parcours assignés** et relances automatiques par e-mail.
 - [ ] **Rapports de conformité NIS 2 / ISO 27001** en PDF : preuves de sensibilisation, taux de complétion, tendances.

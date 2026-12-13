@@ -40,7 +40,7 @@ Chaque modèle de simulation de phishing est associé à un module. Une personne
 
 ## Ajouter vos propres contenus
 
-Pour l'instant, les cours propres à un espace s'ajoutent en base (table `courses` avec le `tenant_id` de l'espace, et table `quiz_questions`). Un éditeur dans l'interface est prévu.
+Rédigez vos propres modules, adaptez ou masquez ceux du catalogue depuis **Administration → Contenus** : voir [Éditeur de contenus](contenus.md).
 
 ## Points, grades et badges
 

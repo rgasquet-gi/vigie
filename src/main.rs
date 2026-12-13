@@ -8,6 +8,7 @@ mod db;
 mod dns;
 mod error;
 mod mailer;
+mod markdown;
 mod modules;
 mod security;
 mod state;
@@ -22,7 +23,7 @@ use tracing_subscriber::EnvFilter;
 
 pub use error::AppError;
 use modules::{
-    admin, dashboard, exercises, gamification, logos, phishing, scim, toolkit, training,
+    admin, content, dashboard, exercises, gamification, logos, phishing, scim, toolkit, training,
 };
 use state::AppState;
 
@@ -140,6 +141,7 @@ fn router(state: AppState) -> Router {
         .merge(admin::routes())
         .merge(scim::routes())
         .merge(logos::routes())
+        .merge(content::routes())
         .layer(middleware::from_fn_with_state(
             state.clone(),
             tenant::resolve_tenant,

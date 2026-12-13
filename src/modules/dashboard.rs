@@ -122,7 +122,7 @@ pub async fn compute(state: &AppState, tenant_id: Uuid) -> AppResult<Vec<Stats>>
         .query(
             "WITH c AS ( \
                  SELECT count(*)::float8 AS n FROM courses \
-                 WHERE published AND (tenant_id IS NULL OR tenant_id = $1)), \
+                 WHERE published AND course_visible(tenant_id, id, $1)), \
              u AS (SELECT id, department FROM users WHERE tenant_id = $1 AND is_active), \
              prog AS ( \
                  SELECT p.user_id, \

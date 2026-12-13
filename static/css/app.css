@@ -85,6 +85,10 @@ code { font: .92em ui-monospace, Menlo, Consolas, monospace; background: #EFEEF7
 .btn.dark { background: var(--ink); }
 .btn.ghost { background: var(--surface); color: var(--ink); border: 2px solid var(--ink); padding: .6rem 1.2rem; }
 .btn.ghost:hover { background: #EFEEF7; color: var(--ink); filter: none; }
+.btn.ko { background: var(--ko); }
+.section-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: .8rem; }
+.section-head h2 { margin: 0; }
+textarea.code { font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; font-size: .95rem; line-height: 1.5; }
 .btn:disabled { background: #7E7BA3; cursor: not-allowed; filter: none; }
 button.link { background: none; border: 0; padding: .5rem 0; color: #4B3FD1; font: inherit; text-decoration: underline; cursor: pointer; min-height: 44px; }
 button.link.danger { color: var(--ko); }

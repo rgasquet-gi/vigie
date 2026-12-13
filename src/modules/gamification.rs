@@ -156,7 +156,7 @@ pub async fn evaluate_badges(
                EXISTS (SELECT 1 FROM phishing_targets WHERE user_id = $1 AND reported_at IS NOT NULL) AS bon_reflexe, \
                EXISTS (WITH d AS (SELECT DISTINCT created_at::date AS day FROM user_points WHERE user_id = $1) \
                        SELECT 1 FROM d a JOIN d b ON b.day = a.day + 1 JOIN d c ON c.day = a.day + 2) AS assidu, \
-               NOT EXISTS (SELECT 1 FROM courses c WHERE c.published AND (c.tenant_id IS NULL OR c.tenant_id = $2) \
+               NOT EXISTS (SELECT 1 FROM courses c WHERE c.published AND course_visible(c.tenant_id, c.id, $2) \
                            AND NOT EXISTS (SELECT 1 FROM course_progress p WHERE p.course_id = c.id \
                                            AND p.user_id = $1 AND p.completed_at IS NOT NULL)) AS equipage_complet",
             &[&user_id, &tenant_id],
