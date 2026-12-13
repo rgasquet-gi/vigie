@@ -54,6 +54,10 @@ pub struct Config {
     pub webhook_allow_private_networks: bool,
     /// Export syslog du journal d'audit et des événements (udp:// ou tcp://hôte:port).
     pub syslog_target: Option<String>,
+    /// Adresse du serveur des métriques Prometheus (désactivé si absent).
+    pub metrics_addr: Option<String>,
+    /// Jeton exigé pour lire les métriques (`Authorization: Bearer`).
+    pub metrics_token: Option<String>,
 }
 
 impl Config {
@@ -99,6 +103,12 @@ impl Config {
             syslog_target: std::env::var("SYSLOG_TARGET")
                 .ok()
                 .filter(|s| !s.trim().is_empty()),
+            metrics_addr: std::env::var("METRICS_ADDR")
+                .ok()
+                .filter(|s| !s.trim().is_empty()),
+            metrics_token: std::env::var("METRICS_TOKEN")
+                .ok()
+                .filter(|s| !s.trim().is_empty()),
         })
     }
 }
@@ -136,6 +146,8 @@ impl Config {
             webhook_allow_http: false,
             webhook_allow_private_networks: false,
             syslog_target: None,
+            metrics_addr: None,
+            metrics_token: None,
         }
     }
 }

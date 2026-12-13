@@ -26,11 +26,34 @@ Vigie identifie l'espace par l'en-tête `Host` : le proxy doit le transmettre te
 
 ## Sauvegardes
 
-Tout l'état de Vigie est dans PostgreSQL : espaces, utilisateurs, progression, campagnes, journal d'audit. Une sauvegarde logique suffit :
+Trois éléments sont à sauvegarder :
+
+| Élément | Contenu | Comment |
+|---|---|---|
+| Base PostgreSQL | espaces, comptes, progression, campagnes, journal d'audit, logos et vidéos | `pg_dump`, ou sauvegarde continue (CloudNativePG, base managée) |
+| `SECRETS_KEY` | clé des secrets chiffrés en base | copie hors ligne, **séparée** de la base |
+| Volumes des satellites | campagnes SMS, paquets et tentatives SCORM (`/data`) | instantané du volume, ou copie du dossier |
+
+Sauvegarde logique quotidienne :
 
 ```bash
 pg_dump --format=custom --file=vigie-$(date +%F).dump "$DATABASE_URL"
 ```
+
+### Restaurer
+
+1. Arrêtez Vigie (`docker compose stop vigie` ou `kubectl scale deploy/vigie --replicas=0`).
+2. Restaurez la base dans une base vide :
+
+   ```bash
+   createdb vigie
+   pg_restore --no-owner --dbname="$DATABASE_URL" vigie-2026-12-13.dump
+   ```
+
+3. Redonnez à Vigie la **même** `SECRETS_KEY` : il refuse de démarrer s'il ne peut pas déchiffrer un secret, plutôt que de laisser des comptes inutilisables.
+4. Redémarrez. Les migrations d'une version plus récente s'appliquent si besoin ; vérifiez `GET /health`, une connexion avec double authentification et la page **Intégrations**.
+
+Testez cette restauration au moins une fois par trimestre, sur une autre machine : une sauvegarde jamais restaurée n'est qu'une hypothèse.
 
 ### Clé de chiffrement
 
@@ -71,5 +94,16 @@ docker buildx imagetools inspect ghcr.io/rgasquet-gi/vigie:0.1.0 --format '{{ js
 ## Supervision
 
 - Santé : `GET /health` renvoie `ok` (utilisé par les sondes du chart).
-- Journaux : sortie standard, filtrables avec `RUST_LOG`.
+- Journaux : sortie standard, filtrables avec `RUST_LOG` ; `LOG_FORMAT=json` produit une ligne JSON par événement (Loki, Elastic, Datadog).
+- Métriques Prometheus : avec `METRICS_ADDR=0.0.0.0:9090`, `GET /metrics` sur ce port seulement, jamais sur celui de l'application (et `METRICS_TOKEN` pour exiger `Authorization: Bearer`). Chart : `metrics.enabled=true`, et `metrics.serviceMonitor.enabled=true` avec Prometheus Operator.
+
+| Métrique | Sens |
+|---|---|
+| `vigie_http_requests_total{status}` | requêtes par classe de statut (une hausse de `5xx` mérite une alerte) |
+| `vigie_http_request_duration_seconds` | histogramme des durées |
+| `vigie_jobs_last_success_timestamp_seconds` | dernier tour réussi des tâches de fond (alerte s'il date de plus de 10 minutes) |
+| `vigie_webhook_deliveries_pending`, `_failed` | file des événements et livraisons abandonnées |
+| `vigie_privileged_users_without_mfa` | responsables et administrateurs sans double authentification |
+| `vigie_suspicious_reports_open` | messages suspects signalés en attente de traitement |
+| `vigie_users_active`, `vigie_tenants`, `vigie_campaigns_running`, `vigie_sessions_active`, `vigie_db_pool_connections` | volumétrie |
 - Actions sensibles : table `audit_log` (connexions, double authentification, utilisateurs, campagnes, marque, domaines).

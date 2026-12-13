@@ -140,6 +140,8 @@ jobs:
             ./target/debug/vigie >> vigie.log 2>&1 &
           for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
           BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" CONTENT=http://127.0.0.1:9401 python3 scripts/scorm-test.py
+      - name: Métriques Prometheus et journaux JSON
+        run: BASE=http://localhost:8080 VIGIE_BIN=./target/debug/vigie scripts/metrics-test.sh
       # En dernier : le test redémarre Vigie et laisse les secrets chiffrés.
       - name: Chiffrement des secrets (migration, rotation, mauvaise clé)
         run: BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" VIGIE_BIN=./target/debug/vigie scripts/crypto-test.sh
@@ -247,6 +249,7 @@ jobs:
           # Une configuration sans base doit être refusée.
           ! helm template v charts/vigie --set postgresql.enabled=false
           helm template v charts/vigie --set config.mailMode=smtp --set config.smtpUrlSecret=smtp | grep -q "key: SMTP_URL"
+          helm template v charts/vigie --set metrics.enabled=true --set metrics.serviceMonitor.enabled=true | grep -q 'kind: ServiceMonitor'
           ! helm template v charts/vigie --set config.mailMode=smtp
           # Satellites : Secret, Deployment et Service ; déclaration lue par Vigie.
           helm template v charts/vigie --set 'extensions[0].slug=sms' --set 'extensions[0].name=SMS' \

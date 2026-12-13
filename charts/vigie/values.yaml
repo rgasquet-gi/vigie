@@ -59,6 +59,8 @@ config:
   # Autorise les webhooks vers une adresse privée (collecteur interne).
   webhookAllowPrivateNetworks: false
   logLevel: "vigie=info,tower_http=info"
+  # "text" ou "json" (une ligne JSON par événement, pour Loki, Elastic…).
+  logFormat: text
   # Derrière un Ingress ou une Route, l'adresse du client est lue dans
   # X-Forwarded-For (limitation des tentatives de connexion par adresse).
   trustProxyHeaders: true
@@ -74,6 +76,18 @@ config:
     # et, pendant une rotation, SECRETS_KEY_PREVIOUS. Vide : clé générée par le chart,
     # conservée lors des mises à jour et à la désinstallation. Sauvegardez-la avec la base.
     existingSecret: ""
+
+# Métriques Prometheus, sur un port distinct jamais exposé par l'Ingress.
+metrics:
+  enabled: false
+  port: 9090
+  # Secret existant avec la clé METRICS_TOKEN (Authorization: Bearer). Facultatif.
+  tokenSecret: ""
+  serviceMonitor:
+    # Crée un ServiceMonitor (Prometheus Operator).
+    enabled: false
+    interval: 30s
+    labels: {}
 
 # Variables d'environnement supplémentaires (liste de EnvVar).
 extraEnv: []
