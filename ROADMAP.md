@@ -16,12 +16,12 @@ Vigie avance par versions. Chaque élément livré est testé en CI (tests de fu
 - [x] **Campagnes planifiées**, étalées dans le temps et récurrentes (avec rotation des modèles).
 - [x] **Affiches QR** de sensibilisation (quishing) : affiche A4 en PDF, scans comptés de façon anonyme.
 - [x] **Certificats** de fin de parcours vérifiables et **saisons** de défis.
+- [x] **Vidéos et sous-titres** hébergés, insérés dans les modules, diffusés par plages.
 - [x] **Éditeur de contenus** : modules (Markdown sûr, quiz au format texte) et modèles de simulation propres à chaque espace ; duplication et masquage du catalogue.
 
 ## Contenus et pilotage
 
 - [ ] **Simulations par SMS** (smishing), en module satellite.
-- [ ] Vidéos et contenus multimédias, import SCORM.
 
 ## Architecture modulaire : un cœur et des modules satellites
 
@@ -30,6 +30,7 @@ Le cœur reste un binaire unique avec PostgreSQL. Les fonctions optionnelles s'y
 - [ ] **Modules activables par espace** (formation, simulations, boîte à outils, tableau de bord…) : base des offres et des licences.
 - [ ] **Contrat d'extension** pour les modules externes, dans n'importe quel langage : manifeste (menus, permissions), passerelle `/m/<module>` transmettant l'identité dans un jeton signé, événements par webhooks signés (file en base).
 - [ ] **Sous-charts Helm** activables pour déployer les modules satellites.
+- [ ] **Import SCORM** (module satellite) : un paquet SCORM exécute son propre JavaScript ; il doit tourner sur un domaine dédié, isolé de l'application, et dialoguer avec elle par messages.
 
 ## Intégrations
 

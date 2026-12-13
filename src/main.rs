@@ -25,8 +25,8 @@ use tracing_subscriber::EnvFilter;
 
 pub use error::AppError;
 use modules::{
-    admin, assignments, certificates, content, dashboard, exercises, gamification, logos, phishing,
-    qr, scim, toolkit, training,
+    admin, assignments, certificates, content, dashboard, exercises, gamification, logos, media,
+    phishing, qr, scim, toolkit, training,
 };
 use state::AppState;
 
@@ -156,6 +156,7 @@ fn router(state: AppState) -> Router {
         .merge(report::routes())
         .merge(qr::routes())
         .merge(certificates::routes())
+        .merge(media::routes())
         .layer(middleware::from_fn_with_state(
             state.clone(),
             tenant::resolve_tenant,

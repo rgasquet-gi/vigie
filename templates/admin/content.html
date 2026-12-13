@@ -9,7 +9,7 @@
   {% if let Some(m) = message %}<div class="alert success" role="status">{{ m }}</div>{% endif %}
 
   <section class="section" aria-labelledby="h-own">
-    <div class="section-head"><h2 id="h-own">Vos modules de formation</h2><a class="btn" href="/admin/content/courses/new">Nouveau module</a></div>
+    <div class="section-head"><h2 id="h-own">Vos modules de formation</h2><div class="row-actions"><a class="btn ghost" href="/admin/content/media">Vidéos et sous-titres</a><a class="btn" href="/admin/content/courses/new">Nouveau module</a></div></div>
     {% if own_courses.is_empty() %}<p class="muted">Aucun module propre à votre espace pour l'instant.</p>{% else %}
     <div class="table-wrap"><table class="table">
       <thead><tr><th scope="col">Module</th><th scope="col">Questions</th><th scope="col">Statut</th><th scope="col"><span class="skip">Actions</span></th></tr></thead>

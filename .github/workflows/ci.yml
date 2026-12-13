@@ -88,6 +88,8 @@ jobs:
         run: BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" scripts/qr-test.sh
       - name: Certificats et saisons
         run: BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" scripts/certificates-test.sh
+      - name: Vidéos et sous-titres
+        run: BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" scripts/media-test.sh
       - if: failure()
         run: cat vigie.log
 

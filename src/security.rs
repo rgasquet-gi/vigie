@@ -24,11 +24,11 @@ use crate::{error::AppResult, state::AppState, AppError};
 /// Les logos sont hébergés par Vigie (`/brand/logo`).
 const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; \
                    font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; \
-                   base-uri 'none'; manifest-src 'self'";
+                   base-uri 'none'; manifest-src 'self'; media-src 'self'";
 /// Variante pour `ALLOW_EXTERNAL_LOGOS=true` : logos en HTTPS sur d'autres sites.
 const CSP_EXTERNAL_LOGOS: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https:; \
                    font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; \
-                   base-uri 'none'; manifest-src 'self'";
+                   base-uri 'none'; manifest-src 'self'; media-src 'self'";
 
 pub async fn security_headers(State(state): State<AppState>, req: Request, next: Next) -> Response {
     let mut res = next.run(req).await;
