@@ -71,8 +71,12 @@ check "lien inconnu : 404" '[ "$(code "$BASE/m/sms/public/c/inconnu-inconnu-inco
 
 echo "Droits"
 HASH=$(sql "SELECT password_hash FROM users WHERE email='admin@exemple.fr'")
-sql "UPDATE users SET password_hash='$HASH', role='manager', is_active=TRUE WHERE email='chloe@exemple.fr'" >/dev/null
+sql "UPDATE users SET password_hash='$HASH', role='manager', is_active=TRUE, totp_enabled=FALSE, totp_secret=NULL WHERE email='chloe@exemple.fr'" >/dev/null
 M="$TMP/m"; curl -s -o /dev/null -b "$M" -c "$M" "$BASE/login" -d email=chloe@exemple.fr -d password=une-phrase-de-passe-solide
+check "responsable sans double authentification : renvoyé vers son enrôlement" '[ "$(curl -s -o /dev/null -w "%{redirect_url}" -b "$M" "$BASE/m/sms/")" = "$BASE/account/mfa" ]'
+sql "UPDATE users SET totp_enabled=TRUE, totp_secret='JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP' WHERE email='chloe@exemple.fr'" >/dev/null
+rm -f "$M"; curl -s -o /dev/null -b "$M" -c "$M" "$BASE/login" -d email=chloe@exemple.fr -d password=une-phrase-de-passe-solide
+next_step; curl -s -o /dev/null -b "$M" -c "$M" "$BASE/login/mfa" -d "code=$(totp JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP)"
 check "responsable : consultation sans création" 'curl -s -b "$M" "$BASE/m/sms/" | grep -q "Colis Finance" && ! curl -s -b "$M" "$BASE/m/sms/" | grep -q "Nouvelle campagne" && [ "$(code -b "$M" "$BASE/m/sms/nouvelle")" = 403 ]'
 check "sans session : renvoi vers la connexion" '[ "$(code "$BASE/m/sms/")" = 303 ] || [ "$(code "$BASE/m/sms/")" = 302 ]'
 check "appel direct sans identité refusé par le satellite" '[ "$(code "${SATELLITE:-http://127.0.0.1:9300}/")" = 401 ]'
