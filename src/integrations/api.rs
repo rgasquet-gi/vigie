@@ -38,6 +38,7 @@ pub fn routes() -> Router<AppState> {
         .route("/api/v1/stats", get(stats))
         .route("/api/v1/events", get(events))
         .route("/api/v1/assignments", post(assign))
+        .route("/api/v1/external-completions", post(external_completion))
 }
 
 fn error(status: StatusCode, message: &str) -> Response {
@@ -458,6 +459,85 @@ struct AssignBody {
     user_ids: Option<Vec<Uuid>>,
     #[serde(default)]
     days: Option<i32>,
+}
+
+#[derive(Deserialize)]
+struct ExternalBody {
+    user_id: Uuid,
+    source: String,
+    reference: String,
+    title: String,
+    score: Option<f32>,
+}
+
+/// Formation suivie hors de Vigie (paquet SCORM, plateforme tierce).
+async fn external_completion(
+    State(state): State<AppState>,
+    Extension(tenant): Extension<Tenant>,
+    headers: HeaderMap,
+    ClientIp(ip): ClientIp,
+    body: Option<Json<ExternalBody>>,
+) -> AppResult<Response> {
+    let token = guard!(state, tenant, headers, ip);
+    if !token.can_write {
+        return Ok(error(
+            StatusCode::FORBIDDEN,
+            "Ce jeton est en lecture seule.",
+        ));
+    }
+    let Some(Json(b)) = body else {
+        return Ok(error(
+            StatusCode::BAD_REQUEST,
+            "Corps JSON attendu : {\"user_id\", \"source\", \"reference\", \"title\", \"score\"}.",
+        ));
+    };
+    let clean = |s: &str, max: usize| -> String {
+        s.trim()
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(max)
+            .collect()
+    };
+    let (source, reference, title) = (
+        clean(&b.source, 40),
+        clean(&b.reference, 200),
+        clean(&b.title, 200),
+    );
+    if source.is_empty() || reference.is_empty() || title.is_empty() {
+        return Ok(error(
+            StatusCode::BAD_REQUEST,
+            "source, reference et title sont requis.",
+        ));
+    }
+    if b.score.is_some_and(|s| !(0.0..=100.0).contains(&s)) {
+        return Ok(error(StatusCode::BAD_REQUEST, "score : entre 0 et 100."));
+    }
+    let client = state.pool.get().await?;
+    let n = client
+        .execute(
+            "INSERT INTO external_completions (tenant_id, user_id, source, reference, title, score) \
+             SELECT $1, u.id, $3, $4, $5, $6 FROM users u WHERE u.id = $2 AND u.tenant_id = $1 \
+             ON CONFLICT (tenant_id, user_id, source, reference) \
+             DO UPDATE SET title = $5, score = GREATEST(external_completions.score, $6)",
+            &[&tenant.id, &b.user_id, &source, &reference, &title, &b.score],
+        )
+        .await?;
+    if n == 0 {
+        return Ok(error(StatusCode::NOT_FOUND, "Utilisateur introuvable."));
+    }
+    crate::db::audit(
+        &state.pool,
+        tenant.id,
+        Some(b.user_id),
+        "api.external_completion",
+        serde_json::json!({ "source": source, "reference": reference, "via": token.label }),
+    )
+    .await;
+    Ok((
+        StatusCode::CREATED,
+        Json(serde_json::json!({ "recorded": true })),
+    )
+        .into_response())
 }
 
 async fn assign(

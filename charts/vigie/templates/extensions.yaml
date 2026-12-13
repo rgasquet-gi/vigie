@@ -73,11 +73,22 @@ spec:
             - name: http
               containerPort: {{ .port | default 8000 }}
               protocol: TCP
+            {{- with .public }}
+            - name: public
+              containerPort: {{ .port }}
+              protocol: TCP
+            {{- end }}
           env:
             - name: PORT
               value: {{ .port | default 8000 | quote }}
             - name: DATA_DIR
               value: /data
+            {{- with .public }}
+            - name: PUBLIC_PORT
+              value: {{ .port | quote }}
+            - name: PUBLIC_URL
+              value: {{ printf "https://%s" .host | quote }}
+            {{- end }}
             - name: VIGIE_EXTENSION_SLUG
               value: {{ .slug | quote }}
             # Adresse interne de Vigie, pour l'API.
@@ -156,8 +167,69 @@ spec:
       port: {{ .port | default 8000 }}
       targetPort: http
       protocol: TCP
+    {{- with .public }}
+    - name: public
+      port: {{ .port }}
+      targetPort: public
+      protocol: TCP
+    {{- end }}
   selector:
     {{- include "vigie.baseSelectorLabels" $ | nindent 4 }}
     app.kubernetes.io/component: ext-{{ .slug }}
+{{- if .public }}
+{{- if $.Values.ingress.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "vigie.extension.fullname" $ctx }}
+  labels:
+    {{- include "vigie.commonLabels" $ | nindent 4 }}
+  {{- with $.Values.ingress.annotations }}
+  annotations:
+    {{- include "vigie.annotations" . | indent 4 }}
+  {{- end }}
+spec:
+  {{- with $.Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- with .public.tlsSecret }}
+  tls:
+    - secretName: {{ . }}
+      hosts:
+        - {{ $ctx.ext.public.host }}
+  {{- end }}
+  rules:
+    - host: {{ .public.host }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "vigie.extension.fullname" $ctx }}
+                port:
+                  name: public
+{{- end }}
+{{- if $.Values.route.enabled }}
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: {{ include "vigie.extension.fullname" $ctx }}
+  labels:
+    {{- include "vigie.commonLabels" $ | nindent 4 }}
+spec:
+  host: {{ .public.host }}
+  to:
+    kind: Service
+    name: {{ include "vigie.extension.fullname" $ctx }}
+  port:
+    targetPort: public
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+{{- end }}
+{{- end }}
 {{- end }}
 {{- end }}

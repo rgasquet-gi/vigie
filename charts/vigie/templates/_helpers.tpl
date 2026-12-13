@@ -211,6 +211,8 @@ présente dans le cluster (stable entre les mises à jour), sinon aléatoire.
 {{- with .menu }}{{ $_ := set $e "menu" . }}{{ end -}}
 {{- with .roles }}{{ $_ := set $e "roles" . }}{{ end -}}
 {{- with .events }}{{ $_ := set $e "events" . }}{{ end -}}
+{{- with .frameOrigins }}{{ $_ := set $e "frame_origins" . }}{{ end -}}
+{{- with .maxBodyMb }}{{ $_ := set $e "max_body_mb" . }}{{ end -}}
 {{- $list = append $list $e -}}
 {{- end -}}
 {{- toJson $list -}}

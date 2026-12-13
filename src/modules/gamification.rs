@@ -234,6 +234,8 @@ struct ProgressionTpl {
     season: Option<(String, String, i32)>,
     modules_done: i64,
     modules_total: i64,
+    /// Formations suivies hors de Vigie : (titre, date, score).
+    external: Vec<(String, String, Option<String>)>,
     certificate_ready: bool,
 }
 
@@ -331,6 +333,22 @@ async fn progression(
         season,
         modules_done,
         modules_total,
+        external: client
+            .query(
+                "SELECT title, to_char(completed_at, 'DD/MM/YYYY'), score FROM external_completions \
+                 WHERE user_id = $1 AND tenant_id = $2 ORDER BY completed_at DESC LIMIT 100",
+                &[&user.id, &tenant.id],
+            )
+            .await?
+            .iter()
+            .map(|r| {
+                (
+                    r.get(0),
+                    r.get(1),
+                    r.get::<_, Option<f32>>(2).map(|s| format!("{} %", s.round())),
+                )
+            })
+            .collect(),
         certificate_ready: modules_total > 0 && modules_done == modules_total,
     })
 }

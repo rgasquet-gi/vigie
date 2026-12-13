@@ -57,10 +57,19 @@ const RESPONSE_HEADERS: [HeaderName; 8] = [
 ];
 
 pub fn routes() -> Router<AppState> {
+    // Limite de corps : la plus grande des limites déclarées (contrôlée
+    // ensuite satellite par satellite).
+    let limit = super::registry()
+        .iter()
+        .map(|e| e.max_body)
+        .max()
+        .unwrap_or(0)
+        .max(2 * 1024 * 1024);
     Router::new()
         .route("/m/:slug", any(relay_root))
         .route("/m/:slug/", any(relay_root))
         .route("/m/:slug/*rest", any(relay_path))
+        .layer(axum::extract::DefaultBodyLimit::max(limit))
 }
 
 fn client() -> &'static reqwest::Client {
@@ -198,6 +207,13 @@ async fn relay(
         return Err(AppError::NotFound);
     }
     let path = upstream_path(&uri, &slug).ok_or(AppError::NotFound)?;
+    if body.len() > ext.max_body {
+        return Ok((
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "Envoi trop volumineux pour ce module.",
+        )
+            .into_response());
+    }
     let public = path == "/public" || path.starts_with("/public/") || path.starts_with("/public?");
     let user = if public {
         None
@@ -290,7 +306,18 @@ async fn relay(
             title,
             body: String::from_utf8_lossy(&data).into_owned(),
         };
-        return Ok((status, page).into_response());
+        let mut res = (status, page).into_response();
+        if !ext.frame_origins.is_empty() {
+            let csp = format!(
+                "{}; frame-src {}",
+                crate::security::base_csp(&state.config),
+                ext.frame_origins.join(" ")
+            );
+            if let Ok(v) = HeaderValue::from_str(&csp) {
+                res.headers_mut().insert(header::CONTENT_SECURITY_POLICY, v);
+            }
+        }
+        return Ok(res);
     }
 
     let mut out = Response::builder().status(status);

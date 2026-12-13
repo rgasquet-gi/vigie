@@ -35,6 +35,10 @@ pub struct Extension {
     pub menu: Option<String>,
     pub roles: Vec<String>,
     pub events: Vec<String>,
+    /// Origines que ses pages peuvent afficher dans un cadre (contenus isolés).
+    pub frame_origins: Vec<String>,
+    /// Taille maximale d'une requête relayée, en octets.
+    pub max_body: usize,
 }
 
 impl Extension {
@@ -54,6 +58,22 @@ struct Declared {
     roles: Option<Vec<String>>,
     #[serde(default)]
     events: Vec<String>,
+    #[serde(default)]
+    frame_origins: Vec<String>,
+    #[serde(default)]
+    max_body_mb: Option<usize>,
+}
+
+/// Origine `http(s)://hôte[:port]`, sans chemin ni caractère de politique.
+fn valid_origin(o: &str) -> bool {
+    let rest = o
+        .strip_prefix("https://")
+        .or_else(|| o.strip_prefix("http://"));
+    rest.is_some_and(|r| {
+        !r.is_empty()
+            && r.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-' || b == b':')
+    })
 }
 
 static REGISTRY: OnceLock<Vec<Extension>> = OnceLock::new();
@@ -128,6 +148,13 @@ pub fn parse(
         {
             anyhow::bail!("EXTENSIONS : rôle inconnu pour « {} »", d.slug);
         }
+        if let Some(o) = d.frame_origins.iter().find(|o| !valid_origin(o)) {
+            anyhow::bail!("EXTENSIONS : origine « {o} » invalide pour « {} »", d.slug);
+        }
+        let max_body_mb = d.max_body_mb.unwrap_or(2);
+        if !(1..=1024).contains(&max_body_mb) {
+            anyhow::bail!("EXTENSIONS : max_body_mb de « {} » entre 1 et 1024", d.slug);
+        }
         out.push(Extension {
             module: format!("ext:{}", d.slug),
             slug: d.slug,
@@ -137,6 +164,8 @@ pub fn parse(
             menu: d.menu.map(|m| m.chars().take(40).collect()),
             roles,
             events: d.events,
+            frame_origins: d.frame_origins,
+            max_body: max_body_mb * 1024 * 1024,
         });
     }
     Ok(out)
@@ -195,6 +224,11 @@ mod tests {
             .is_err()
         );
         assert!(parse("", |_| None).unwrap().is_empty());
+        let framed = r#"[{"slug":"scorm","name":"SCORM","url":"http://s","frame_origins":["https://contenu.exemple.fr"],"max_body_mb":200}]"#;
+        let e = parse(framed, |_| Some(SECRET.into())).unwrap().remove(0);
+        assert_eq!(e.max_body, 200 * 1024 * 1024);
+        let bad = r#"[{"slug":"s","name":"x","url":"http://s","frame_origins":["https://x.fr; script-src *"]}]"#;
+        assert!(parse(bad, |_| Some(SECRET.into())).is_err());
     }
 
     #[test]

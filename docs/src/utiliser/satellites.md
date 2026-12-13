@@ -22,6 +22,8 @@ EXTENSION_SECRET_SMS=…
 | `menu` | Libellé de l'entrée de menu (facultatif : pas d'entrée sans lui). |
 | `roles` | Rôles autorisés parmi `admin`, `manager`, `learner` (tous par défaut). |
 | `events` | Événements à recevoir (tous si la liste est vide ou absente). |
+| `frame_origins` | Origines que les pages du satellite peuvent afficher dans un cadre (contenu isolé, comme SCORM). |
+| `max_body_mb` | Taille maximale d'un envoi relayé, en Mo (2 par défaut, 1024 au plus). |
 
 Une déclaration invalide empêche le démarrage, avec un message explicite.
 

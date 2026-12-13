@@ -45,6 +45,13 @@
     </ul>
   </section>
 
+  {% if !external.is_empty() %}
+  <section class="panel section" aria-labelledby="h-ext">
+    <h2 id="h-ext">Autres formations suivies</h2>
+    <ul>{% for (title, date, score) in external %}<li><strong>{{ title }}</strong>, le {{ date }}{% if let Some(s) = score %} ({{ s }}){% endif %}</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+
   <section class="panel section certificate" aria-labelledby="h-cert">
     <h2 id="h-cert">Certificat</h2>
     {% if certificate_ready %}

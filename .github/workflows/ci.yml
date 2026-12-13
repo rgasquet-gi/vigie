@@ -128,6 +128,18 @@ jobs:
             ./target/debug/vigie >> vigie.log 2>&1 &
           for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
           BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" OUTBOX=smsdata/outbox scripts/sms-test.sh
+      - name: Satellite « Modules SCORM » (navigateur)
+        run: |
+          python3 -m py_compile satellites/scorm/app.py
+          export EXTENSION_SECRET_SCORM=$(openssl rand -hex 24)
+          mkdir -p scormdata
+          VIGIE_URL=http://localhost:8080 VIGIE_EXTENSION_SECRET=$EXTENSION_SECRET_SCORM PORT=9400 CONTENT_PORT=9401 \
+            CONTENT_URL=http://127.0.0.1:9401 DATA_DIR=scormdata python3 satellites/scorm/app.py > scorm.log 2>&1 &
+          pkill -f target/debug/vigie; sleep 1
+          EXTENSIONS='[{"slug":"scorm","name":"Modules SCORM","url":"http://127.0.0.1:9400","menu":"Modules SCORM","frame_origins":["http://127.0.0.1:9401"],"max_body_mb":50}]' \
+            ./target/debug/vigie >> vigie.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
+          BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" CONTENT=http://127.0.0.1:9401 python3 scripts/scorm-test.py
       # En dernier : le test redémarre Vigie et laisse les secrets chiffrés.
       - name: Chiffrement des secrets (migration, rotation, mauvaise clé)
         run: BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" VIGIE_BIN=./target/debug/vigie scripts/crypto-test.sh
@@ -325,6 +337,15 @@ jobs:
           for i in $(seq 1 20); do curl -sf localhost:9301/health && break; sleep 1; done
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:9301/)" = 401
           docker rm -f sms
+      - name: Image du satellite SCORM
+        run: |
+          docker build -t vigie-scorm:ci satellites/scorm
+          test "$(docker image inspect vigie-scorm:ci --format '{{.Config.User}}')" = "65532:65532"
+          docker run -d --name scorm -e VIGIE_EXTENSION_SECRET=$(openssl rand -hex 24) -e DATA_DIR=/tmp -p 9402:8000 -p 9403:8001 vigie-scorm:ci
+          for i in $(seq 1 20); do curl -sf localhost:9402/health && break; sleep 1; done
+          curl -sf localhost:9403/health
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:9402/)" = 401
+          docker rm -f scorm
       - name: Vulnérabilités de l'image du satellite SMS (Trivy)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
