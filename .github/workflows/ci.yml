@@ -142,6 +142,12 @@ jobs:
             ./target/debug/vigie >> vigie.log 2>&1 &
           for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
           BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" CONTENT=http://127.0.0.1:9401 python3 scripts/scorm-test.py
+      - name: Relais SMTP propre à un espace
+        run: |
+          mkdir -p tenantmail
+          python3 scripts/smtp-sink.py tenantmail 1027 > tenant-sink.log 2>&1 &
+          sleep 1
+          BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" MAILDIR=tenantmail VIGIE_BIN=./target/debug/vigie scripts/tenant-mail-test.sh
       - name: Données personnelles (conservation, export, effacement, purge)
         run: |
           pkill -f target/debug/vigie; sleep 1

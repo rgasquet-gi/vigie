@@ -688,7 +688,8 @@ pub async fn send_due(state: &AppState, campaign: Option<Uuid>) -> AppResult<u32
                AND module_active(te.licensed_modules, te.disabled_modules, 'simulations') \
              JOIN phishing_templates tpl ON tpl.id = c.template_id \
              JOIN users u ON u.id = pt.user_id AND u.is_active \
-             WHERE pt.sent_at IS NULL AND (pt.send_after IS NULL OR pt.send_after <= now()) \
+             WHERE pt.sent_at IS NULL AND pt.send_attempts < 5 \
+               AND (pt.send_after IS NULL OR pt.send_after <= now()) \
                AND ($1::uuid IS NULL OR c.id = $1) \
              ORDER BY pt.send_after NULLS FIRST LIMIT 1000",
             &[&campaign],
@@ -717,24 +718,44 @@ pub async fn send_due(state: &AppState, campaign: Option<Uuid>) -> AppResult<u32
             "{}<img src=\"{base}/t/o/{token}.gif\" width=\"1\" height=\"1\" alt=\"\">",
             render_body(&body, &name, &format!("{base}/t/c/{token}"))
         );
-        state
-            .mailer
-            .send(mailer::OutgoingEmail {
+        let result = mailer::send_for(
+            state,
+            tenant_id,
+            mailer::OutgoingEmail {
                 to: &email,
                 to_name: &name,
                 from_name: &sender_name,
                 subject: &subject,
                 html: &html,
                 simulation: Some(&token),
-            })
-            .await?;
-        client
-            .execute(
-                "UPDATE phishing_targets SET sent_at = now() WHERE id = $1",
-                &[&target_id],
-            )
-            .await?;
-        sent += 1;
+            },
+        )
+        .await;
+        match result {
+            Ok(()) => {
+                client
+                    .execute(
+                        "UPDATE phishing_targets SET sent_at = now(), send_error = NULL, \
+                         send_attempts = send_attempts + 1 WHERE id = $1",
+                        &[&target_id],
+                    )
+                    .await?;
+                sent += 1;
+            }
+            // Un échec n'arrête pas la campagne : nouvelle tentative au tour
+            // suivant, cinq au plus.
+            Err(e) => {
+                let error: String = format!("{e:?}").chars().take(300).collect();
+                tracing::warn!(target = %target_id, %error, "simulation non envoyée");
+                client
+                    .execute(
+                        "UPDATE phishing_targets SET send_attempts = send_attempts + 1, send_error = $2 \
+                         WHERE id = $1",
+                        &[&target_id, &error],
+                    )
+                    .await?;
+            }
+        }
     }
     Ok(sent)
 }

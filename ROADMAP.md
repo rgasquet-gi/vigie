@@ -39,7 +39,7 @@ Le cœur reste un binaire unique avec PostgreSQL. Les fonctions optionnelles s'y
 - [ ] Notifications et **micro-quiz dans Teams ou Slack** (module satellite).
 - [ ] **SSO SAML 2.0** (en attendant : Keycloak en intermédiaire).
 - [ ] Groupes SCIM et synchronisation LDAP planifiée.
-- [ ] Expéditeur et relais SMTP propres à chaque espace, file d'envoi.
+- [x] Expéditeur et relais SMTP propres à chaque espace (chiffré), nouvelles tentatives d'envoi des simulations.
 
 ## Revendeurs et MSP
 

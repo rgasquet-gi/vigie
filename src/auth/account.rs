@@ -136,17 +136,19 @@ pub async fn invite(
     }
     .render()?;
     let subject = format!("Votre accès à {}", brand.name);
-    state
-        .mailer
-        .send(OutgoingEmail {
+    crate::mailer::send_for(
+        state,
+        tenant.id,
+        OutgoingEmail {
             simulation: None,
             to: email,
             to_name: name,
             from_name: &brand.name,
             subject: &subject,
             html: &html,
-        })
-        .await?;
+        },
+    )
+    .await?;
     Ok((!state.mailer.delivers()).then_some(link))
 }
 
@@ -219,17 +221,19 @@ async fn forgot_submit(
     }
     .render()?;
     let subject = format!("Réinitialiser votre mot de passe {}", brand.name);
-    state
-        .mailer
-        .send(OutgoingEmail {
+    crate::mailer::send_for(
+        &state,
+        tenant.id,
+        OutgoingEmail {
             simulation: None,
             to: &email,
             to_name: &name,
             from_name: &brand.name,
             subject: &subject,
             html: &html,
-        })
-        .await?;
+        },
+    )
+    .await?;
     db::audit(
         &state.pool,
         tenant.id,

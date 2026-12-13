@@ -170,17 +170,19 @@ pub async fn notify(
     } else {
         format!("Nouveau module à suivre : « {title} »")
     };
-    state
-        .mailer
-        .send(OutgoingEmail {
+    crate::mailer::send_for(
+        state,
+        tenant.id,
+        OutgoingEmail {
             simulation: None,
             to: email,
             to_name: name,
             from_name: &brand.name,
             subject: &subject,
             html: &html,
-        })
-        .await
+        },
+    )
+    .await
 }
 
 // --- Administration --------------------------------------------------------------

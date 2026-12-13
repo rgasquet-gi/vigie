@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Messagerie{% endblock %}
+{% block nav_admin %}aria-current="page"{% endblock %}
+{% block content %}
+<div class="page">
+  {% let section = "mail" %}{% include "partials/admin_nav.html" %}
+  <h1>Messagerie</h1>
+  <p class="lead muted">Par défaut, les e-mails (invitations, rappels, simulations) partent du relais de la plateforme. Avec votre propre relais, ils partent de votre domaine, signés par vos enregistrements SPF et DKIM.</p>
+  {% if let Some(m) = message %}<div class="alert success" role="status">{{ m }}</div>{% endif %}
+  {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
+  <form method="post" action="/admin/mail" class="panel form">
+    <h2>{% if has_relay %}Votre relais{% else %}Utiliser votre relais{% endif %}</h2>
+    <label>Adresse d'expédition <input type="email" name="from_address" value="{{ from_address }}" placeholder="securite@votre-domaine.fr" required></label>
+    <label>Adresse du relais <span class="hint">{% if has_relay %}Un relais est enregistré (chiffré) : laissez vide pour le conserver.{% else %}Par exemple <code>smtp://utilisateur:mot-de-passe@smtp.votre-domaine.fr:587</code> (STARTTLS) ou <code>smtps://…:465</code>.{% endif %}</span>
+      <input name="smtp_url" type="password" autocomplete="new-password"{% if !has_relay %} required{% endif %}></label>
+    <div class="actions"><button class="btn">Enregistrer</button></div>
+  </form>
+  {% if has_relay %}
+  <div class="row section">
+    <form method="post" action="/admin/mail/test" class="panel grow-1"><h2>Tester</h2><p class="small muted">Envoie un e-mail à votre adresse par ce relais.</p><button class="btn ghost">Envoyer un e-mail de test</button></form>
+    <form method="post" action="/admin/mail/delete" class="panel grow-1"><h2>Revenir au relais de la plateforme</h2><p class="small muted">Votre relais est supprimé ; les e-mails repartent par celui de la plateforme.</p><button class="btn ghost danger">Supprimer votre relais</button></form>
+  </div>
+  {% else %}
+  <p class="small muted">Relais de la plateforme : mode « {{ instance_mode }} ».</p>
+  {% endif %}
+</div>
+{% endblock %}

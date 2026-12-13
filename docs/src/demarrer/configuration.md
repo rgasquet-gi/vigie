@@ -19,6 +19,7 @@ Vigie se configure par variables d'environnement. Sous Docker, elles sont dans l
 | `METRICS_TOKEN` | vide | Jeton exigé pour lire les métriques | `metrics.tokenSecret` |
 | `LOG_FORMAT` | `text` | `json` : une ligne JSON par événement | `config.logFormat` |
 | `SECRETS_KEY` | vide | Clé de chiffrement des secrets en base (32 octets en base64 : `openssl rand -base64 32`). Vide : secrets en clair | générée et conservée par le chart, ou `config.secretsKey.existingSecret` |
+| `SMTP_ALLOW_PRIVATE_NETWORKS` | `false` | Autorise un espace à utiliser un relais SMTP sur une adresse privée | `extraEnv` |
 | `SECRETS_KEY_PREVIOUS` | vide | Ancienne clé, pendant une rotation | clé `SECRETS_KEY_PREVIOUS` du Secret existant |
 | `BOOTSTRAP_TOKEN` | vide | Jeton exigé pour créer le premier administrateur de l'espace racine | `config.bootstrapTokenSecret` (nom d'un Secret) |
 | `DOMAIN_VERIFICATION` | `dns` | `dns` : un domaine ajouté n'est actif qu'après vérification TXT ; `trust` : immédiatement | `config.domainVerification` |
