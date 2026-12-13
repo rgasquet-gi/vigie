@@ -200,6 +200,7 @@ struct PageTpl {
     courses: Vec<CourseOption>,
     departments: Vec<String>,
     stats: Vec<AssignmentStat>,
+    seasons: Vec<super::certificates::SeasonRow>,
     message: Option<String>,
     error: Option<String>,
 }
@@ -269,6 +270,7 @@ async fn page_tpl(
         courses,
         departments,
         stats,
+        seasons: super::certificates::list(state, tenant.id).await?,
         message,
         error,
     })

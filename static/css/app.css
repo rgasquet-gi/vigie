@@ -154,6 +154,8 @@ progress::-moz-progress-bar { background: var(--primary); }
 .overdue { color: var(--ko); font-weight: 700; }
 .panel.assigned { border-left: 4px solid var(--primary); }
 .panel.assigned .list { border: 0; }
+.certificate { border-left: 4px solid var(--primary); }
+.season { margin: 0 0 .8rem; }
 .inline-links { display: flex; flex-wrap: wrap; gap: .8rem 2.5rem; align-items: baseline; }
 .inline-links h2 { margin: 0; }
 

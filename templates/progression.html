@@ -45,9 +45,20 @@
     </ul>
   </section>
 
+  <section class="panel section certificate" aria-labelledby="h-cert">
+    <h2 id="h-cert">Certificat</h2>
+    {% if certificate_ready %}
+    <p>Vous avez validé les {{ modules_total }} modules : votre certificat de sensibilisation est prêt. Il porte un code que toute personne peut vérifier.</p>
+    <a class="btn" href="/progression/certificate.pdf">Télécharger mon certificat (PDF)</a>
+    {% else %}
+    <p class="muted">Validez les {{ modules_total }} modules pour obtenir votre certificat : {{ modules_done }} sur {{ modules_total }} pour l'instant.</p>
+    {% endif %}
+  </section>
+
   <div class="row section">
     <section class="grow-1" aria-labelledby="h-team">
       <h2 id="h-team">Défi des services</h2>
+      {% if let Some((name, end, days)) = season %}<p class="season"><strong>Saison « {{ name }} »</strong> : jusqu'au {{ end }}, encore {{ days }} jour(s). Seuls les points gagnés pendant la saison comptent.</p>{% endif %}
       {% if teams.is_empty() %}
       <div class="panel"><p class="muted">Le classement apparaît dès qu'un service compte au moins 3 participants.</p></div>
       {% else %}

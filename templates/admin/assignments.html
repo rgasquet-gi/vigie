@@ -26,6 +26,27 @@
     <div class="actions"><button class="btn">Assigner</button></div>
   </form>
 
+  <section class="section" aria-labelledby="h-seasons">
+    <h2 id="h-seasons">Saisons de défis</h2>
+    <p class="small muted">Pendant une saison, le défi des services ne compte que les points gagnés depuis son début : de quoi relancer l'intérêt chaque trimestre. Les saisons ne se chevauchent pas.</p>
+    <div class="row">
+      <form method="post" action="/admin/seasons" class="panel form grow-1">
+        <label>Nom <input name="name" required maxlength="80" placeholder="Hiver 2027"></label>
+        <div class="row"><label class="grow-1">Début <input type="date" name="starts_on" required></label><label class="grow-1">Fin <input type="date" name="ends_on" required></label></div>
+        <div class="actions"><button class="btn">Créer la saison</button></div>
+      </form>
+      <div class="grow-2">
+        {% if seasons.is_empty() %}<p class="muted">Aucune saison : le défi porte sur tous les points depuis le début.</p>{% else %}
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th scope="col">Saison</th><th scope="col">Période</th><th scope="col">Service vainqueur</th><th scope="col"><span class="skip">Action</span></th></tr></thead>
+          <tbody>{% for s in seasons %}<tr><th scope="row">{{ s.name }}{% if s.current %} <span class="badge info">en cours</span>{% endif %}</th><td>{{ s.period }}</td><td>{% if let Some(w) = s.winner %}{{ w }}{% else %}—{% endif %}</td>
+            <td><form method="post" action="/admin/seasons/{{ s.id }}/delete"><button class="link danger">Supprimer</button></form></td></tr>{% endfor %}</tbody>
+        </table></div>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
   <section class="section" aria-labelledby="h-stats">
     <h2 id="h-stats">Suivi</h2>
     {% if stats.is_empty() %}<p class="muted">Aucun module assigné pour l'instant.</p>{% else %}

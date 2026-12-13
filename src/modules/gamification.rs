@@ -230,6 +230,11 @@ struct ProgressionTpl {
     earned: usize,
     history: Vec<HistoryRow>,
     teams: Vec<TeamRow>,
+    /// Saison en cours : nom, date de fin, jours restants.
+    season: Option<(String, String, i32)>,
+    modules_done: i64,
+    modules_total: i64,
+    certificate_ready: bool,
 }
 
 fn reason_label(reason: &str) -> &'static str {
@@ -284,14 +289,20 @@ async fn progression(
         })
         .collect();
     // Défi par service : moyenne par personne, services d'au moins 3 personnes.
+    // Pendant une saison, seuls les points gagnés depuis son début comptent.
+    let season = super::certificates::current(&state, tenant.id).await?;
     let teams = client
         .query(
             "SELECT u.department, (COALESCE(sum(p.points), 0) / count(DISTINCT u.id))::int8 AS average \
-             FROM users u LEFT JOIN user_points p ON p.user_id = u.id \
+             FROM users u LEFT JOIN user_points p ON p.user_id = u.id AND ( \
+               NOT EXISTS (SELECT 1 FROM seasons s WHERE s.tenant_id = $1 \
+                           AND (now() AT TIME ZONE $2)::date BETWEEN s.starts_on AND s.ends_on) \
+               OR (p.created_at AT TIME ZONE $2)::date >= (SELECT s.starts_on FROM seasons s WHERE s.tenant_id = $1 \
+                           AND (now() AT TIME ZONE $2)::date BETWEEN s.starts_on AND s.ends_on LIMIT 1)) \
              WHERE u.tenant_id = $1 AND u.is_active \
              GROUP BY u.department HAVING count(DISTINCT u.id) >= 3 \
              ORDER BY average DESC, u.department LIMIT 10",
-            &[&tenant.id],
+            &[&tenant.id, &state.config.default_timezone],
         )
         .await?
         .iter()
@@ -306,6 +317,8 @@ async fn progression(
             }
         })
         .collect();
+    let (modules_done, modules_total) =
+        super::certificates::progress(&state, tenant.id, user.id).await?;
     Ok(ProgressionTpl {
         brand: tenant.brand(),
         user: Some(user.view(&tenant)),
@@ -315,6 +328,10 @@ async fn progression(
         badges,
         history,
         teams,
+        season,
+        modules_done,
+        modules_total,
+        certificate_ready: modules_total > 0 && modules_done == modules_total,
     })
 }
 

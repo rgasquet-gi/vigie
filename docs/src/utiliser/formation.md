@@ -60,3 +60,11 @@ Les grades suivent l'équipage d'un navire : **Mousse**, **Matelot** (150 points
 
 La page **Progression** affiche le grade, les badges, les dernières récompenses et le **défi des services** : un classement par moyenne de points par personne, **sans aucun nom**. Les services de moins de 3 personnes n'y figurent pas, pour qu'on ne puisse identifier personne.
 
+
+## Certificat de fin de parcours
+
+Une personne qui a validé tous les modules de son espace télécharge, depuis **Ma progression**, un **certificat** en PDF à son nom. Il porte un code de vérification (`XXXX-XXXX-XXXX-XXXX`) : la page publique `/certificat/<code>` confirme qu'il a bien été délivré, par quelle organisation et à quelle date, sans rien révéler d'autre. Si de nouveaux modules sont publiés, un nouveau certificat est délivré une fois ceux-ci validés.
+
+## Saisons de défis
+
+Dans **Administration → Parcours**, créez des **saisons** (par exemple une par trimestre). Pendant une saison, le défi des services ne compte que les points gagnés depuis son début, ce qui remet tout le monde sur la ligne de départ. Les saisons ne se chevauchent pas ; pour les saisons terminées, la liste indique le service vainqueur.

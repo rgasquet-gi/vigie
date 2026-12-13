@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Vérification d'un certificat{% endblock %}
+{% block content %}
+<div class="landing">
+  {% if let Some((holder, day, modules)) = found %}
+  <h1>Certificat authentique</h1>
+  <div class="alert success" role="status">
+    <p>Ce certificat de sensibilisation à la cybersécurité a bien été délivré par <strong>{{ brand.name }}</strong> à <strong>{{ holder }}</strong>, le {{ day }}, pour {{ modules }} modules validés.</p>
+  </div>
+  <p class="small muted">Vigie ne communique aucune autre information sur cette personne.</p>
+  {% else %}
+  <h1>Certificat introuvable</h1>
+  <div class="alert error" role="alert"><p>Aucun certificat ne correspond à ce code. Vérifiez sa saisie, tirets compris.</p></div>
+  {% endif %}
+</div>
+{% endblock %}
