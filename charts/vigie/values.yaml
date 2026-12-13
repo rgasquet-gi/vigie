@@ -43,6 +43,9 @@ config:
   mailFrom: "securite@exemple.fr"
   # Secret existant contenant SMTP_URL, ex. smtp://utilisateur:secret@relais:587
   smtpUrlSecret: ""
+  # Autorise un fournisseur OIDC sur une adresse privée (Keycloak dans le cluster…).
+  # Désactivé par défaut : le SSO ne doit pas permettre de sonder le réseau interne.
+  oidcAllowPrivateNetworks: false
   logLevel: "vigie=info,tower_http=info"
   # Derrière un Ingress ou une Route, l'adresse du client est lue dans
   # X-Forwarded-For (limitation des tentatives de connexion par adresse).

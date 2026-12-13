@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Authentification : mot de passe (Argon2id), MFA TOTP, sessions, rôles.
-//!
-//! SSO OIDC / SAML et provisionnement SCIM : voir ROADMAP.md. Le schéma
-//! (`users.external_id`, `password_hash` facultatif) est déjà prêt.
+//! Authentification : mot de passe (Argon2id), MFA TOTP, sessions, rôles,
+//! invitations (`account`) et SSO OpenID Connect (`sso`).
 
 pub mod account;
 pub mod mfa;
 pub mod password;
 pub mod session;
+pub mod sso;
 
 use askama::Template;
 use axum::{
@@ -43,6 +42,7 @@ pub fn routes() -> Router<AppState> {
         .route("/logout", post(logout))
         .route("/account/mfa", get(mfa_setup_page).post(mfa_setup_submit))
         .merge(account::routes())
+        .merge(sso::routes())
 }
 
 // ---------------------------------------------------------------------------
@@ -57,6 +57,7 @@ struct LoginTpl {
     error: Option<String>,
     can_register: bool,
     tip: &'static str,
+    sso_label: Option<String>,
 }
 
 /// « Réflexe du jour » affiché sur la page de connexion.
@@ -140,15 +141,36 @@ fn login_tpl(tenant: &Tenant, error: Option<String>, can_register: bool) -> Logi
         error,
         can_register,
         tip: tip_of_the_day(),
+        sso_label: None,
+    }
+}
+
+#[derive(Deserialize)]
+struct LoginQuery {
+    sso: Option<String>,
+}
+
+/// Message affiché après un échec du SSO (code fixe, jamais repris tel quel).
+fn sso_error_message(code: &str) -> &'static str {
+    match code {
+        "domaine" => "Votre adresse n'appartient pas à un domaine autorisé pour cet espace.",
+        "inconnu" => "Aucun compte ne correspond à votre identité. Demandez une invitation à votre administrateur.",
+        "non-verifie" => "Le fournisseur d'identité n'a pas confirmé votre adresse e-mail.",
+        "desactive" => "Ce compte est désactivé.",
+        _ => "La connexion par l'authentification unique a échoué. Réessayez, ou utilisez votre mot de passe.",
     }
 }
 
 async fn login_page(
     State(state): State<AppState>,
     Extension(tenant): Extension<Tenant>,
+    axum::extract::Query(q): axum::extract::Query<LoginQuery>,
 ) -> AppResult<Response> {
     let can_register = bootstrap_open(&state, &tenant).await?;
-    Ok(login_tpl(&tenant, None, can_register).into_response())
+    let error = q.sso.as_deref().map(|c| sso_error_message(c).to_string());
+    let mut tpl = login_tpl(&tenant, error, can_register);
+    tpl.sso_label = sso::button_label(&state, tenant.id).await?;
+    Ok(tpl.into_response())
 }
 
 #[derive(Deserialize)]

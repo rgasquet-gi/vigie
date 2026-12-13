@@ -92,6 +92,9 @@ button.link.danger { color: var(--ko); }
 
 .form { display: flex; flex-direction: column; gap: 1.1rem; }
 label, .label { display: flex; flex-direction: column; gap: .4rem; font-weight: 700; }
+label.check { flex-direction: row; align-items: center; gap: .6rem; }
+label.check input { width: 1.2rem; height: 1.2rem; margin: 0; }
+.lead { max-width: 62ch; margin-top: -.4rem; }
 .hint { font-weight: 400; font-size: .9rem; color: var(--muted); }
 input, select, textarea { font: 1rem "Atkinson Hyperlegible", sans-serif; color: var(--ink); padding: .65rem .75rem; border: 1px solid var(--field); background: #fff; min-height: 46px; }
 textarea { min-height: 9rem; resize: vertical; }
@@ -119,6 +122,10 @@ code.break { word-break: break-all; }
 /* --- Connexion ---------------------------------------------------------- */
 .auth { display: flex; flex-wrap: wrap; gap: 2.5rem; justify-content: center; align-items: flex-start; padding: 4.5rem 2rem; }
 .auth .panel { flex: 0 1 420px; min-width: 0; padding: 2.25rem; }
+.auth .sso .btn { width: 100%; justify-content: center; }
+.divider { display: flex; align-items: center; gap: .75rem; color: var(--muted); font-size: .9rem; margin: 1.25rem 0 .5rem; }
+.divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.auth .panel > p.small { margin: 1rem 0 0; }
 .auth-tip { flex: 0 1 360px; min-width: 0; padding-top: .5rem; }
 .auth-tip h2 { font-size: 1.1rem; }
 .auth-tip .tip { font-size: 1.25rem; line-height: 1.45; }

@@ -35,6 +35,10 @@ pub struct Config {
     /// `dns` : un domaine ajouté n'est routé qu'après vérification TXT ;
     /// `trust` : routé aussitôt (développement, opérateur unique).
     pub domain_verification: String,
+    /// Autorise un fournisseur OIDC en http:// (tests uniquement).
+    pub oidc_allow_http: bool,
+    /// Autorise un fournisseur OIDC sur un réseau privé (Keycloak interne…).
+    pub oidc_allow_private_networks: bool,
 }
 
 impl Config {
@@ -68,7 +72,38 @@ impl Config {
                 .filter(|t| !t.trim().is_empty()),
             trust_proxy_headers: env_bool("TRUST_PROXY_HEADERS", false),
             domain_verification: env_or("DOMAIN_VERIFICATION", "dns"),
+            oidc_allow_http: env_bool("OIDC_ALLOW_HTTP", false),
+            oidc_allow_private_networks: env_bool("OIDC_ALLOW_PRIVATE_NETWORKS", false),
         })
+    }
+}
+
+#[cfg(test)]
+impl Config {
+    /// Configuration par défaut pour les tests unitaires.
+    pub fn from_env_for_tests() -> Self {
+        Self {
+            database_url: String::new(),
+            bind_addr: "127.0.0.1:0".into(),
+            public_base_url: "http://localhost:8080".into(),
+            secure_cookies: false,
+            default_tenant_slug: "default".into(),
+            default_tenant_name: "Vigie".into(),
+            default_tenant_domains: vec![],
+            default_tenant_is_reseller: false,
+            strict_tenant_domains: false,
+            require_mfa_for_privileged: true,
+            session_ttl_hours: 12,
+            static_dir: "static".into(),
+            mail_mode: "log".into(),
+            smtp_url: None,
+            mail_from: "vigie@localhost".into(),
+            bootstrap_token: None,
+            trust_proxy_headers: false,
+            domain_verification: "dns".into(),
+            oidc_allow_http: false,
+            oidc_allow_private_networks: false,
+        }
     }
 }
 

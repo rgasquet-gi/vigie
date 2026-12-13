@@ -39,6 +39,19 @@ pub async fn create(
     mfa_verified: bool,
     ttl_hours: i64,
 ) -> AppResult<String> {
+    create_with(pool, user_id, tenant_id, mfa_verified, false, ttl_hours).await
+}
+
+/// Ouvre une session ; `via_sso` : le fournisseur d'identité a authentifié la
+/// personne, y compris son second facteur.
+pub async fn create_with(
+    pool: &Pool,
+    user_id: Uuid,
+    tenant_id: Uuid,
+    mfa_verified: bool,
+    via_sso: bool,
+    ttl_hours: i64,
+) -> AppResult<String> {
     let token = new_token();
     let client = pool.get().await?;
     // Ménage opportuniste des sessions expirées.
@@ -47,13 +60,14 @@ pub async fn create(
         .await?;
     client
         .execute(
-            "INSERT INTO sessions (token_hash, user_id, tenant_id, mfa_verified, expires_at) \
-             VALUES ($1, $2, $3, $4, now() + make_interval(hours => $5::int))",
+            "INSERT INTO sessions (token_hash, user_id, tenant_id, mfa_verified, via_sso, expires_at) \
+             VALUES ($1, $2, $3, $4, $5, now() + make_interval(hours => $6::int))",
             &[
                 &hash_token(&token),
                 &user_id,
                 &tenant_id,
                 &mfa_verified,
+                &via_sso,
                 &(ttl_hours as i32),
             ],
         )
@@ -107,6 +121,8 @@ pub struct CurrentUser {
     pub department: String,
     pub role: String,
     pub totp_enabled: bool,
+    /// Session ouverte par le SSO.
+    pub via_sso: bool,
 }
 
 impl CurrentUser {
@@ -167,7 +183,7 @@ async fn load(parts: &Parts, state: &AppState) -> AppResult<Option<Loaded>> {
     let row = client
         .query_opt(
             "SELECT u.id, u.tenant_id, u.email, u.name, u.department, u.role, u.totp_enabled, \
-                    s.mfa_verified \
+                    s.mfa_verified, s.via_sso \
              FROM sessions s JOIN users u ON u.id = s.user_id \
              WHERE s.token_hash = $1 AND s.tenant_id = $2 AND s.expires_at > now() AND u.is_active",
             &[&token_hash, &tenant.id],
@@ -182,6 +198,7 @@ async fn load(parts: &Parts, state: &AppState) -> AppResult<Option<Loaded>> {
             department: r.get("department"),
             role: r.get("role"),
             totp_enabled: r.get("totp_enabled"),
+            via_sso: r.get("via_sso"),
         },
         mfa_verified: r.get("mfa_verified"),
         token_hash,
@@ -240,7 +257,8 @@ pub fn require_manager(user: &CurrentUser, state: &AppState) -> AppResult<()> {
 }
 
 fn require_mfa_if_privileged(user: &CurrentUser, state: &AppState) -> AppResult<()> {
-    if state.config.require_mfa_for_privileged && !user.totp_enabled {
+    // Avec le SSO, le second facteur relève du fournisseur d'identité.
+    if state.config.require_mfa_for_privileged && !user.totp_enabled && !user.via_sso {
         return Err(AppError::MfaRequired);
     }
     Ok(())

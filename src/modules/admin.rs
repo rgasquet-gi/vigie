@@ -13,7 +13,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::{
-    auth::{account, require_admin, CurrentUser},
+    auth::{account, require_admin, sso, CurrentUser},
     db,
     error::AppResult,
     state::AppState,
@@ -31,6 +31,7 @@ pub fn routes() -> Router<AppState> {
         .route("/admin/users/:id/deactivate", post(user_deactivate))
         .route("/admin/users/:id/invite", post(user_reinvite))
         .route("/admin/branding", get(branding_page).post(branding_submit))
+        .route("/admin/sso", get(sso_page).post(sso_submit))
         .route("/admin/domains", post(domain_add))
         .route("/admin/domains/verify", post(domain_verify))
         .route("/admin/tenants", get(tenants_page).post(tenant_create))
@@ -397,6 +398,171 @@ async fn user_deactivate(
     )
     .await;
     Ok(Redirect::to("/admin/users").into_response())
+}
+
+// ---------------------------------------------------------------------------
+// Authentification unique (OIDC)
+// ---------------------------------------------------------------------------
+
+#[derive(Template)]
+#[template(path = "admin/sso.html")]
+struct SsoTpl {
+    brand: Brand,
+    user: Option<UserView>,
+    enabled: bool,
+    issuer: String,
+    client_id: String,
+    has_secret: bool,
+    allowed_domains: String,
+    auto_create: bool,
+    button_label: String,
+    redirect_uri: String,
+    message: Option<String>,
+    error: Option<String>,
+}
+
+const DEFAULT_SSO_LABEL: &str = "Se connecter avec le compte de l'entreprise";
+
+async fn sso_tpl(
+    state: &AppState,
+    tenant: &Tenant,
+    user: &CurrentUser,
+    headers: &axum::http::HeaderMap,
+    message: Option<String>,
+    error: Option<String>,
+) -> AppResult<SsoTpl> {
+    let cfg = sso::load(state, tenant.id).await?;
+    Ok(SsoTpl {
+        brand: tenant.brand(),
+        user: Some(user.view(tenant)),
+        enabled: cfg.as_ref().is_some_and(|c| c.enabled),
+        issuer: cfg.as_ref().map(|c| c.issuer.clone()).unwrap_or_default(),
+        client_id: cfg
+            .as_ref()
+            .map(|c| c.client_id.clone())
+            .unwrap_or_default(),
+        has_secret: cfg.as_ref().is_some_and(|c| !c.client_secret.is_empty()),
+        allowed_domains: cfg
+            .as_ref()
+            .map(|c| c.allowed_domains.clone())
+            .unwrap_or_default(),
+        auto_create: cfg.as_ref().map_or(true, |c| c.auto_create),
+        button_label: cfg
+            .map(|c| c.button_label)
+            .unwrap_or_else(|| DEFAULT_SSO_LABEL.into()),
+        redirect_uri: sso::redirect_uri(&state.config, headers),
+        message,
+        error,
+    })
+}
+
+async fn sso_page(
+    State(state): State<AppState>,
+    Extension(tenant): Extension<Tenant>,
+    user: CurrentUser,
+    headers: axum::http::HeaderMap,
+) -> AppResult<SsoTpl> {
+    require_admin(&user, &state)?;
+    sso_tpl(&state, &tenant, &user, &headers, None, None).await
+}
+
+#[derive(Deserialize)]
+struct SsoForm {
+    #[serde(default)]
+    enabled: Option<String>,
+    issuer: String,
+    client_id: String,
+    #[serde(default)]
+    client_secret: String,
+    #[serde(default)]
+    allowed_domains: String,
+    #[serde(default)]
+    auto_create: Option<String>,
+    #[serde(default)]
+    button_label: String,
+}
+
+async fn sso_submit(
+    State(state): State<AppState>,
+    Extension(tenant): Extension<Tenant>,
+    user: CurrentUser,
+    headers: axum::http::HeaderMap,
+    Form(form): Form<SsoForm>,
+) -> AppResult<SsoTpl> {
+    require_admin(&user, &state)?;
+    let enabled = form.enabled.as_deref() == Some("on");
+    let issuer = form.issuer.trim().to_string();
+    let client_id = form.client_id.trim().to_string();
+    let label = form.button_label.trim();
+    let label = if label.is_empty() {
+        DEFAULT_SSO_LABEL
+    } else {
+        label
+    };
+    let fail =
+        |msg: String| async { sso_tpl(&state, &tenant, &user, &headers, None, Some(msg)).await };
+    if issuer.len() > 500
+        || client_id.is_empty()
+        || client_id.len() > 500
+        || label.chars().count() > 80
+    {
+        return fail(
+            "Émetteur, identifiant client et texte du bouton requis (longueurs raisonnables)."
+                .into(),
+        )
+        .await;
+    }
+    let existing = sso::load(&state, tenant.id).await?;
+    let secret = if form.client_secret.is_empty() {
+        existing.map(|c| c.client_secret).unwrap_or_default()
+    } else {
+        form.client_secret.clone()
+    };
+    if secret.is_empty() || secret.len() > 1000 {
+        return fail("Secret client requis.".into()).await;
+    }
+    // La découverte valide l'émetteur avant toute activation.
+    if enabled {
+        if let Err(e) = sso::discover(&state.config, &issuer).await {
+            return fail(e).await;
+        }
+    } else if let Err(e) = sso::check_outbound_url(&state.config, &issuer).await {
+        return fail(e).await;
+    }
+    let auto_create = form.auto_create.as_deref() == Some("on");
+    let client = state.pool.get().await?;
+    client
+        .execute(
+            "INSERT INTO tenant_sso (tenant_id, enabled, issuer, client_id, client_secret, allowed_domains, auto_create, button_label) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8) \
+             ON CONFLICT (tenant_id) DO UPDATE SET enabled = $2, issuer = $3, client_id = $4, client_secret = $5, \
+               allowed_domains = $6, auto_create = $7, button_label = $8, updated_at = now()",
+            &[
+                &tenant.id,
+                &enabled,
+                &issuer,
+                &client_id,
+                &secret,
+                &form.allowed_domains.trim(),
+                &auto_create,
+                &label,
+            ],
+        )
+        .await?;
+    db::audit(
+        &state.pool,
+        tenant.id,
+        Some(user.id),
+        "admin.sso_updated",
+        serde_json::json!({ "enabled": enabled, "issuer": issuer, "auto_create": auto_create }),
+    )
+    .await;
+    let message = Some(if enabled {
+        "Authentification unique activée : le bouton apparaît sur la page de connexion.".to_string()
+    } else {
+        "Configuration enregistrée (authentification unique désactivée).".to_string()
+    });
+    sso_tpl(&state, &tenant, &user, &headers, message, None).await
 }
 
 // ---------------------------------------------------------------------------

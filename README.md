@@ -26,7 +26,7 @@ Vigie aide les organisations à former leurs collaborateurs aux bons réflexes d
 | **Marque blanche** | Nom, logo, couleurs et e-mail de support par espace ; domaines personnalisés. |
 | **Multi-tenant et revendeurs** | Un espace par client, résolu à partir du domaine. Un espace « revendeur » crée et gère les espaces de ses clients. |
 | **Sécurité** | Argon2id, MFA TOTP (obligatoire pour les rôles privilégiés), sessions en base hachées, rôles (administrateur, responsable, collaborateur), journal d'audit. |
-| **Annuaire** | Import et synchronisation CSV des utilisateurs. SSO OIDC/SAML et SCIM : voir la [feuille de route](ROADMAP.md). |
+| **Annuaire** | Invitations par e-mail, import CSV, SSO OpenID Connect par espace. SAML et SCIM : voir la [feuille de route](ROADMAP.md). |
 
 ### Garde-fous des simulations de phishing
 
