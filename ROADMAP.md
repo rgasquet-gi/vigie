@@ -17,7 +17,8 @@ Version actuelle : **0.1 (MVP)**. Les quatre modules du cahier des charges fonct
 
 - [x] **SSO OIDC** par espace (Entra ID, Google Workspace, Okta, Keycloak) : PKCE, création des comptes à la première connexion, domaines autorisés.
 - [ ] **SSO SAML 2.0** (en attendant : Keycloak en intermédiaire, voir la documentation SSO).
-- [ ] **Provisionnement SCIM 2.0** et synchronisation planifiée (LDAP / Entra ID).
+- [x] **Provisionnement SCIM 2.0** (utilisateurs) : création, mise à jour, désactivation, jetons par espace.
+- [ ] Groupes SCIM et synchronisation LDAP planifiée.
 - [ ] **Bouton « Signaler »** pour Outlook et Gmail, branché sur `/t/r/:token`.
 
 ## v0.4 : contenus et pilotage

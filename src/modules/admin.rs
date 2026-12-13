@@ -32,6 +32,8 @@ pub fn routes() -> Router<AppState> {
         .route("/admin/users/:id/invite", post(user_reinvite))
         .route("/admin/branding", get(branding_page).post(branding_submit))
         .route("/admin/sso", get(sso_page).post(sso_submit))
+        .route("/admin/scim/tokens", post(scim_token_create))
+        .route("/admin/scim/tokens/revoke", post(scim_token_revoke))
         .route("/admin/domains", post(domain_add))
         .route("/admin/domains/verify", post(domain_verify))
         .route("/admin/tenants", get(tenants_page).post(tenant_create))
@@ -417,6 +419,9 @@ struct SsoTpl {
     auto_create: bool,
     button_label: String,
     redirect_uri: String,
+    scim_url: String,
+    scim_tokens: Vec<super::scim::TokenRow>,
+    new_scim_token: Option<String>,
     message: Option<String>,
     error: Option<String>,
 }
@@ -450,10 +455,75 @@ async fn sso_tpl(
         button_label: cfg
             .map(|c| c.button_label)
             .unwrap_or_else(|| DEFAULT_SSO_LABEL.into()),
+        scim_url: sso::redirect_uri(&state.config, headers).replace("/sso/callback", "/scim/v2"),
         redirect_uri: sso::redirect_uri(&state.config, headers),
+        scim_tokens: super::scim::list_tokens(state, tenant.id).await?,
+        new_scim_token: None,
         message,
         error,
     })
+}
+
+#[derive(Deserialize)]
+struct ScimTokenForm {
+    #[serde(default)]
+    label: String,
+}
+
+async fn scim_token_create(
+    State(state): State<AppState>,
+    Extension(tenant): Extension<Tenant>,
+    user: CurrentUser,
+    headers: axum::http::HeaderMap,
+    Form(form): Form<ScimTokenForm>,
+) -> AppResult<SsoTpl> {
+    require_admin(&user, &state)?;
+    let label: String = form.label.trim().chars().take(80).collect();
+    let label = if label.is_empty() {
+        "Annuaire".to_string()
+    } else {
+        label
+    };
+    let token = super::scim::create_token(&state, tenant.id, &label).await?;
+    db::audit(
+        &state.pool,
+        tenant.id,
+        Some(user.id),
+        "admin.scim_token_created",
+        serde_json::json!({ "label": label }),
+    )
+    .await;
+    let mut tpl = sso_tpl(&state, &tenant, &user, &headers, None, None).await?;
+    tpl.new_scim_token = Some(token);
+    Ok(tpl)
+}
+
+#[derive(Deserialize)]
+struct ScimRevokeForm {
+    prefix: String,
+}
+
+async fn scim_token_revoke(
+    State(state): State<AppState>,
+    Extension(tenant): Extension<Tenant>,
+    user: CurrentUser,
+    headers: axum::http::HeaderMap,
+    Form(form): Form<ScimRevokeForm>,
+) -> AppResult<SsoTpl> {
+    require_admin(&user, &state)?;
+    let revoked = super::scim::revoke_token(&state, tenant.id, &form.prefix).await?;
+    if revoked {
+        db::audit(
+            &state.pool,
+            tenant.id,
+            Some(user.id),
+            "admin.scim_token_revoked",
+            serde_json::json!({ "prefix": form.prefix }),
+        )
+        .await;
+    }
+    let message = revoked.then(|| "Jeton révoqué.".to_string());
+    sso_tpl(&state, &tenant, &user, &headers, message, None).await
 }
 
 async fn sso_page(
