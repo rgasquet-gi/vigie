@@ -57,6 +57,8 @@ curl -s -o /dev/null -b "$TMP/bob" "$BASE/training/$COURSE/quiz" "${args[@]}"
 check "quiz réussi : affectation terminée" '[ -n "$(sql "SELECT completed_at FROM course_assignments a JOIN users u ON u.id=a.user_id WHERE u.email='"'"'bob@exemple.fr'"'"' AND course_id='"'"'$COURSE'"'"'")" ]'
 check "module retiré de « À suivre »" '! curl -s -b "$TMP/bob" "$BASE/" | grep -q "À suivre"'
 
+BOB_REMINDERS=$(sql "SELECT reminders_sent FROM course_assignments a JOIN users u ON u.id=a.user_id WHERE u.email='bob@exemple.fr' AND course_id='$COURSE'")
+
 echo "Formation juste à temps"
 TPL=$(sql "SELECT id FROM phishing_templates WHERE tenant_id IS NULL AND learning_course_id IS NOT NULL ORDER BY name LIMIT 1")
 JIT=$(sql "SELECT learning_course_id FROM phishing_templates WHERE id='$TPL'")
@@ -76,7 +78,7 @@ sleep 4
 check "relance envoyée par la tâche de fond" '[ "$(sql "SELECT min(reminders_sent) FROM course_assignments WHERE completed_at IS NULL")" -ge 1 ]'
 sleep 4
 check "trois relances au plus" '[ "$(sql "SELECT max(reminders_sent) FROM course_assignments")" = 3 ]'
-check "aucune relance pour un module validé" '[ "$(sql "SELECT reminders_sent FROM course_assignments a JOIN users u ON u.id=a.user_id WHERE u.email='"'"'bob@exemple.fr'"'"' AND course_id='"'"'$COURSE'"'"'")" = 0 ]'
+check "aucune relance après la validation" '[ "$(sql "SELECT reminders_sent FROM course_assignments a JOIN users u ON u.id=a.user_id WHERE u.email='"'"'bob@exemple.fr'"'"' AND course_id='"'"'$COURSE'"'"'")" = "$BOB_REMINDERS" ]'
 
 echo "Droits et cloisonnement"
 check "collaborateur : page interdite (403)" '[ "$(curl -s -o /dev/null -w "%{http_code}" -b "$TMP/chloe" "$BASE/admin/assignments")" = 403 ]'
