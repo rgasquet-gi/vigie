@@ -3,6 +3,7 @@
 
 pub mod admin;
 pub mod assignments;
+pub mod certificates;
 pub mod content;
 pub mod dashboard;
 pub mod exercises;
