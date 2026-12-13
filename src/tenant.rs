@@ -35,8 +35,8 @@ pub const MODULES: [(&str, &str, &str, &[&str]); 4] = [
     (
         "simulations",
         "Simulations",
-        "Campagnes d'hameçonnage par e-mail et affiches QR.",
-        &["/phishing"],
+        "Campagnes d'hameçonnage par e-mail, affiches QR et bouton « Signaler ».",
+        &["/phishing", "/addin"],
     ),
     (
         "boite_a_outils",

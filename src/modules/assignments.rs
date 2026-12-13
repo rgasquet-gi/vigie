@@ -173,6 +173,7 @@ pub async fn notify(
     state
         .mailer
         .send(OutgoingEmail {
+            simulation: None,
             to: email,
             to_name: name,
             from_name: &brand.name,

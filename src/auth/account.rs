@@ -139,6 +139,7 @@ pub async fn invite(
     state
         .mailer
         .send(OutgoingEmail {
+            simulation: None,
             to: email,
             to_name: name,
             from_name: &brand.name,
@@ -221,6 +222,7 @@ async fn forgot_submit(
     state
         .mailer
         .send(OutgoingEmail {
+            simulation: None,
             to: &email,
             to_name: &name,
             from_name: &brand.name,

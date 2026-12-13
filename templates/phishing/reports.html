@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Signalements{% endblock %}
+{% block nav_phishing %}aria-current="page"{% endblock %}
+{% block content %}
+<div class="page">
+  <p><a href="/phishing">← Simulations</a></p>
+  <div class="page-head">
+    <div>
+      <h1>Signalements</h1>
+      <p class="muted">Messages signalés avec le bouton « Signaler » d'Outlook ou de Gmail. Les simulations reconnues sont comptées dans leur campagne ; les autres arrivent ici, pour l'équipe de sécurité.</p>
+    </div>
+    {% if let Some(d) = report_delay %}<div class="kpi good"><strong>{{ d }}</strong>délai moyen de signalement des simulations</div>{% endif %}
+  </div>
+  {% if let Some(m) = message %}<div class="alert success" role="status">{{ m }}</div>{% endif %}
+
+  {% if reports.is_empty() %}
+  <div class="panel"><p><strong>Aucun message suspect signalé.</strong></p><p class="muted">Installez le bouton « Signaler » pour que chacun puisse remonter un message douteux en un clic.</p></div>
+  {% else %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th scope="col">Reçu le</th><th scope="col">Signalé par</th><th scope="col">Expéditeur</th><th scope="col">Objet</th><th scope="col">Suivi</th></tr></thead>
+      <tbody>
+      {% for r in reports %}
+        <tr{% if r.handled.is_some() %} class="inactive"{% endif %}>
+          <td>{{ r.created }}<br><span class="small muted">{{ r.source }}</span></td>
+          <td>{{ r.reporter }}</td>
+          <td>{{ r.sender }}</td>
+          <td>{{ r.subject }}{% if !r.headers.is_empty() %}<details><summary class="small">En-têtes</summary><pre class="headers">{{ r.headers }}</pre></details>{% endif %}</td>
+          <td>{% if let Some(h) = r.handled %}Traité le {{ h }}{% else %}<form method="post" action="/phishing/reports/{{ r.id }}/handled"><button class="link">Marquer comme traité</button></form>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  {% if is_admin %}
+  <section class="section panel" aria-labelledby="h-install">
+    <h2 id="h-install">Installer le bouton « Signaler »</h2>
+    <h3>Outlook (Microsoft 365)</h3>
+    <ol>
+      <li><a href="/addin/outlook/manifest.xml">Téléchargez le manifeste</a> de votre espace.</li>
+      <li>Dans le centre d'administration Microsoft 365 : <em>Paramètres → Applications intégrées → Charger des applications personnalisées</em>, choisissez « Complément Office » et déposez le fichier. Affectez-le aux utilisateurs concernés.</li>
+      <li>Le bouton <strong>Signaler</strong> apparaît dans la lecture des messages (Outlook web, Windows, Mac). Le déploiement peut prendre quelques heures.</li>
+    </ol>
+    <h3>Gmail (Google Workspace)</h3>
+    <ol>
+      <li>Créez un projet Apps Script avec les fichiers du dossier <code>addins/gmail</code> du dépôt de Vigie.</li>
+      <li>Dans <em>Paramètres du projet → Propriétés du script</em>, ajoutez <code>VIGIE_URL</code> = <code>{{ base }}</code> et <code>VIGIE_REPORT_KEY</code> = la clé ci-dessous.</li>
+      <li>Déployez-le comme module complémentaire Google Workspace, puis installez-le pour votre domaine depuis la console d'administration.</li>
+    </ol>
+    <p>Clé de signalement : <code class="secret">{{ key }}</code></p>
+    <form method="post" action="/phishing/reports/key" class="form small">
+      <p class="small muted">Changer la clé désactive les boutons déjà installés jusqu'à leur mise à jour.</p>
+      <div class="actions"><button class="btn ghost">Changer la clé</button></div>
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

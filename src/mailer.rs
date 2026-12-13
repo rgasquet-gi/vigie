@@ -22,6 +22,27 @@ pub struct OutgoingEmail<'a> {
     pub from_name: &'a str,
     pub subject: &'a str,
     pub html: &'a str,
+    /// Jeton d'une simulation : en-tête `X-Vigie-Simulation`, lu par le bouton
+    /// « Signaler » d'Outlook et de Gmail (et par les filtres anti-spam).
+    pub simulation: Option<&'a str>,
+}
+
+/// En-tête `X-Vigie-Simulation`.
+#[derive(Clone)]
+struct SimulationHeader(String);
+
+impl lettre::message::header::Header for SimulationHeader {
+    fn name() -> lettre::message::header::HeaderName {
+        lettre::message::header::HeaderName::new_from_ascii_str("X-Vigie-Simulation")
+    }
+
+    fn parse(s: &str) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+        Ok(Self(s.to_string()))
+    }
+
+    fn display(&self) -> lettre::message::header::HeaderValue {
+        lettre::message::header::HeaderValue::new(Self::name(), self.0.clone())
+    }
 }
 
 enum Transport {
@@ -113,10 +134,14 @@ impl Mailer {
             self.from_address.clone(),
         );
         let to = Mailbox::new(Some(clean_header(mail.to_name)), to_address);
-        Message::builder()
+        let mut builder = Message::builder()
             .from(from)
             .to(to)
-            .subject(clean_header(mail.subject))
+            .subject(clean_header(mail.subject));
+        if let Some(token) = mail.simulation {
+            builder = builder.header(SimulationHeader(clean_header(token)));
+        }
+        builder
             .multipart(
                 MultiPart::alternative()
                     .singlepart(
@@ -236,6 +261,27 @@ mod tests {
         assert!(t.contains("L'équipe"));
         assert!(!t.contains('<'));
         assert!(!t.contains("Titre"));
+    }
+
+    #[tokio::test]
+    async fn simulation_header() {
+        let mailer = Mailer {
+            transport: Transport::Log,
+            from_address: "securite@exemple.fr".parse().unwrap(),
+        };
+        let mail = |simulation| OutgoingEmail {
+            to: "alice@exemple.fr",
+            to_name: "Alice",
+            from_name: "Service",
+            subject: "Objet",
+            html: "<p>x</p>",
+            simulation,
+        };
+        let raw =
+            String::from_utf8(mailer.build(&mail(Some("jeton123"))).unwrap().formatted()).unwrap();
+        assert!(raw.contains("X-Vigie-Simulation: jeton123\r\n"));
+        let raw = String::from_utf8(mailer.build(&mail(None)).unwrap().formatted()).unwrap();
+        assert!(!raw.contains("X-Vigie-Simulation"));
     }
 
     #[test]

@@ -12,6 +12,7 @@ pub mod logos;
 pub mod media;
 pub mod phishing;
 pub mod qr;
+pub mod reports;
 pub mod scim;
 pub mod toolkit;
 pub mod training;

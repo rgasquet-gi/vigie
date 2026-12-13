@@ -357,3 +357,4 @@ span.part { cursor: default; }
   .anim-voice .v3 { animation-delay: .4s; }
   @keyframes voice { 0%, 100% { transform: scaleY(.45); } 50% { transform: scaleY(1); } }
 }
+pre.headers { max-height: 20rem; overflow: auto; white-space: pre-wrap; word-break: break-all; font-size: .8rem; background: var(--line-soft); padding: .6rem; }
