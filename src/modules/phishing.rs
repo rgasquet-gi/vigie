@@ -606,6 +606,8 @@ async fn track_click(
 ) -> AppResult<LandingTpl> {
     let tpl = landing(&state, &token, false).await?;
     record(&state, &token, "clicked").await?;
+    // Formation juste à temps : le module associé au modèle est assigné.
+    super::assignments::assign_after_click(&state, &token).await?;
     Ok(tpl)
 }
 

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Parcours{% endblock %}
+{% block nav_admin %}aria-current="page"{% endblock %}
+{% block content %}
+<div class="page">
+  {% let section = "assignments" %}{% include "partials/admin_nav.html" %}
+  <h1>Parcours</h1>
+  <p class="lead muted">Assignez des modules avec une échéance : chaque personne est prévenue par e-mail et relancée si besoin. Après un clic sur une simulation, le module associé au modèle est assigné automatiquement.</p>
+  {% if let Some(m) = message %}<div class="alert success" role="status">{{ m }}</div>{% endif %}
+  {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
+
+  <form method="post" action="/admin/assignments" class="panel form">
+    <h2>Assigner un module</h2>
+    <div class="row">
+      <label class="grow-2">Module
+        <select name="course_id" required><option value="">Choisir…</option>
+          {% for c in courses %}<option value="{{ c.id }}">{{ c.title }}</option>{% endfor %}
+        </select></label>
+      <label class="grow-1">Service
+        <select name="department"><option value="">Tout l'espace</option>
+          {% for d in departments %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+        </select></label>
+      <label class="grow-1">Échéance (jours) <input name="days" type="number" min="1" max="180" value="14"></label>
+    </div>
+    <p class="small muted">Les personnes qui ont déjà validé le module ne sont pas concernées. Trois relances au plus, espacées de quelques jours.</p>
+    <div class="actions"><button class="btn">Assigner</button></div>
+  </form>
+
+  <section class="section" aria-labelledby="h-stats">
+    <h2 id="h-stats">Suivi</h2>
+    {% if stats.is_empty() %}<p class="muted">Aucun module assigné pour l'instant.</p>{% else %}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th scope="col">Module</th><th scope="col">Assignés</th><th scope="col">Validés</th><th scope="col">En retard</th><th scope="col">Après une simulation</th><th scope="col"><span class="skip">Action</span></th></tr></thead>
+      <tbody>{% for s in stats %}<tr>
+        <th scope="row">{{ s.title }}</th><td>{{ s.assigned }}</td><td>{{ s.completed }} ({{ s.percent }} %)</td>
+        <td>{% if s.overdue > 0 %}<span class="badge ko">{{ s.overdue }}</span>{% else %}0{% endif %}</td><td>{{ s.after_simulation }}</td>
+        <td>{% if s.open > 0 %}<form method="post" action="/admin/assignments/{{ s.course_id }}/cancel"><button class="link danger">Annuler les {{ s.open }} en cours</button></form>{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

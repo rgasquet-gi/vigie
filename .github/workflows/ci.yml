@@ -75,6 +75,13 @@ jobs:
         run: BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" scripts/scim-test.sh
       - name: Éditeur de contenus
         run: BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" scripts/content-test.sh
+      - name: Parcours, formation juste à temps et relances
+        run: |
+          pkill -f target/debug/vigie; sleep 1
+          OIDC_ALLOW_HTTP=true OIDC_ALLOW_PRIVATE_NETWORKS=true JOBS_INTERVAL_SECONDS=1 \
+            REMINDER_AFTER_HOURS=0 REMINDER_EVERY_HOURS=0 ./target/debug/vigie >> vigie.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
+          BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" scripts/assignments-test.sh
       - if: failure()
         run: cat vigie.log
 

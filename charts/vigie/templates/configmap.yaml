@@ -20,6 +20,8 @@ data:
   MAIL_FROM: {{ .Values.config.mailFrom | quote }}
   OIDC_ALLOW_PRIVATE_NETWORKS: {{ .Values.config.oidcAllowPrivateNetworks | quote }}
   ALLOW_EXTERNAL_LOGOS: {{ .Values.config.allowExternalLogos | quote }}
+  REMINDER_AFTER_HOURS: {{ .Values.config.reminders.afterHours | quote }}
+  REMINDER_EVERY_HOURS: {{ .Values.config.reminders.everyHours | quote }}
   RUST_LOG: {{ .Values.config.logLevel | quote }}
   TRUST_PROXY_HEADERS: {{ .Values.config.trustProxyHeaders | quote }}
   DOMAIN_VERIFICATION: {{ .Values.config.domainVerification | quote }}

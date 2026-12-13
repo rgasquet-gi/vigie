@@ -147,6 +147,9 @@ progress::-moz-progress-bar { background: var(--primary); }
 .list li:last-child { border-bottom: 0; }
 .list .grow { flex: 1 1 320px; min-width: 0; }
 .list a.title { font-weight: 700; color: var(--ink); }
+.overdue { color: var(--ko); font-weight: 700; }
+.panel.assigned { border-left: 4px solid var(--primary); }
+.panel.assigned .list { border: 0; }
 .inline-links { display: flex; flex-wrap: wrap; gap: .8rem 2.5rem; align-items: baseline; }
 .inline-links h2 { margin: 0; }
 

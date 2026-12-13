@@ -7,6 +7,7 @@ mod config;
 mod db;
 mod dns;
 mod error;
+mod jobs;
 mod mailer;
 mod markdown;
 mod modules;
@@ -23,7 +24,8 @@ use tracing_subscriber::EnvFilter;
 
 pub use error::AppError;
 use modules::{
-    admin, content, dashboard, exercises, gamification, logos, phishing, scim, toolkit, training,
+    admin, assignments, content, dashboard, exercises, gamification, logos, phishing, scim,
+    toolkit, training,
 };
 use state::AppState;
 
@@ -61,6 +63,7 @@ async fn main() -> anyhow::Result<()> {
         config: Arc::new(config),
         mailer: Arc::new(mailer),
     };
+    jobs::spawn(state.clone());
     let app = router(state);
 
     let listener = tokio::net::TcpListener::bind(&bind_addr).await?;
@@ -142,6 +145,7 @@ fn router(state: AppState) -> Router {
         .merge(scim::routes())
         .merge(logos::routes())
         .merge(content::routes())
+        .merge(assignments::routes())
         .layer(middleware::from_fn_with_state(
             state.clone(),
             tenant::resolve_tenant,

@@ -2,6 +2,7 @@
 //! Modules fonctionnels de la plateforme.
 
 pub mod admin;
+pub mod assignments;
 pub mod content;
 pub mod dashboard;
 pub mod exercises;
