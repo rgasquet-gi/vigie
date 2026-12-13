@@ -26,5 +26,9 @@ data:
   SYSLOG_TARGET: {{ .Values.config.syslogTarget | quote }}
   WEBHOOK_ALLOW_PRIVATE_NETWORKS: {{ .Values.config.webhookAllowPrivateNetworks | quote }}
   RUST_LOG: {{ .Values.config.logLevel | quote }}
+  LOG_FORMAT: {{ .Values.config.logFormat | quote }}
+  {{- if .Values.metrics.enabled }}
+  METRICS_ADDR: {{ printf "0.0.0.0:%v" .Values.metrics.port | quote }}
+  {{- end }}
   TRUST_PROXY_HEADERS: {{ .Values.config.trustProxyHeaders | quote }}
   DOMAIN_VERIFICATION: {{ .Values.config.domainVerification | quote }}

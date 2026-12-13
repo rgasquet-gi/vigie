@@ -22,7 +22,9 @@ pub fn spawn(state: AppState) {
     tokio::spawn(async move {
         loop {
             tokio::time::sleep(every).await;
-            if let Err(e) = run_once(&state).await {
+            let result = run_once(&state).await;
+            crate::metrics::job_run(result.is_ok());
+            if let Err(e) = result {
                 tracing::warn!(error = ?e, "tâches de fond : tour interrompu");
             }
         }

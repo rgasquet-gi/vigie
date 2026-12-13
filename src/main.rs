@@ -13,6 +13,7 @@ mod integrations;
 mod jobs;
 mod mailer;
 mod markdown;
+mod metrics;
 mod modules;
 mod report;
 mod security;
@@ -47,12 +48,18 @@ async fn main() -> anyhow::Result<()> {
     }
 
     dotenvy::dotenv().ok();
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| EnvFilter::new("vigie=info,tower_http=info")),
-        )
-        .init();
+    let filter = EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| EnvFilter::new("vigie=info,tower_http=info"));
+    // LOG_FORMAT=json : une ligne JSON par événement (Loki, Elastic, Datadog…).
+    if std::env::var("LOG_FORMAT").is_ok_and(|f| f == "json") {
+        tracing_subscriber::fmt()
+            .json()
+            .with_current_span(false)
+            .with_env_filter(filter)
+            .init();
+    } else {
+        tracing_subscriber::fmt().with_env_filter(filter).init();
+    }
 
     let config = config::Config::from_env()?;
     extensions::init()?;
@@ -77,6 +84,7 @@ async fn main() -> anyhow::Result<()> {
         mailer: Arc::new(mailer),
     };
     jobs::spawn(state.clone());
+    metrics::spawn(state.clone()).await?;
     let app = router(state);
 
     let listener = tokio::net::TcpListener::bind(&bind_addr).await?;
@@ -185,5 +193,6 @@ fn router(state: AppState) -> Router {
             security::security_headers,
         ))
         .layer(TraceLayer::new_for_http())
+        .layer(middleware::from_fn(metrics::track))
         .with_state(state)
 }
