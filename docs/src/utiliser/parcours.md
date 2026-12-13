@@ -20,4 +20,4 @@ Une tâche de fond relance par e-mail les personnes qui n'ont pas terminé un mo
 |---|---|---|
 | `REMINDER_AFTER_HOURS` | `48` | Délai avant la première relance |
 | `REMINDER_EVERY_HOURS` | `72` | Intervalle entre deux relances |
-| `JOBS_INTERVAL_SECONDS` | `900` | Fréquence de passage de la tâche de fond |
+| `JOBS_INTERVAL_SECONDS` | `60` | Fréquence de passage de la tâche de fond |

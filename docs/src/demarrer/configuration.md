@@ -23,6 +23,8 @@ Vigie se configure par variables d'environnement. Sous Docker, elles sont dans l
 | `OIDC_ALLOW_PRIVATE_NETWORKS` | `false` | Autorise un fournisseur OIDC sur une adresse privée (voir [SSO](../utiliser/sso.md#fournisseur-sur-le-réseau-interne)) | `config.oidcAllowPrivateNetworks` |
 | `ALLOW_EXTERNAL_LOGOS` | `false` | Autorise des logos hébergés sur d'autres sites (ajoute `https:` à la directive CSP `img-src`) | `config.allowExternalLogos` |
 | `REMINDER_AFTER_HOURS`, `REMINDER_EVERY_HOURS` | `48`, `72` | Relances des modules assignés (voir [Parcours](../utiliser/parcours.md#relances)) | `config.reminders.afterHours`, `config.reminders.everyHours` |
+| `DEFAULT_TIMEZONE` | `Europe/Paris` | Fuseau des dates de planification des campagnes | `config.timezone` |
+| `JOBS_INTERVAL_SECONDS` | `60` | Fréquence de la tâche de fond (campagnes planifiées, envois étalés, relances) | |
 | `MAIL_FROM` | `vigie@localhost` | Adresse d'expédition ; le nom affiché est celui de l'espace | `config.mailFrom` |
 | `RUST_LOG` | `vigie=info,tower_http=info` | Niveau de journalisation | `config.logLevel` |
 

@@ -55,6 +55,12 @@ async fn main() -> anyhow::Result<()> {
     let pool = db::connect(&config.database_url)?;
     db::migrate(&pool).await?;
     tenant::bootstrap_default(&pool, &config).await?;
+    // Le fuseau des dates planifiées doit être connu de PostgreSQL.
+    pool.get()
+        .await?
+        .query_one("SELECT now() AT TIME ZONE $1", &[&config.default_timezone])
+        .await
+        .map_err(|_| anyhow::anyhow!("DEFAULT_TIMEZONE inconnu : {}", config.default_timezone))?;
 
     let mailer = mailer::Mailer::from_config(&config)?;
     tracing::info!(mode = mailer.mode(), "envoi des e-mails");

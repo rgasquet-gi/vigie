@@ -82,6 +82,8 @@ jobs:
             REMINDER_AFTER_HOURS=0 REMINDER_EVERY_HOURS=0 ./target/debug/vigie >> vigie.log 2>&1 &
           for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
           BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" scripts/assignments-test.sh
+      - name: Campagnes planifiées, étalées et récurrentes
+        run: BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" scripts/schedule-test.sh
       - if: failure()
         run: cat vigie.log
 

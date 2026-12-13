@@ -40,6 +40,8 @@ pub fn routes() -> Router<AppState> {
         .route("/phishing/new", get(new_page).post(new_submit))
         .route("/phishing/:id", get(detail))
         .route("/phishing/:id/launch", post(launch))
+        .route("/phishing/:id/schedule", post(schedule))
+        .route("/phishing/:id/unschedule", post(unschedule))
         .route("/phishing/:id/complete", post(complete))
 }
 
@@ -121,6 +123,10 @@ struct DetailTpl {
     clicked: usize,
     reported: usize,
     mail_mode: String,
+    scheduled: Option<String>,
+    spread_hours: i32,
+    recurrence: Option<String>,
+    timezone: String,
 }
 
 #[derive(Template)]
@@ -135,6 +141,7 @@ struct LandingTpl {
 fn status_label(status: &str) -> String {
     match status {
         "draft" => "Brouillon",
+        "scheduled" => "Planifiée",
         "running" => "En cours",
         "completed" => "Terminée",
         _ => status,
@@ -145,6 +152,7 @@ fn status_label(status: &str) -> String {
 fn status_class(status: &str) -> &'static str {
     match status {
         "running" => "info",
+        "scheduled" => "warn",
         "completed" => "ok",
         _ => "",
     }
@@ -299,9 +307,9 @@ async fn new_submit(
     }
     let campaign_id: Uuid = tx
         .query_one(
-            "INSERT INTO phishing_campaigns (tenant_id, name, template_id, created_by) \
-             VALUES ($1, $2, $3, $4) RETURNING id",
-            &[&tenant.id, &name, &form.template_id, &user.id],
+            "INSERT INTO phishing_campaigns (tenant_id, name, template_id, created_by, target_department) \
+             VALUES ($1, $2, $3, $4, $5) RETURNING id",
+            &[&tenant.id, &name, &form.template_id, &user.id, &department],
         )
         .await?
         .get(0);
@@ -348,10 +356,12 @@ async fn detail(
     let client = state.pool.get().await?;
     let c = client
         .query_opt(
-            "SELECT c.name, c.status, tpl.name AS template_name, tpl.subject, tpl.sender_name, tpl.body_html \
+            "SELECT c.name, c.status, tpl.name AS template_name, tpl.subject, tpl.sender_name, tpl.body_html, \
+                    to_char(c.scheduled_at AT TIME ZONE $3, 'DD/MM/YYYY à HH24:MI') AS scheduled, \
+                    c.spread_hours, c.recurrence_months, c.rotate_templates \
              FROM phishing_campaigns c JOIN phishing_templates tpl ON tpl.id = c.template_id \
              WHERE c.id = $1 AND c.tenant_id = $2",
-            &[&id, &tenant.id],
+            &[&id, &tenant.id, &state.config.default_timezone],
         )
         .await?
         .ok_or(AppError::NotFound)?;
@@ -394,6 +404,21 @@ async fn detail(
         reported: targets.iter().filter(|t| t.reported).count(),
         targets,
         mail_mode: state.mailer.mode().to_string(),
+        scheduled: c.get("scheduled"),
+        spread_hours: c.get("spread_hours"),
+        recurrence: c.get::<_, Option<i32>>("recurrence_months").map(|m| {
+            let every = if m == 1 {
+                "tous les mois".to_string()
+            } else {
+                format!("tous les {m} mois")
+            };
+            if c.get::<_, bool>("rotate_templates") {
+                format!("{every}, avec un autre modèle de même difficulté à chaque fois")
+            } else {
+                every
+            }
+        }),
+        timezone: state.config.default_timezone.clone(),
     })
 }
 
@@ -404,7 +429,144 @@ fn render_body(body_html: &str, name: &str, link: &str) -> String {
         .replace("{{link}}", link)
 }
 
+#[derive(Deserialize)]
+struct LaunchForm {
+    #[serde(default)]
+    spread_hours: String,
+}
+
+fn parse_spread(v: &str) -> AppResult<i32> {
+    let h: i32 = v.trim().parse().unwrap_or(0);
+    if (0..=168).contains(&h) {
+        Ok(h)
+    } else {
+        Err(AppError::BadRequest(
+            "Étalement : entre 0 et 168 heures.".into(),
+        ))
+    }
+}
+
 async fn launch(
+    State(state): State<AppState>,
+    Extension(tenant): Extension<Tenant>,
+    user: CurrentUser,
+    Path(id): Path<Uuid>,
+    form: Option<Form<LaunchForm>>,
+) -> AppResult<Response> {
+    require_admin(&user, &state)?;
+    // Sans formulaire (ancien bouton, API) : envoi immédiat.
+    let spread = match form {
+        Some(Form(f)) => parse_spread(&f.spread_hours)?,
+        None => 0,
+    };
+    let client = state.pool.get().await?;
+    let updated = client
+        .execute(
+            "UPDATE phishing_campaigns SET spread_hours = $3 WHERE id = $1 AND tenant_id = $2 \
+             AND status IN ('draft', 'scheduled')",
+            &[&id, &tenant.id, &spread],
+        )
+        .await?;
+    if updated == 0 {
+        client
+            .query_opt(
+                "SELECT 1 FROM phishing_campaigns WHERE id = $1 AND tenant_id = $2",
+                &[&id, &tenant.id],
+            )
+            .await?
+            .ok_or(AppError::NotFound)?;
+        return Err(AppError::BadRequest(
+            "Cette campagne a déjà été lancée.".into(),
+        ));
+    }
+    drop(client);
+    let sent = start_campaign(&state, id).await?;
+    db::audit(
+        &state.pool,
+        tenant.id,
+        Some(user.id),
+        "phishing.campaign_launched",
+        serde_json::json!({ "campaign_id": id, "sent": sent, "spread_hours": spread, "mail_mode": state.mailer.mode() }),
+    )
+    .await;
+    Ok(Redirect::to(&format!("/phishing/{id}")).into_response())
+}
+
+#[derive(Deserialize)]
+struct ScheduleForm {
+    /// Date et heure locales (champ datetime-local), fuseau `DEFAULT_TIMEZONE`.
+    at: String,
+    #[serde(default)]
+    spread_hours: String,
+    #[serde(default)]
+    recurrence_months: String,
+    #[serde(default)]
+    rotate_templates: Option<String>,
+}
+
+async fn schedule(
+    State(state): State<AppState>,
+    Extension(tenant): Extension<Tenant>,
+    user: CurrentUser,
+    Path(id): Path<Uuid>,
+    Form(form): Form<ScheduleForm>,
+) -> AppResult<Response> {
+    require_admin(&user, &state)?;
+    let spread = parse_spread(&form.spread_hours)?;
+    let recurrence: Option<i32> = match form.recurrence_months.trim() {
+        "" | "0" => None,
+        v => match v.parse::<i32>() {
+            Ok(n) if [1, 2, 3, 6, 12].contains(&n) => Some(n),
+            _ => return Err(AppError::BadRequest("Récurrence inconnue.".into())),
+        },
+    };
+    let at = form.at.trim();
+    // Forme attendue : AAAA-MM-JJTHH:MM (champ datetime-local).
+    let valid = at.len() == 16
+        && at.as_bytes()[4] == b'-'
+        && at.as_bytes()[10] == b'T'
+        && at.chars().filter(|c| c.is_ascii_digit()).count() == 12;
+    if !valid {
+        return Err(AppError::BadRequest("Date de lancement invalide.".into()));
+    }
+    let client = state.pool.get().await?;
+    let row = client
+        .query_opt(
+            "UPDATE phishing_campaigns SET status = 'scheduled', \
+                    scheduled_at = ($3::text::timestamp AT TIME ZONE $4), spread_hours = $5, \
+                    recurrence_months = $6, rotate_templates = $7 \
+             WHERE id = $1 AND tenant_id = $2 AND status IN ('draft', 'scheduled') \
+               AND ($3::text::timestamp AT TIME ZONE $4) > now() - interval '5 minutes' \
+             RETURNING id",
+            &[
+                &id,
+                &tenant.id,
+                &at,
+                &state.config.default_timezone,
+                &spread,
+                &recurrence,
+                &(form.rotate_templates.as_deref() == Some("on")),
+            ],
+        )
+        .await
+        .map_err(|_| AppError::BadRequest("Date de lancement invalide.".into()))?;
+    if row.is_none() {
+        return Err(AppError::BadRequest(
+            "Planification impossible : campagne déjà lancée, ou date passée.".into(),
+        ));
+    }
+    db::audit(
+        &state.pool,
+        tenant.id,
+        Some(user.id),
+        "phishing.campaign_scheduled",
+        serde_json::json!({ "campaign_id": id, "at": at, "spread_hours": spread, "recurrence_months": recurrence }),
+    )
+    .await;
+    Ok(Redirect::to(&format!("/phishing/{id}")).into_response())
+}
+
+async fn unschedule(
     State(state): State<AppState>,
     Extension(tenant): Extension<Tenant>,
     user: CurrentUser,
@@ -412,52 +574,140 @@ async fn launch(
 ) -> AppResult<Response> {
     require_admin(&user, &state)?;
     let client = state.pool.get().await?;
-    client
-        .query_opt(
-            "SELECT 1 FROM phishing_campaigns WHERE id = $1 AND tenant_id = $2",
+    let n = client
+        .execute(
+            "UPDATE phishing_campaigns SET status = 'draft', scheduled_at = NULL, recurrence_months = NULL \
+             WHERE id = $1 AND tenant_id = $2 AND status = 'scheduled'",
             &[&id, &tenant.id],
+        )
+        .await?;
+    if n == 0 {
+        return Err(AppError::NotFound);
+    }
+    db::audit(
+        &state.pool,
+        tenant.id,
+        Some(user.id),
+        "phishing.campaign_unscheduled",
+        serde_json::json!({ "campaign_id": id }),
+    )
+    .await;
+    Ok(Redirect::to(&format!("/phishing/{id}")).into_response())
+}
+
+/// Lance une campagne brouillon ou planifiée : cibles calculées si besoin
+/// (occurrence récurrente), heure d'envoi tirée au hasard dans la fenêtre
+/// d'étalement, occurrence suivante planifiée. Renvoie le nombre d'envois
+/// immédiats.
+pub async fn start_campaign(state: &AppState, id: Uuid) -> AppResult<u32> {
+    let client = state.pool.get().await?;
+    // Passage atomique vers « en cours » : un seul lancement possible.
+    let Some(c) = client
+        .query_opt(
+            "UPDATE phishing_campaigns SET status = 'running', launched_at = now() \
+             WHERE id = $1 AND status IN ('draft', 'scheduled') \
+             RETURNING tenant_id, spread_hours, recurrence_months, target_department",
+            &[&id],
         )
         .await?
-        .ok_or(AppError::NotFound)?;
-    // Passage atomique brouillon -> en cours (empêche un double lancement).
-    let started = client
+    else {
+        return Ok(0);
+    };
+    let tenant_id: Uuid = c.get("tenant_id");
+    let spread: i32 = c.get("spread_hours");
+    let recurrence: Option<i32> = c.get("recurrence_months");
+    let department: Option<String> = c.get("target_department");
+    // Occurrence créée par la récurrence : cibles calculées au lancement,
+    // pour inclure les arrivées récentes.
+    client
         .execute(
-            "UPDATE phishing_campaigns SET status = 'running', launched_at = now() \
-             WHERE id = $1 AND tenant_id = $2 AND status = 'draft'",
-            &[&id, &tenant.id],
+            "INSERT INTO phishing_targets (campaign_id, user_id, token) \
+             SELECT $1, u.id, replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '') \
+             FROM users u WHERE u.tenant_id = $2 AND u.is_active \
+               AND ($3::text IS NULL OR u.department = $3) \
+               AND NOT EXISTS (SELECT 1 FROM phishing_targets t WHERE t.campaign_id = $1)",
+            &[&id, &tenant_id, &department],
         )
         .await?;
-    if started == 0 {
-        return Err(AppError::BadRequest(
-            "Cette campagne a déjà été lancée.".into(),
-        ));
+    client
+        .execute(
+            "UPDATE phishing_targets SET send_after = now() + random() * make_interval(hours => $2) \
+             WHERE campaign_id = $1 AND sent_at IS NULL",
+            &[&id, &spread],
+        )
+        .await?;
+    if let Some(months) = recurrence {
+        schedule_next(&client, id, months).await?;
     }
-    let tpl = client
-        .query_one(
-            "SELECT tpl.subject, tpl.sender_name, tpl.body_html \
-             FROM phishing_campaigns c JOIN phishing_templates tpl ON tpl.id = c.template_id WHERE c.id = $1",
-            &[&id],
-        )
-        .await?;
-    let subject: String = tpl.get(0);
-    let sender_name: String = tpl.get(1);
-    let body: String = tpl.get(2);
-    let base = tenant::public_base_url(&state.pool, &state.config, tenant.id).await?;
+    drop(client);
+    if spread == 0 {
+        send_due(state, Some(id)).await
+    } else {
+        Ok(0)
+    }
+}
 
-    let targets = client
-        .query(
-            "SELECT pt.id, pt.token, u.email, u.name FROM phishing_targets pt \
-             JOIN users u ON u.id = pt.user_id \
-             WHERE pt.campaign_id = $1 AND pt.sent_at IS NULL AND u.is_active",
-            &[&id],
+/// Planifie l'occurrence suivante d'une campagne récurrente.
+async fn schedule_next(client: &deadpool_postgres::Object, id: Uuid, months: i32) -> AppResult<()> {
+    client
+        .execute(
+            "INSERT INTO phishing_campaigns (tenant_id, name, template_id, status, created_by, scheduled_at, \
+                    spread_hours, recurrence_months, rotate_templates, target_department) \
+             SELECT c.tenant_id, \
+                    regexp_replace(c.name, ' \\(\\d\\d/\\d{4}\\)$', '') || ' (' || \
+                      to_char(COALESCE(c.scheduled_at, now()) + make_interval(months => $2), 'MM/YYYY') || ')', \
+                    CASE WHEN c.rotate_templates THEN COALESCE( \
+                        (SELECT t.id FROM phishing_templates t JOIN phishing_templates cur ON cur.id = c.template_id \
+                         WHERE (t.tenant_id IS NULL OR t.tenant_id = c.tenant_id) AND t.difficulty = cur.difficulty \
+                           AND t.id <> c.template_id ORDER BY random() LIMIT 1), c.template_id) \
+                         ELSE c.template_id END, \
+                    'scheduled', c.created_by, COALESCE(c.scheduled_at, now()) + make_interval(months => $2), \
+                    c.spread_hours, c.recurrence_months, c.rotate_templates, c.target_department \
+             FROM phishing_campaigns c WHERE c.id = $1",
+            &[&id, &months],
         )
         .await?;
+    Ok(())
+}
+
+/// Envoie les messages dont l'heure est venue (toutes campagnes en cours, ou
+/// une seule). Un échec du relais interrompt le tour : les messages restants
+/// partiront au suivant.
+pub async fn send_due(state: &AppState, campaign: Option<Uuid>) -> AppResult<u32> {
+    let client = state.pool.get().await?;
+    let rows = client
+        .query(
+            "SELECT pt.id, pt.token, u.email, u.name, c.tenant_id, \
+                    tpl.subject, tpl.sender_name, tpl.body_html \
+             FROM phishing_targets pt \
+             JOIN phishing_campaigns c ON c.id = pt.campaign_id AND c.status = 'running' \
+             JOIN phishing_templates tpl ON tpl.id = c.template_id \
+             JOIN users u ON u.id = pt.user_id AND u.is_active \
+             WHERE pt.sent_at IS NULL AND (pt.send_after IS NULL OR pt.send_after <= now()) \
+               AND ($1::uuid IS NULL OR c.id = $1) \
+             ORDER BY pt.send_after NULLS FIRST LIMIT 1000",
+            &[&campaign],
+        )
+        .await?;
+    let mut bases: std::collections::HashMap<Uuid, String> = std::collections::HashMap::new();
     let mut sent = 0u32;
-    for t in &targets {
+    for t in &rows {
+        let tenant_id: Uuid = t.get("tenant_id");
+        let base = match bases.get(&tenant_id) {
+            Some(b) => b.clone(),
+            None => {
+                let b = tenant::public_base_url(&state.pool, &state.config, tenant_id).await?;
+                bases.insert(tenant_id, b.clone());
+                b
+            }
+        };
         let target_id: Uuid = t.get("id");
         let token: String = t.get("token");
         let email: String = t.get("email");
         let name: String = t.get("name");
+        let body: String = t.get("body_html");
+        let subject: String = t.get("subject");
+        let sender_name: String = t.get("sender_name");
         let html = format!(
             "{}<img src=\"{base}/t/o/{token}.gif\" width=\"1\" height=\"1\" alt=\"\">",
             render_body(&body, &name, &format!("{base}/t/c/{token}"))
@@ -480,15 +730,47 @@ async fn launch(
             .await?;
         sent += 1;
     }
-    db::audit(
-        &state.pool,
-        tenant.id,
-        Some(user.id),
-        "phishing.campaign_launched",
-        serde_json::json!({ "campaign_id": id, "sent": sent, "mail_mode": state.mailer.mode() }),
-    )
-    .await;
-    Ok(Redirect::to(&format!("/phishing/{id}")).into_response())
+    Ok(sent)
+}
+
+/// Tâche de fond : lance les campagnes dont l'heure est venue, puis envoie les
+/// messages étalés.
+pub async fn run_scheduled(state: &AppState) -> AppResult<()> {
+    let due: Vec<Uuid> = {
+        let client = state.pool.get().await?;
+        client
+            .query(
+                "SELECT id FROM phishing_campaigns WHERE status = 'scheduled' AND scheduled_at <= now() \
+                 ORDER BY scheduled_at LIMIT 50",
+                &[],
+            )
+            .await?
+            .iter()
+            .map(|r| r.get(0))
+            .collect()
+    };
+    for id in due {
+        let sent = start_campaign(state, id).await?;
+        let client = state.pool.get().await?;
+        if let Some(r) = client
+            .query_opt(
+                "SELECT tenant_id FROM phishing_campaigns WHERE id = $1",
+                &[&id],
+            )
+            .await?
+        {
+            db::audit(
+                &state.pool,
+                r.get(0),
+                None,
+                "phishing.campaign_launched",
+                serde_json::json!({ "campaign_id": id, "sent": sent, "scheduled": true }),
+            )
+            .await;
+        }
+    }
+    send_due(state, None).await?;
+    Ok(())
 }
 
 async fn complete(

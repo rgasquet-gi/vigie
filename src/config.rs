@@ -47,6 +47,8 @@ pub struct Config {
     pub reminder_after_hours: i32,
     /// Intervalle entre deux relances, en heures.
     pub reminder_every_hours: i32,
+    /// Fuseau des dates saisies et affichées (planification des campagnes).
+    pub default_timezone: String,
 }
 
 impl Config {
@@ -83,11 +85,10 @@ impl Config {
             oidc_allow_http: env_bool("OIDC_ALLOW_HTTP", false),
             oidc_allow_private_networks: env_bool("OIDC_ALLOW_PRIVATE_NETWORKS", false),
             allow_external_logos: env_bool("ALLOW_EXTERNAL_LOGOS", false),
-            jobs_interval_seconds: env_or("JOBS_INTERVAL_SECONDS", "900")
-                .parse()
-                .unwrap_or(900),
+            jobs_interval_seconds: env_or("JOBS_INTERVAL_SECONDS", "60").parse().unwrap_or(60),
             reminder_after_hours: env_or("REMINDER_AFTER_HOURS", "48").parse().unwrap_or(48),
             reminder_every_hours: env_or("REMINDER_EVERY_HOURS", "72").parse().unwrap_or(72),
+            default_timezone: env_or("DEFAULT_TIMEZONE", "Europe/Paris"),
         })
     }
 }
@@ -121,6 +122,7 @@ impl Config {
             jobs_interval_seconds: 900,
             reminder_after_hours: 48,
             reminder_every_hours: 72,
+            default_timezone: "Europe/Paris".into(),
         }
     }
 }
