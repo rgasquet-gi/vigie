@@ -89,6 +89,40 @@ pub async fn home(
     })
 }
 
+/// Couleur principale par défaut (indigo de Vigie).
+pub const DEFAULT_PRIMARY: &str = "#4B3FD1";
+
+/// Icône d'onglet de l'espace : un carré à sa couleur portant son initiale.
+/// Neutre en marque blanche, sans le logo de Vigie.
+pub async fn favicon(Extension(tenant): Extension<Tenant>) -> Response {
+    let color = if is_hex_color(&tenant.primary_color) {
+        tenant.primary_color.clone()
+    } else {
+        DEFAULT_PRIMARY.to_string()
+    };
+    let initial: String = tenant
+        .name
+        .trim()
+        .chars()
+        .find(|c| c.is_alphanumeric())
+        .map(|c| c.to_uppercase().collect())
+        .unwrap_or_else(|| "V".into());
+    let svg = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\">\
+         <rect width=\"64\" height=\"64\" rx=\"14\" fill=\"{color}\"/>\
+         <text x=\"32\" y=\"44\" text-anchor=\"middle\" font-family=\"system-ui,sans-serif\" \
+         font-size=\"36\" font-weight=\"700\" fill=\"#fff\">{initial}</text></svg>"
+    );
+    (
+        [
+            (header::CONTENT_TYPE, "image/svg+xml"),
+            (header::CACHE_CONTROL, "no-cache"),
+        ],
+        svg,
+    )
+        .into_response()
+}
+
 /// Couleurs de l'espace, servies en feuille de style : aucun style en ligne
 /// dans les pages, ce qui autorise une politique CSP stricte.
 pub async fn brand_css(Extension(tenant): Extension<Tenant>) -> Response {
@@ -101,7 +135,7 @@ pub async fn brand_css(Extension(tenant): Extension<Tenant>) -> Response {
     };
     let css = format!(
         ":root{{--primary:{};--accent:{};}}\n",
-        pick(&tenant.primary_color, "#1F4FA0"),
+        pick(&tenant.primary_color, DEFAULT_PRIMARY),
         pick(&tenant.accent_color, "#0E9F6E")
     );
     (

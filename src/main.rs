@@ -124,6 +124,7 @@ fn router(state: AppState) -> Router {
     let tenant_routes = Router::new()
         .route("/", get(views::home))
         .route("/brand.css", get(views::brand_css))
+        .route("/favicon.svg", get(views::favicon))
         .merge(auth::routes())
         .merge(training::routes())
         .merge(exercises::routes())

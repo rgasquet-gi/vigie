@@ -73,43 +73,43 @@ pub fn level(points: i64) -> Level {
     }
 }
 
-/// Badges : code, nom, description, forme du pavillon.
+/// Badges : code, nom, description, pictogramme.
 pub const BADGES: [(&str, &str, &str, &str); 6] = [
     (
         "premier_pas",
         "Premier pas",
         "Valider un premier module",
-        "disc",
+        "steps",
     ),
     (
         "sans_faute",
         "Sans faute",
         "Obtenir 100 % à un quiz",
-        "cross",
+        "check",
     ),
     (
         "oeil_de_lynx",
         "Œil de lynx",
         "Repérer tous les indices d'un message, sans erreur",
-        "halves",
+        "eye",
     ),
     (
         "bon_reflexe",
         "Bon réflexe",
         "Signaler une simulation de phishing",
-        "stripes",
+        "bolt",
     ),
     (
         "assidu",
         "Assidu",
         "Progresser trois jours de suite",
-        "quarters",
+        "streak",
     ),
     (
         "equipage_complet",
         "Équipage complet",
         "Valider tous les modules",
-        "border",
+        "crew",
     ),
 ];
 
