@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.0](https://github.com/rgasquet-gi/vigie/compare/v0.1.0...v0.2.0) (2026-12-13)
+
+
+### Fonctionnalités
+
+* authentification unique OpenID Connect par espace ([02f2cef](https://github.com/rgasquet-gi/vigie/commit/02f2cef7352516f8c843b1f1f9884111e106e20c))
+* éditeur de contenus (modules, quiz et modèles de simulation) ([6c1731d](https://github.com/rgasquet-gi/vigie/commit/6c1731d037b55ea2d99e1d28716bbe5e6e1e1799))
+* envoi SMTP, invitations par e-mail et mot de passe oublié ([c5df7bf](https://github.com/rgasquet-gi/vigie/commit/c5df7bf60c533a0947df11033cd60fcbbf39d7f1))
+* logos hébergés par Vigie et feuille de route étendue ([11c4067](https://github.com/rgasquet-gi/vigie/commit/11c4067b726f0481f5f01d983094cd1004bf42e2))
+* nouvelle identité, phare en pixels et plus aucun pavillon ([c3c20a4](https://github.com/rgasquet-gi/vigie/commit/c3c20a4361bc84e59504db317372f4819b35ec20))
+* provisionnement SCIM 2.0 des utilisateurs ([bf8d14f](https://github.com/rgasquet-gi/vigie/commit/bf8d14f597743d833d45a0447cb16bcd79834ed1))
+
 ## 0.1.0 (2026-12-12)
 
 
