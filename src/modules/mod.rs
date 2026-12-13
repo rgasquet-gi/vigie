@@ -9,6 +9,7 @@ pub mod exercises;
 pub mod gamification;
 pub mod logos;
 pub mod phishing;
+pub mod qr;
 pub mod scim;
 pub mod toolkit;
 pub mod training;
