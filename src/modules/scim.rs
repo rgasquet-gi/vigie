@@ -210,7 +210,8 @@ async fn schemas(
                     attr("userName", "string", true), attr("displayName", "string", false),
                     attr("active", "boolean", false), attr("externalId", "string", false),
                     { "name": "name", "type": "complex", "multiValued": false, "required": false },
-                    { "name": "emails", "type": "complex", "multiValued": true, "required": false }
+                    { "name": "emails", "type": "complex", "multiValued": true, "required": false },
+                    { "name": "phoneNumbers", "type": "complex", "multiValued": true, "required": false }
                 ]},
                 { "id": ENTERPRISE_SCHEMA, "name": "EnterpriseUser", "attributes": [
                     attr("department", "string", false)
@@ -223,7 +224,7 @@ async fn schemas(
 // --- Correspondance compte Vigie ↔ ressource SCIM ------------------------------
 
 const USER_COLS: &str =
-    "id, email, name, department, is_active, scim_external_id, role, created_at, updated_at";
+    "id, email, name, department, is_active, scim_external_id, role, phone, created_at, updated_at";
 
 fn to_resource(r: &tokio_postgres::Row) -> Value {
     let id: Uuid = r.get("id");
@@ -246,6 +247,9 @@ fn to_resource(r: &tokio_postgres::Row) -> Value {
             "location": format!("/scim/v2/Users/{id}"),
         }
     });
+    if let Some(phone) = r.get::<_, Option<String>>("phone") {
+        v["phoneNumbers"] = json!([{ "value": phone, "type": "mobile" }]);
+    }
     if let Some(ext) = r.get::<_, Option<String>>("scim_external_id") {
         v["externalId"] = json!(ext);
     }
@@ -286,6 +290,20 @@ struct Fields {
     department: Option<String>,
     active: Option<bool>,
     external_id: Option<String>,
+    phone: Option<String>,
+}
+
+/// Numéro mobile d'une liste `phoneNumbers` (le type `mobile` d'abord) ;
+/// un numéro hors format international est ignoré.
+fn phone_from(list: &Value) -> Option<String> {
+    let list = list.as_array()?;
+    let pick = list
+        .iter()
+        .find(|p| p["type"].as_str() == Some("mobile"))
+        .or_else(|| list.iter().find(|p| p["primary"].as_bool() == Some(true)))
+        .or_else(|| list.first())?;
+    let raw = pick["value"].as_str().or_else(|| pick.as_str())?;
+    crate::modules::admin::normalize_phone(raw).ok().flatten()
 }
 
 fn clean(s: &str, max: usize) -> Option<String> {
@@ -336,6 +354,7 @@ fn fields_from_resource(v: &Value) -> Fields {
                 _ => None,
             }),
         external_id: v["externalId"].as_str().and_then(|s| clean(s, 255)),
+        phone: phone_from(&v["phoneNumbers"]),
     }
 }
 
@@ -400,6 +419,16 @@ fn apply_path(f: &mut Fields, path: &str, value: &Value) {
                 f.email = Some(e);
             }
         }
+        p if p.starts_with("phoneNumbers") => {
+            let list = if value.is_array() {
+                value.clone()
+            } else {
+                json!([{ "value": value.clone(), "type": "mobile" }])
+            };
+            if let Some(p) = phone_from(&list) {
+                f.phone = Some(p);
+            }
+        }
         p if p.eq_ignore_ascii_case(&format!("{ENTERPRISE_SCHEMA}:department")) => {
             f.department = text().as_deref().and_then(|s| clean(s, 120))
         }
@@ -422,6 +451,9 @@ fn merge(into: &mut Fields, from: Fields) {
     }
     if from.external_id.is_some() {
         into.external_id = from.external_id;
+    }
+    if from.phone.is_some() {
+        into.phone = from.phone;
     }
 }
 
@@ -588,8 +620,8 @@ async fn create_user(
     let row = client
         .query_opt(
             &format!(
-                "INSERT INTO users (tenant_id, email, name, department, role, is_active, scim_external_id) \
-                 VALUES ($1, $2, $3, $4, 'learner', $5, $6) \
+                "INSERT INTO users (tenant_id, email, name, department, role, is_active, scim_external_id, phone) \
+                 VALUES ($1, $2, $3, $4, 'learner', $5, $6, $7) \
                  ON CONFLICT (tenant_id, lower(email)) DO NOTHING RETURNING {USER_COLS}"
             ),
             &[
@@ -599,6 +631,7 @@ async fn create_user(
                 &f.department.clone().unwrap_or_else(|| "Général".into()),
                 &f.active.unwrap_or(true),
                 &f.external_id,
+                &f.phone,
             ],
         )
         .await?;
@@ -655,7 +688,8 @@ async fn apply(
             &format!(
                 "UPDATE users SET email = COALESCE($3, email), name = COALESCE($4, name), \
                  department = COALESCE($5, department), is_active = COALESCE($6, is_active), \
-                 scim_external_id = COALESCE($7, scim_external_id), updated_at = now() \
+                 scim_external_id = COALESCE($7, scim_external_id), phone = COALESCE($8, phone), \
+                 updated_at = now() \
                  WHERE id = $1 AND tenant_id = $2 RETURNING {USER_COLS}"
             ),
             &[
@@ -666,6 +700,7 @@ async fn apply(
                 &f.department,
                 &f.active,
                 &f.external_id,
+                &f.phone,
             ],
         )
         .await;
@@ -892,6 +927,28 @@ mod tests {
         assert_eq!(f.email.as_deref(), Some("b@x.fr"));
         assert_eq!(f.department.as_deref(), Some("RH"));
         assert!(fields_from_patch(&json!({ "Operations": [] })).is_err());
+    }
+
+    #[test]
+    fn phone_numbers() {
+        let v = json!({ "userName": "a@b.fr", "phoneNumbers": [
+            { "value": "+33 1 23 45 67 89", "type": "work" },
+            { "value": "+33 6 12 34 56 78", "type": "mobile" }
+        ]});
+        assert_eq!(
+            fields_from_resource(&v).phone.as_deref(),
+            Some("+33612345678")
+        );
+        let v = json!({ "userName": "a@b.fr", "phoneNumbers": [{ "value": "06 12 34 56 78" }] });
+        assert_eq!(fields_from_resource(&v).phone, None);
+        // Forme d'Entra ID : chemin filtré, valeur texte.
+        let v = json!({ "schemas": [PATCH_SCHEMA], "Operations": [
+            { "op": "replace", "path": "phoneNumbers[type eq \"mobile\"].value", "value": "+32470123456" }
+        ]});
+        assert_eq!(
+            fields_from_patch(&v).unwrap().phone.as_deref(),
+            Some("+32470123456")
+        );
     }
 
     #[test]

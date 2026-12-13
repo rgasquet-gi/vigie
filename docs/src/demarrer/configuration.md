@@ -26,6 +26,8 @@ Vigie se configure par variables d'environnement. Sous Docker, elles sont dans l
 | `DEFAULT_TIMEZONE` | `Europe/Paris` | Fuseau des dates de planification des campagnes | `config.timezone` |
 | `JOBS_INTERVAL_SECONDS` | `60` | Fréquence de la tâche de fond (campagnes planifiées, envois étalés, relances) | |
 | `SYSLOG_TARGET` | vide | Export syslog du journal d'audit : `udp://hôte:514` ou `tcp://hôte:601` | `config.syslogTarget` |
+| `EXTENSIONS` | vide | Modules satellites déclarés, en JSON (voir [Modules satellites](../utiliser/satellites.md)) | `extensions` |
+| `EXTENSION_SECRET_<SLUG>` | | Secret partagé avec chaque satellite (32 caractères au moins) | généré par le chart |
 | `WEBHOOK_ALLOW_PRIVATE_NETWORKS` | `false` | Autorise les webhooks vers une adresse privée | `config.webhookAllowPrivateNetworks` |
 | `MAIL_FROM` | `vigie@localhost` | Adresse d'expédition ; le nom affiché est celui de l'espace | `config.mailFrom` |
 | `RUST_LOG` | `vigie=info,tower_http=info` | Niveau de journalisation | `config.logLevel` |

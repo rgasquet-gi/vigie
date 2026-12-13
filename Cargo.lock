@@ -3681,6 +3681,7 @@ dependencies = [
  "askama_axum",
  "axum",
  "axum-extra",
+ "base64 0.22.1",
  "deadpool-postgres",
  "dotenvy",
  "hex",

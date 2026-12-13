@@ -89,6 +89,17 @@ spec:
                   name: {{ . }}
                   key: BOOTSTRAP_TOKEN
             {{- end }}
+            {{- if .Values.extensions }}
+            - name: EXTENSIONS
+              value: {{ include "vigie.extensions" . | quote }}
+            {{- range .Values.extensions }}
+            - name: EXTENSION_SECRET_{{ .slug | upper | replace "-" "_" }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "vigie.extension.secretName" (dict "root" $ "ext" .) }}
+                  key: EXTENSION_SECRET
+            {{- end }}
+            {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

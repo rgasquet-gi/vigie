@@ -7,6 +7,7 @@ mod config;
 mod db;
 mod dns;
 mod error;
+mod extensions;
 mod integrations;
 mod jobs;
 mod mailer;
@@ -53,6 +54,7 @@ async fn main() -> anyhow::Result<()> {
         .init();
 
     let config = config::Config::from_env()?;
+    extensions::init()?;
     let pool = db::connect(&config.database_url)?;
     db::migrate(&pool).await?;
     tenant::bootstrap_default(&pool, &config).await?;
@@ -160,6 +162,7 @@ fn router(state: AppState) -> Router {
         .merge(media::routes())
         .merge(integrations::api::routes())
         .merge(integrations::admin::routes())
+        .merge(extensions::gateway::routes())
         .layer(middleware::from_fn_with_state(
             state.clone(),
             tenant::resolve_tenant,

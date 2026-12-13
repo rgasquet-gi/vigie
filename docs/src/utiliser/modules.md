@@ -19,4 +19,4 @@ Un revendeur fixe, pour chaque espace client, les modules **inclus dans son offr
 
 ## Modules satellites
 
-Des modules optionnels, déployés à côté de Vigie et écrits dans n'importe quel langage, s'ajouteront à ces modules intégrés (voir la [feuille de route](https://github.com/rgasquet-gi/vigie/blob/main/ROADMAP.md)).
+Des modules optionnels, déployés à côté de Vigie et écrits dans n'importe quel langage, s'ajoutent à ces modules intégrés. Une fois déclarés par l'opérateur, ils s'activent ici comme les autres : voir [Modules satellites](satellites.md).

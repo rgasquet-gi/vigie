@@ -1,0 +1,124 @@
+{{- /* Modules satellites : Secret partagé, Deployment et Service de chacun. */}}
+{{- $openshift := include "vigie.isOpenshift" . }}
+{{- range .Values.extensions }}
+{{- $ctx := dict "root" $ "ext" . }}
+{{- if not (regexMatch "^[a-z0-9-]{1,32}$" (.slug | default "")) }}
+{{- fail (printf "extensions : identifiant « %v » invalide (minuscules, chiffres, tirets)" .slug) }}
+{{- end }}
+{{- if and (not .url) (not .image) }}
+{{- fail (printf "extensions[%s] : indiquez image (déployé par le chart) ou url (service existant)" .slug) }}
+{{- end }}
+{{- if not .existingSecret }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ include "vigie.extension.fullname" $ctx }}
+  labels:
+    {{- include "vigie.commonLabels" $ | nindent 4 }}
+    {{- include "vigie.baseSelectorLabels" $ | nindent 4 }}
+    app.kubernetes.io/component: ext-{{ .slug }}
+type: Opaque
+data:
+  EXTENSION_SECRET: {{ include "vigie.extension.secret" $ctx | b64enc | quote }}
+{{- end }}
+{{- if and .image (not .url) }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "vigie.extension.fullname" $ctx }}
+  labels:
+    {{- include "vigie.commonLabels" $ | nindent 4 }}
+    {{- include "vigie.baseSelectorLabels" $ | nindent 4 }}
+    app.kubernetes.io/component: ext-{{ .slug }}
+spec:
+  replicas: {{ .replicaCount | default 1 }}
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      {{- include "vigie.baseSelectorLabels" $ | nindent 6 }}
+      app.kubernetes.io/component: ext-{{ .slug }}
+  template:
+    metadata:
+      labels:
+        {{- include "vigie.commonLabels" $ | nindent 8 }}
+        {{- include "vigie.baseSelectorLabels" $ | nindent 8 }}
+        app.kubernetes.io/component: ext-{{ .slug }}
+    spec:
+      {{- with $.Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      automountServiceAccountToken: false
+      securityContext:
+        {{- toYaml $.Values.podSecurityContext | nindent 8 }}
+        {{- if not $openshift }}
+        runAsUser: {{ .uid | default $.Values.uid }}
+        runAsGroup: 0
+        {{- end }}
+      containers:
+        - name: {{ .slug }}
+          image: {{ printf "%s/%s:%s" (.image.registry | default "ghcr.io") .image.repository (.image.tag | default $.Chart.AppVersion) | quote }}
+          imagePullPolicy: {{ .image.pullPolicy | default "IfNotPresent" }}
+          securityContext:
+            {{- toYaml $.Values.securityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: {{ .port | default 8000 }}
+              protocol: TCP
+          env:
+            - name: PORT
+              value: {{ .port | default 8000 | quote }}
+            - name: VIGIE_EXTENSION_SLUG
+              value: {{ .slug | quote }}
+            # Adresse interne de Vigie, pour l'API.
+            - name: VIGIE_URL
+              value: {{ printf "http://%s:%v" (include "vigie.fullname" $) $.Values.service.port | quote }}
+            - name: VIGIE_EXTENSION_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "vigie.extension.secretName" $ctx }}
+                  key: EXTENSION_SECRET
+            {{- with .env }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          readinessProbe:
+            httpGet:
+              path: {{ .healthPath | default "/health" }}
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: {{ .healthPath | default "/health" }}
+              port: http
+            periodSeconds: 20
+          resources:
+            {{- toYaml (.resources | default (dict "requests" (dict "cpu" "20m" "memory" "64Mi") "limits" (dict "memory" "256Mi"))) | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "vigie.extension.fullname" $ctx }}
+  labels:
+    {{- include "vigie.commonLabels" $ | nindent 4 }}
+    {{- include "vigie.baseSelectorLabels" $ | nindent 4 }}
+    app.kubernetes.io/component: ext-{{ .slug }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: {{ .port | default 8000 }}
+      targetPort: http
+      protocol: TCP
+  selector:
+    {{- include "vigie.baseSelectorLabels" $ | nindent 4 }}
+    app.kubernetes.io/component: ext-{{ .slug }}
+{{- end }}
+{{- end }}

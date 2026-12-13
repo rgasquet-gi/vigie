@@ -151,6 +151,16 @@ impl CurrentUser {
             simulations: tenant.has_module("simulations"),
             toolkit: tenant.has_module("boite_a_outils"),
             dashboard: tenant.has_module("tableau_de_bord"),
+            extensions: crate::extensions::registry()
+                .iter()
+                .filter(|e| tenant.has_module(&e.module) && e.allows(&self.role))
+                .filter_map(|e| {
+                    e.menu.as_ref().map(|label| crate::views::NavLink {
+                        href: format!("/m/{}/", e.slug),
+                        label: label.clone(),
+                    })
+                })
+                .collect(),
         }
     }
 }

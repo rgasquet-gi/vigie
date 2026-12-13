@@ -16,6 +16,7 @@
 - [Authentification unique et SCIM](utiliser/sso.md)
 - [Intégrations : API, webhooks et SIEM](utiliser/integrations.md)
 - [Modules](utiliser/modules.md)
+- [Modules satellites](utiliser/satellites.md)
 - [Marque blanche et domaines](utiliser/marque-blanche.md)
 - [Espaces revendeurs](utiliser/revendeurs.md)
 - [Formation et quiz](utiliser/formation.md)

@@ -135,9 +135,41 @@ struct NewUser {
     name: String,
     department: String,
     role: String,
+    phone: Option<String>,
 }
 
-fn parse_user(email: &str, name: &str, department: &str, role: &str) -> Result<NewUser, String> {
+/// Numéro de téléphone au format international E.164 (`+33612345678`).
+/// Espaces, points, tirets et parenthèses sont ignorés ; `0…` est refusé
+/// faute d'indicatif.
+pub fn normalize_phone(raw: &str) -> Result<Option<String>, String> {
+    let compact: String = raw
+        .chars()
+        .filter(|c| !matches!(c, ' ' | '.' | '-' | '(' | ')' | '\u{a0}'))
+        .collect();
+    if compact.is_empty() {
+        return Ok(None);
+    }
+    let digits = compact.strip_prefix('+').unwrap_or("");
+    let ok = (7..=15).contains(&digits.len())
+        && digits.bytes().all(|b| b.is_ascii_digit())
+        && !digits.starts_with('0');
+    if ok {
+        Ok(Some(compact))
+    } else {
+        Err(format!(
+            "Numéro de téléphone invalide « {raw} » (format international attendu : +33612345678)"
+        ))
+    }
+}
+
+fn parse_user(
+    email: &str,
+    name: &str,
+    department: &str,
+    role: &str,
+    phone: &str,
+) -> Result<NewUser, String> {
+    let phone = normalize_phone(phone)?;
     let email = email.trim().to_lowercase();
     if !email.contains('@') || email.len() > 254 {
         return Err(format!("Adresse e-mail invalide : « {email} »"));
@@ -168,6 +200,7 @@ fn parse_user(email: &str, name: &str, department: &str, role: &str) -> Result<N
         },
         email,
         role,
+        phone,
     })
 }
 
@@ -177,9 +210,16 @@ async fn upsert_user(state: &AppState, tenant_id: Uuid, u: &NewUser) -> AppResul
     let client = state.pool.get().await?;
     let updated = client
         .execute(
-            "UPDATE users SET name = $3, department = $4, role = $5, is_active = TRUE \
-             WHERE tenant_id = $1 AND lower(email) = $2",
-            &[&tenant_id, &u.email, &u.name, &u.department, &u.role],
+            "UPDATE users SET name = $3, department = $4, role = $5, is_active = TRUE, \
+             phone = COALESCE($6, phone) WHERE tenant_id = $1 AND lower(email) = $2",
+            &[
+                &tenant_id,
+                &u.email,
+                &u.name,
+                &u.department,
+                &u.role,
+                &u.phone,
+            ],
         )
         .await?;
     if updated > 0 {
@@ -187,9 +227,16 @@ async fn upsert_user(state: &AppState, tenant_id: Uuid, u: &NewUser) -> AppResul
     }
     let row = client
         .query_one(
-            "INSERT INTO users (tenant_id, email, name, department, role) \
-             VALUES ($1, $2, $3, $4, $5) RETURNING id",
-            &[&tenant_id, &u.email, &u.name, &u.department, &u.role],
+            "INSERT INTO users (tenant_id, email, name, department, role, phone) \
+             VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
+            &[
+                &tenant_id,
+                &u.email,
+                &u.name,
+                &u.department,
+                &u.role,
+                &u.phone,
+            ],
         )
         .await?;
     Ok(Some(row.get(0)))
@@ -237,6 +284,8 @@ struct UserForm {
     department: String,
     #[serde(default)]
     role: String,
+    #[serde(default)]
+    phone: String,
 }
 
 async fn user_create(
@@ -246,7 +295,13 @@ async fn user_create(
     Form(form): Form<UserForm>,
 ) -> AppResult<UsersTpl> {
     require_admin(&user, &state)?;
-    let new = match parse_user(&form.email, &form.name, &form.department, &form.role) {
+    let new = match parse_user(
+        &form.email,
+        &form.name,
+        &form.department,
+        &form.role,
+        &form.phone,
+    ) {
         Ok(n) => n,
         Err(msg) => return users_tpl(&state, &tenant, &user, vec![], None, Some(msg)).await,
     };
@@ -279,7 +334,7 @@ struct ImportForm {
 }
 
 /// Import CSV (synchronisation d'annuaire basique).
-/// Format : `email;nom;service;rôle` (séparateur `;` ou `,`, en-tête facultatif).
+/// Format : `email;nom;service;rôle;téléphone` (séparateur `;` ou `,`, en-tête facultatif).
 async fn users_import(
     State(state): State<AppState>,
     Extension(tenant): Extension<Tenant>,
@@ -309,7 +364,7 @@ async fn users_import(
             continue;
         }
         let get = |i: usize| cols.get(i).copied().unwrap_or("");
-        match parse_user(get(0), get(1), get(2), get(3)) {
+        match parse_user(get(0), get(1), get(2), get(3), get(4)) {
             Ok(u) => match upsert_user(&state, tenant.id, &u).await? {
                 Some(id) => invite_new(&state, &tenant, id, &u, &mut created, &mut errors).await?,
                 None => updated += 1,
@@ -364,6 +419,7 @@ async fn user_reinvite(
         name: row.get("name"),
         department: String::new(),
         role: String::new(),
+        phone: None,
     };
     let mut created = Vec::new();
     let mut errors = Vec::new();
@@ -1043,10 +1099,25 @@ pub struct ModuleToggle {
     pub enabled: bool,
 }
 
-pub fn module_toggles(tenant: &Tenant) -> Vec<ModuleToggle> {
+/// Modules du cœur et satellites déclarés : (code, libellé, description).
+pub fn all_modules() -> Vec<(&'static str, &'static str, &'static str)> {
     MODULES
         .iter()
-        .map(|(code, label, description, _)| ModuleToggle {
+        .map(|(code, label, description, _)| (*code, *label, *description))
+        .chain(crate::extensions::registry().iter().map(|e| {
+            (
+                e.module.as_str(),
+                e.name.as_str(),
+                "Module satellite déclaré par l'opérateur de l'instance.",
+            )
+        }))
+        .collect()
+}
+
+pub fn module_toggles(tenant: &Tenant) -> Vec<ModuleToggle> {
+    all_modules()
+        .into_iter()
+        .map(|(code, label, description)| ModuleToggle {
             code,
             label,
             description,
@@ -1061,7 +1132,7 @@ fn checked_modules(body: &str) -> Vec<String> {
     url_pairs(body)
         .filter(|(k, _)| k == "module")
         .map(|(_, v)| v)
-        .filter(|v| MODULES.iter().any(|(c, ..)| c == v))
+        .filter(|v| all_modules().iter().any(|(c, ..)| c == v))
         .collect()
 }
 
@@ -1099,7 +1170,7 @@ async fn modules_submit(
 ) -> AppResult<BrandingTpl> {
     require_admin(&user, &state)?;
     let checked = checked_modules(&body);
-    let disabled: Vec<String> = MODULES
+    let disabled: Vec<String> = all_modules()
         .iter()
         .map(|(c, ..)| c.to_string())
         .filter(|c| tenant.licensed(c) && !checked.contains(c))
@@ -1141,7 +1212,7 @@ async fn child_modules_submit(
     require_admin(&user, &state)?;
     require_reseller(&tenant)?;
     let checked = checked_modules(&body);
-    let licensed: Option<Vec<String>> = (checked.len() < MODULES.len()).then_some(checked);
+    let licensed: Option<Vec<String>> = (checked.len() < all_modules().len()).then_some(checked);
     let client = state.pool.get().await?;
     let n = client
         .execute(
@@ -1210,9 +1281,9 @@ async fn tenants_tpl(
             domain: r.get::<_, Option<String>>("domain").map(|_| DomainRow::from_row(r)),
             modules: {
                 let licensed: Option<Vec<String>> = r.get("licensed_modules");
-                MODULES
-                    .iter()
-                    .map(|(code, label, description, _)| ModuleToggle {
+                all_modules()
+                    .into_iter()
+                    .map(|(code, label, description)| ModuleToggle {
                         code,
                         label,
                         description,
@@ -1274,7 +1345,7 @@ async fn tenant_create(
     let name = form.name.trim();
     let slug = form.slug.trim().to_lowercase();
     let domain = normalize_host(&form.domain);
-    let admin = match parse_user(&form.admin_email, &form.admin_name, "", "admin") {
+    let admin = match parse_user(&form.admin_email, &form.admin_name, "", "admin", "") {
         Ok(a) => a,
         Err(msg) => return tenants_tpl(&state, &tenant, &user, None, Some(msg), None).await,
     };
@@ -1386,12 +1457,17 @@ mod tests {
 
     #[test]
     fn user_parsing() {
-        let u = parse_user(" Alice@Acme.fr ", "Alice", "", "").unwrap();
+        let u = parse_user(" Alice@Acme.fr ", "Alice", "", "", "").unwrap();
         assert_eq!(u.email, "alice@acme.fr");
         assert_eq!(u.department, "Général");
         assert_eq!(u.role, "learner");
-        assert!(parse_user("pas-un-email", "", "", "").is_err());
-        assert!(parse_user("a@b.fr", "", "", "superadmin").is_err());
+        assert!(parse_user("pas-un-email", "", "", "", "").is_err());
+        assert!(parse_user("a@b.fr", "", "", "superadmin", "").is_err());
+        assert!(parse_user("a@b.fr", "", "", "", "06 12 34 56 78").is_err());
+        let u = parse_user("a@b.fr", "", "", "", "+33 6 12.34-56-78").unwrap();
+        assert_eq!(u.phone.as_deref(), Some("+33612345678"));
+        assert_eq!(normalize_phone("").unwrap(), None);
+        assert!(normalize_phone("+0612").is_err());
     }
 
     #[test]

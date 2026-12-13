@@ -21,14 +21,15 @@ Le **service** sert à cibler les campagnes et à ventiler le tableau de bord : 
 Collez le contenu du fichier dans le champ d'import. Une ligne par personne :
 
 ```
-email;nom;service;role
-alice.martin@exemple.fr;Alice Martin;Finance;learner
+email;nom;service;role;telephone
+alice.martin@exemple.fr;Alice Martin;Finance;learner;+33612345678
 bruno.leroy@exemple.fr;Bruno Leroy;Commercial;learner
 chloe.petit@exemple.fr;Chloé Petit;Ressources humaines;manager
 ```
 
 - Le séparateur peut être `;` ou `,`. La ligne d'en-tête est facultative.
 - Le rôle vaut `learner` (collaborateur, par défaut), `manager` (responsable) ou `admin`.
+- Le téléphone (5ᵉ colonne, facultative) sert aux modules qui en ont besoin, comme les simulations par SMS. Il s'écrit au format international (`+33612345678` ; espaces, points et tirets sont acceptés). Une colonne vide conserve le numéro déjà connu.
 - Une adresse déjà connue est **mise à jour** (nom, service, rôle) et réactivée si besoin ; son mot de passe ne change pas.
 - Les lignes invalides sont signalées avec leur numéro ; les autres sont importées.
 - Un envoi est limité à 5 000 lignes.

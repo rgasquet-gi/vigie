@@ -29,6 +29,7 @@
       <label>Adresse e-mail <input type="email" name="email" required></label>
       <label>Nom <input name="name" required></label>
       <label>Service <input name="department" placeholder="Général"></label>
+      <label>Téléphone mobile <span class="small muted">(facultatif, format international)</span> <input type="tel" name="phone" placeholder="+33612345678" autocomplete="off"></label>
       <label>Rôle
         <select name="role">
           <option value="learner">Collaborateur</option>
@@ -40,7 +41,7 @@
     </form>
     <form method="post" action="/admin/users/import" class="panel form grow-1">
       <h2>Importer un fichier CSV</h2>
-      <p class="small muted">Chaque nouvelle personne reçoit une invitation par e-mail pour choisir son mot de passe. Une ligne par personne : <code>email;nom;service;rôle</code>. Rôle : <code>learner</code> (par défaut), <code>manager</code> ou <code>admin</code>. Les comptes existants sont mis à jour.</p>
+      <p class="small muted">Chaque nouvelle personne reçoit une invitation par e-mail pour choisir son mot de passe. Une ligne par personne : <code>email;nom;service;rôle;téléphone</code> (téléphone facultatif, au format <code>+33612345678</code>). Rôle : <code>learner</code> (par défaut), <code>manager</code> ou <code>admin</code>. Les comptes existants sont mis à jour.</p>
       <label>Contenu du fichier
         <textarea name="csv" placeholder="email;nom;service;role&#10;alice.martin@exemple.fr;Alice Martin;Finance;learner"></textarea>
       </label>

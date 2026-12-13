@@ -62,9 +62,25 @@ async fn authorize(
             "Trop d'échecs d'authentification.",
         )));
     }
-    let token = headers
+    let authorization = headers
         .get(header::AUTHORIZATION)
-        .and_then(|h| h.to_str().ok())
+        .and_then(|h| h.to_str().ok());
+    // Satellite : signature HMAC de son secret, s'il est actif pour l'espace.
+    if let Some(h) = authorization.filter(|h| h.starts_with("Extension ")) {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        if let Some(ext) = crate::extensions::verify_api_auth(h, &tenant.slug, now)
+            .filter(|e| tenant.has_module(&e.module))
+        {
+            return Ok(Ok(Token {
+                label: format!("satellite {}", ext.slug),
+                can_write: true,
+            }));
+        }
+    }
+    let token = authorization
         .and_then(|h| h.strip_prefix("Bearer "))
         .map(str::trim)
         .filter(|t| t.len() == 64 && t.bytes().all(|b| b.is_ascii_hexdigit()));
@@ -148,7 +164,7 @@ async fn users(
     let client = state.pool.get().await?;
     let rows = client
         .query(
-            "SELECT id, email, name, department, role, is_active, totp_enabled, \
+            "SELECT id, email, name, department, role, is_active, totp_enabled, phone, \
                     (password_hash IS NULL AND external_id IS NULL) AS pending, \
                     to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at \
              FROM users WHERE tenant_id = $1 AND ($2::text IS NULL OR department = $2) \
@@ -165,6 +181,7 @@ async fn users(
                 "name": r.get::<_, String>("name"),
                 "department": r.get::<_, String>("department"),
                 "role": r.get::<_, String>("role"),
+                "phone": r.get::<_, Option<String>>("phone"),
                 "active": r.get::<_, bool>("is_active"),
                 "mfa": r.get::<_, bool>("totp_enabled"),
                 "invited": r.get::<_, bool>("pending"),

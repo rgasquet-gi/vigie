@@ -28,8 +28,8 @@ Vigie avance par versions. Chaque élément livré est testé en CI (tests de fu
 Le cœur reste un binaire unique avec PostgreSQL. Les fonctions optionnelles s'y ajoutent sans le modifier.
 
 - [x] **Modules activables par espace** (formation, simulations, boîte à outils, tableau de bord) et **offre** fixée par le revendeur pour chaque client.
-- [ ] **Contrat d'extension** pour les modules externes, dans n'importe quel langage : manifeste (menus, permissions), passerelle `/m/<module>` transmettant l'identité dans un jeton signé, événements par webhooks signés (file en base).
-- [ ] **Sous-charts Helm** activables pour déployer les modules satellites.
+- [x] **Contrat d'extension** pour les modules externes, dans n'importe quel langage : déclaration (menus, rôles, événements), passerelle `/m/<module>` transmettant l'identité dans un jeton signé, événements par webhooks signés (file en base), accès à l'API par signature.
+- [x] **Déploiement Helm** des modules satellites (valeur `extensions` : Deployment, Service et secret partagé).
 - [ ] **Import SCORM** (module satellite) : un paquet SCORM exécute son propre JavaScript ; il doit tourner sur un domaine dédié, isolé de l'application, et dialoguer avec elle par messages.
 
 ## Intégrations
