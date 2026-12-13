@@ -4,6 +4,7 @@
 
 mod auth;
 mod config;
+mod crypto;
 mod db;
 mod dns;
 mod error;
@@ -55,8 +56,10 @@ async fn main() -> anyhow::Result<()> {
 
     let config = config::Config::from_env()?;
     extensions::init()?;
+    crypto::init()?;
     let pool = db::connect(&config.database_url)?;
     db::migrate(&pool).await?;
+    crypto::migrate(&pool).await?;
     tenant::bootstrap_default(&pool, &config).await?;
     // Le fuseau des dates planifiées doit être connu de PostgreSQL.
     pool.get()

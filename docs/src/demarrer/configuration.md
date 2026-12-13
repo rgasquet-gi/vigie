@@ -15,6 +15,8 @@ Vigie se configure par variables d'environnement. Sous Docker, elles sont dans l
 | `STRICT_TENANT_DOMAINS` | `false` | Un domaine inconnu renvoie 404 au lieu de l'espace par défaut | `config.strictTenantDomains` |
 | `REQUIRE_MFA_FOR_PRIVILEGED` | `true` | Double authentification obligatoire pour administrateurs et responsables | `config.requireMfaForPrivileged` |
 | `SESSION_TTL_HOURS` | `12` | Durée de vie d'une session | `config.sessionTtlHours` |
+| `SECRETS_KEY` | vide | Clé de chiffrement des secrets en base (32 octets en base64 : `openssl rand -base64 32`). Vide : secrets en clair | générée et conservée par le chart, ou `config.secretsKey.existingSecret` |
+| `SECRETS_KEY_PREVIOUS` | vide | Ancienne clé, pendant une rotation | clé `SECRETS_KEY_PREVIOUS` du Secret existant |
 | `BOOTSTRAP_TOKEN` | vide | Jeton exigé pour créer le premier administrateur de l'espace racine | `config.bootstrapTokenSecret` (nom d'un Secret) |
 | `DOMAIN_VERIFICATION` | `dns` | `dns` : un domaine ajouté n'est actif qu'après vérification TXT ; `trust` : immédiatement | `config.domainVerification` |
 | `TRUST_PROXY_HEADERS` | `false` | Lit l'adresse du client dans `X-Forwarded-For` (derrière un proxy de confiance) | `config.trustProxyHeaders` (`true`) |
