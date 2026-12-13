@@ -60,7 +60,7 @@
           <th scope="row">{{ u.name }}</th><td>{{ u.email }}</td><td>{{ u.department }}</td><td>{{ u.role }}</td>
           <td>{% if u.mfa %}<span class="badge ok">active</span>{% else %}<span class="badge">non</span>{% endif %}</td>
           <td>{% if !u.active %}Désactivé{% else if u.pending %}<span class="badge warn">invité</span>{% else %}Actif{% endif %}</td>
-          <td class="row-actions">{% if u.active %}{% if u.pending %}<form method="post" action="/admin/users/{{ u.id }}/invite"><button class="link">Renvoyer l'invitation</button></form>{% endif %}<form method="post" action="/admin/users/{{ u.id }}/deactivate"><button class="link danger">Désactiver</button></form>{% endif %}</td>
+          <td class="row-actions">{% if u.active %}{% if u.pending %}<form method="post" action="/admin/users/{{ u.id }}/invite"><button class="link">Renvoyer l'invitation</button></form>{% endif %}{% if u.mfa && u.id != current_id %}<form method="post" action="/admin/users/{{ u.id }}/mfa-reset"><button class="link">Réinitialiser la double authentification</button></form>{% endif %}<form method="post" action="/admin/users/{{ u.id }}/deactivate"><button class="link danger">Désactiver</button></form>{% endif %}</td>
         </tr>
         {% endfor %}
         </tbody>

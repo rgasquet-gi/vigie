@@ -41,6 +41,7 @@ pub fn routes() -> Router<AppState> {
         .route("/register", get(register_page).post(register_submit))
         .route("/logout", post(logout))
         .route("/account/mfa", get(mfa_setup_page).post(mfa_setup_submit))
+        .route("/account/mfa/recovery", post(mfa_recovery_submit))
         .merge(account::routes())
         .merge(sso::routes())
 }
@@ -110,6 +111,12 @@ struct MfaSetupTpl {
     enabled: bool,
     secret: String,
     otpauth_url: String,
+    /// QR code de l'URL `otpauth://` (SVG, échappement inutile : produit par Vigie).
+    qr: String,
+    /// Codes de secours à afficher une seule fois (activation ou régénération).
+    recovery_codes: Vec<String>,
+    /// Codes de secours encore utilisables.
+    recovery_left: i64,
     error: Option<String>,
     message: Option<String>,
 }
@@ -325,7 +332,14 @@ async fn mfa_challenge_submit(
         let jar = jar.remove(session::removal_cookie(state.config.secure_cookies));
         return Ok((jar, too_many_attempts(&tenant)).into_response());
     }
-    if !check_totp(&state, pending.user.id, &form.code).await? {
+    let mut via_recovery = false;
+    let ok = if check_totp(&state, pending.user.id, &form.code).await? {
+        true
+    } else {
+        via_recovery = use_recovery_code(&state, pending.user.id, &form.code).await?;
+        via_recovery
+    };
+    if !ok {
         throttle::record(&state.pool, &key).await?;
         db::audit(
             &state.pool,
@@ -339,7 +353,8 @@ async fn mfa_challenge_submit(
             brand: tenant.brand(),
             user: None,
             error: Some(
-                "Code invalide ou déjà utilisé. Attendez le code suivant dans votre application."
+                "Code invalide ou déjà utilisé. Attendez le code suivant dans votre application, \
+                 ou saisissez un code de secours."
                     .into(),
             ),
         }
@@ -360,12 +375,18 @@ async fn mfa_challenge_submit(
         &state.pool,
         tenant.id,
         Some(pending.user.id),
-        "auth.mfa_verified",
+        if via_recovery {
+            "auth.mfa_recovery_used"
+        } else {
+            "auth.mfa_verified"
+        },
         serde_json::json!({}),
     )
     .await;
     let jar = jar.add(session::cookie(token, state.config.secure_cookies));
-    Ok((jar, Redirect::to("/")).into_response())
+    // Après un code de secours, la page MFA indique combien il en reste.
+    let target = if via_recovery { "/account/mfa" } else { "/" };
+    Ok((jar, Redirect::to(target)).into_response())
 }
 
 async fn logout(State(state): State<AppState>, jar: CookieJar) -> AppResult<Response> {
@@ -490,6 +511,44 @@ async fn register_submit(
 // Enrôlement MFA
 // ---------------------------------------------------------------------------
 
+/// Consomme un code de secours s'il est valide et inutilisé.
+async fn use_recovery_code(state: &AppState, user_id: uuid::Uuid, code: &str) -> AppResult<bool> {
+    let Some(code) = mfa::normalize_recovery(code) else {
+        return Ok(false);
+    };
+    let client = state.pool.get().await?;
+    let n = client
+        .execute(
+            "UPDATE mfa_recovery_codes SET used_at = now() \
+             WHERE user_id = $1 AND code_hash = $2 AND used_at IS NULL",
+            &[&user_id, &mfa::recovery_hash(user_id, &code)],
+        )
+        .await?;
+    Ok(n == 1)
+}
+
+/// Remplace les codes de secours d'un compte et renvoie les nouveaux (en clair, une fois).
+async fn new_recovery_codes(state: &AppState, user_id: uuid::Uuid) -> AppResult<Vec<String>> {
+    let codes = mfa::generate_recovery_codes();
+    let mut client = state.pool.get().await?;
+    let tx = client.transaction().await?;
+    tx.execute(
+        "DELETE FROM mfa_recovery_codes WHERE user_id = $1",
+        &[&user_id],
+    )
+    .await?;
+    for code in &codes {
+        let n = mfa::normalize_recovery(code).unwrap_or_default();
+        tx.execute(
+            "INSERT INTO mfa_recovery_codes (user_id, code_hash) VALUES ($1, $2)",
+            &[&user_id, &mfa::recovery_hash(user_id, &n)],
+        )
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(codes)
+}
+
 async fn load_or_create_secret(state: &AppState, user: &CurrentUser) -> AppResult<String> {
     let client = state.pool.get().await?;
     let row = client
@@ -514,21 +573,36 @@ async fn mfa_setup_tpl(
     user: &CurrentUser,
     error: Option<String>,
     message: Option<String>,
+    recovery_codes: Option<Vec<String>>,
 ) -> AppResult<MfaSetupTpl> {
     let enabled = user.totp_enabled;
-    let (secret, otpauth_url) = if enabled {
-        (String::new(), String::new())
+    let (secret, otpauth_url, qr) = if enabled {
+        (String::new(), String::new(), String::new())
     } else {
         let secret = load_or_create_secret(state, user).await?;
         let url = mfa::provisioning_url(&secret, &tenant.name, &user.email)?;
-        (secret, url)
+        let qr = mfa::qr_svg(&url)?;
+        (secret, url, qr)
     };
+    let recovery_left: i64 = state
+        .pool
+        .get()
+        .await?
+        .query_one(
+            "SELECT count(*) FROM mfa_recovery_codes WHERE user_id = $1 AND used_at IS NULL",
+            &[&user.id],
+        )
+        .await?
+        .get(0);
     Ok(MfaSetupTpl {
         brand: tenant.brand(),
         user: Some(user.view(tenant)),
         enabled,
         secret,
         otpauth_url,
+        qr,
+        recovery_codes: recovery_codes.unwrap_or_default(),
+        recovery_left,
         error,
         message,
     })
@@ -539,7 +613,7 @@ async fn mfa_setup_page(
     Extension(tenant): Extension<Tenant>,
     user: CurrentUser,
 ) -> AppResult<MfaSetupTpl> {
-    mfa_setup_tpl(&state, &tenant, &user, None, None).await
+    mfa_setup_tpl(&state, &tenant, &user, None, None, None).await
 }
 
 async fn mfa_setup_submit(
@@ -549,7 +623,7 @@ async fn mfa_setup_submit(
     Form(form): Form<CodeForm>,
 ) -> AppResult<MfaSetupTpl> {
     if user.totp_enabled {
-        return mfa_setup_tpl(&state, &tenant, &user, None, None).await;
+        return mfa_setup_tpl(&state, &tenant, &user, None, None, None).await;
     }
     load_or_create_secret(&state, &user).await?;
     if !check_totp(&state, user.id, &form.code).await? {
@@ -558,6 +632,7 @@ async fn mfa_setup_submit(
             &tenant,
             &user,
             Some("Code invalide, réessayez.".into()),
+            None,
             None,
         )
         .await;
@@ -578,12 +653,55 @@ async fn mfa_setup_submit(
     )
     .await;
     user.totp_enabled = true;
+    let codes = new_recovery_codes(&state, user.id).await?;
     mfa_setup_tpl(
         &state,
         &tenant,
         &user,
         None,
         Some("La double authentification est activée sur votre compte.".into()),
+        Some(codes),
+    )
+    .await
+}
+
+/// Nouveaux codes de secours, contre un code de l'application (les anciens sont révoqués).
+async fn mfa_recovery_submit(
+    State(state): State<AppState>,
+    Extension(tenant): Extension<Tenant>,
+    user: CurrentUser,
+    Form(form): Form<CodeForm>,
+) -> AppResult<MfaSetupTpl> {
+    if !user.totp_enabled {
+        return mfa_setup_tpl(&state, &tenant, &user, None, None, None).await;
+    }
+    if !check_totp(&state, user.id, &form.code).await? {
+        return mfa_setup_tpl(
+            &state,
+            &tenant,
+            &user,
+            Some("Code invalide ou déjà utilisé : attendez le code suivant.".into()),
+            None,
+            None,
+        )
+        .await;
+    }
+    let codes = new_recovery_codes(&state, user.id).await?;
+    db::audit(
+        &state.pool,
+        tenant.id,
+        Some(user.id),
+        "auth.mfa_recovery_regenerated",
+        serde_json::json!({}),
+    )
+    .await;
+    mfa_setup_tpl(
+        &state,
+        &tenant,
+        &user,
+        None,
+        Some("Nouveaux codes de secours générés ; les précédents ne fonctionnent plus.".into()),
+        Some(codes),
     )
     .await
 }

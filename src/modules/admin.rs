@@ -31,6 +31,7 @@ pub fn routes() -> Router<AppState> {
         .route("/admin/users/import", post(users_import))
         .route("/admin/users/:id/deactivate", post(user_deactivate))
         .route("/admin/users/:id/invite", post(user_reinvite))
+        .route("/admin/users/:id/mfa-reset", post(user_mfa_reset))
         .route("/admin/branding", get(branding_page).post(branding_submit))
         .route("/admin/branding/logo", post(logo_upload))
         .route("/admin/branding/logo/delete", post(logo_delete))
@@ -75,6 +76,8 @@ struct UsersTpl {
     brand: Brand,
     user: Option<UserView>,
     users: Vec<UserRow>,
+    /// Compte connecté (pas d'action sur soi-même).
+    current_id: String,
     created: Vec<CreatedCredential>,
     delivers: bool,
     message: Option<String>,
@@ -112,6 +115,7 @@ async fn users_tpl(
         .collect();
     Ok(UsersTpl {
         brand: tenant.brand(),
+        current_id: user.id.to_string(),
         user: Some(user.view(tenant)),
         users,
         created,
@@ -465,6 +469,48 @@ async fn user_deactivate(
         tenant.id,
         Some(user.id),
         "admin.user_deactivated",
+        serde_json::json!({ "user_id": id }),
+    )
+    .await;
+    Ok(Redirect::to("/admin/users").into_response())
+}
+
+/// Réinitialise la double authentification d'un compte (téléphone perdu, sans
+/// code de secours) : la personne la reconfigure à sa prochaine connexion.
+async fn user_mfa_reset(
+    State(state): State<AppState>,
+    Extension(tenant): Extension<Tenant>,
+    user: CurrentUser,
+    Path(id): Path<Uuid>,
+) -> AppResult<Response> {
+    require_admin(&user, &state)?;
+    if id == user.id {
+        return Err(AppError::BadRequest(
+            "Utilisez vos codes de secours, ou demandez à un autre administrateur.".into(),
+        ));
+    }
+    let client = state.pool.get().await?;
+    let n = client
+        .execute(
+            "UPDATE users SET totp_enabled = FALSE, totp_secret = NULL, totp_last_step = NULL \
+             WHERE id = $1 AND tenant_id = $2",
+            &[&id, &tenant.id],
+        )
+        .await?;
+    if n == 0 {
+        return Err(AppError::NotFound);
+    }
+    client
+        .execute("DELETE FROM mfa_recovery_codes WHERE user_id = $1", &[&id])
+        .await?;
+    client
+        .execute("DELETE FROM sessions WHERE user_id = $1", &[&id])
+        .await?;
+    db::audit(
+        &state.pool,
+        tenant.id,
+        Some(user.id),
+        "admin.user_mfa_reset",
         serde_json::json!({ "user_id": id }),
     )
     .await;

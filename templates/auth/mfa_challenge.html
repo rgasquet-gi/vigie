@@ -4,10 +4,10 @@
 <div class="auth">
   <section class="panel" aria-labelledby="h-mfa">
     <h1 id="h-mfa">Double authentification</h1>
-    <p class="muted">Saisissez le code à 6 chiffres affiché dans votre application d'authentification.</p>
+    <p class="muted">Saisissez le code à 6 chiffres affiché dans votre application d'authentification. Téléphone perdu : saisissez l'un de vos codes de secours (<code>xxxx-xxxx-xxxx</code>).</p>
     {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
     <form method="post" action="/login/mfa" class="form">
-      <label>Code <input class="code" name="code" inputmode="numeric" pattern="[0-9 ]{6,7}" autocomplete="one-time-code" required autofocus></label>
+      <label>Code <input class="code" name="code" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" maxlength="20" required autofocus></label>
       <div class="actions"><button class="btn">Valider</button></div>
     </form>
   </section>
