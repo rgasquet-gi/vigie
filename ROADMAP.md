@@ -15,8 +15,8 @@ Version actuelle : **0.1 (MVP)**. Les quatre modules du cahier des charges fonct
 
 ## v0.3 : intégration en entreprise
 
-- [ ] **SSO OIDC** (Entra ID, Google Workspace, Keycloak) : `users.external_id` et `password_hash` facultatif sont déjà prévus dans le schéma.
-- [ ] **SSO SAML 2.0**.
+- [x] **SSO OIDC** par espace (Entra ID, Google Workspace, Okta, Keycloak) : PKCE, création des comptes à la première connexion, domaines autorisés.
+- [ ] **SSO SAML 2.0** (en attendant : Keycloak en intermédiaire, voir la documentation SSO).
 - [ ] **Provisionnement SCIM 2.0** et synchronisation planifiée (LDAP / Entra ID).
 - [ ] **Bouton « Signaler »** pour Outlook et Gmail, branché sur `/t/r/:token`.
 

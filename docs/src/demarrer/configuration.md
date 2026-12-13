@@ -20,6 +20,7 @@ Vigie se configure par variables d'environnement. Sous Docker, elles sont dans l
 | `TRUST_PROXY_HEADERS` | `false` | Lit l'adresse du client dans `X-Forwarded-For` (derrière un proxy de confiance) | `config.trustProxyHeaders` (`true`) |
 | `MAIL_MODE` | `log` | `log` : e-mails journalisés, pas envoyés ; `smtp` : envoyés par `SMTP_URL` | `config.mailMode` |
 | `SMTP_URL` | vide | Relais SMTP, par exemple `smtp://utilisateur:secret@relais:587` | `config.smtpUrlSecret` (nom d'un Secret, clé `SMTP_URL`) |
+| `OIDC_ALLOW_PRIVATE_NETWORKS` | `false` | Autorise un fournisseur OIDC sur une adresse privée (voir [SSO](../utiliser/sso.md#fournisseur-sur-le-réseau-interne)) | `config.oidcAllowPrivateNetworks` |
 | `MAIL_FROM` | `vigie@localhost` | Adresse d'expédition ; le nom affiché est celui de l'espace | `config.mailFrom` |
 | `RUST_LOG` | `vigie=info,tower_http=info` | Niveau de journalisation | `config.logLevel` |
 

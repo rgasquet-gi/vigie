@@ -6,6 +6,7 @@
   <nav class="subnav" aria-label="Administration">
     <a href="/admin/users">Utilisateurs</a>
     <a href="/admin/branding" aria-current="page">Personnalisation</a>
+    <a href="/admin/sso">Authentification unique</a>
     {% if let Some(u) = user %}{% if u.is_reseller_admin %}<a href="/admin/tenants">Espaces clients</a>{% endif %}{% endif %}
   </nav>
   <h1>Personnalisation de l'espace</h1>

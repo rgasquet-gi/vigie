@@ -8,6 +8,13 @@ all-features = false
 # Toute vulnérabilité connue (base RustSec) fait échouer la CI.
 version = 2
 yanked = "deny"
+ignore = [
+  # Marvin (rsa) : canal auxiliaire temporel sur les opérations à clé PRIVÉE
+  # (déchiffrement, signature). openidconnect n'utilise rsa que pour vérifier
+  # la signature des jetons d'identité, avec une clé publique : non concerné.
+  # Aucune version corrigée n'existe ; à réexaminer à chaque mise à jour.
+  { id = "RUSTSEC-2023-0071", reason = "vérification de signature uniquement (clé publique)" },
+]
 
 [licenses]
 version = 2

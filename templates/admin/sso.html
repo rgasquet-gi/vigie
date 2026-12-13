@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Authentification unique{% endblock %}
+{% block nav_admin %}aria-current="page"{% endblock %}
+{% block content %}
+<div class="page">
+  <nav class="subnav" aria-label="Administration">
+    <a href="/admin/users">Utilisateurs</a>
+    <a href="/admin/branding">Personnalisation</a>
+    <a href="/admin/sso" aria-current="page">Authentification unique</a>
+    {% if let Some(u) = user %}{% if u.is_reseller_admin %}<a href="/admin/tenants">Espaces clients</a>{% endif %}{% endif %}
+  </nav>
+  <h1>Authentification unique (OpenID Connect)</h1>
+  <p class="lead muted">Vos collaborateurs se connectent avec le compte de l'entreprise : Microsoft Entra ID, Google Workspace, Okta, Keycloak ou tout fournisseur OpenID Connect.</p>
+
+  {% if let Some(m) = message %}<div class="alert success" role="status">{{ m }}</div>{% endif %}
+  {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
+
+  <div class="row">
+    <form method="post" action="/admin/sso" class="panel form grow-1">
+      <h2>Fournisseur d'identité</h2>
+      <label class="check"><input type="checkbox" name="enabled" value="on"{% if enabled %} checked{% endif %}> Activer la connexion par le SSO</label>
+      <label>Émetteur (issuer) <span class="hint">Par exemple https://login.microsoftonline.com/&lt;tenant&gt;/v2.0 ou https://accounts.google.com</span>
+        <input name="issuer" type="url" value="{{ issuer }}" placeholder="https://" required></label>
+      <label>Identifiant client (client ID) <input name="client_id" value="{{ client_id }}" required autocomplete="off"></label>
+      <label>Secret client <span class="hint">{% if has_secret %}Un secret est enregistré : laissez vide pour le conserver.{% else %}Fourni par le fournisseur d'identité.{% endif %}</span>
+        <input name="client_secret" type="password" autocomplete="new-password"{% if !has_secret %} required{% endif %}></label>
+      <label>Domaines e-mail autorisés <span class="hint">Séparés par des virgules, par exemple acme.fr, acme.com. Vide : tous.</span>
+        <input name="allowed_domains" value="{{ allowed_domains }}"></label>
+      <label class="check"><input type="checkbox" name="auto_create" value="on"{% if auto_create %} checked{% endif %}> Créer un compte collaborateur à la première connexion</label>
+      <label>Texte du bouton <input name="button_label" value="{{ button_label }}" maxlength="80" required></label>
+      <div class="actions"><button class="btn">Enregistrer</button></div>
+    </form>
+    <aside class="panel grow-1" aria-labelledby="h-idp">
+      <h2 id="h-idp">À déclarer chez le fournisseur</h2>
+      <p>Créez une application « web » avec le flux <em>authorization code</em>, et cette adresse de retour :</p>
+      <p><code class="break">{{ redirect_uri }}</code></p>
+      <p class="small muted">Étendues demandées : <code>openid email profile</code>. PKCE (S256) est utilisé.</p>
+      <h3>Comptes</h3>
+      <ul class="small">
+        <li>Une personne déjà invitée est reconnue par son adresse e-mail, puis par son identifiant chez le fournisseur.</li>
+        <li>Une adresse que le fournisseur déclare non vérifiée est refusée.</li>
+        <li>La double authentification est confiée au fournisseur d'identité : activez-la de son côté.</li>
+        <li>La connexion par mot de passe reste possible pour les comptes qui en ont un.</li>
+      </ul>
+    </aside>
+  </div>
+</div>
+{% endblock %}

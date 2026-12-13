@@ -63,6 +63,14 @@ jobs:
             ./target/debug/vigie >> vigie.log 2>&1 &
           for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
           BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" MAILDIR=maildir scripts/mail-test.sh
+      - name: Authentification unique OIDC
+        run: |
+          pip install cryptography
+          python3 scripts/oidc-mock.py 9000 > oidc-mock.log 2>&1 &
+          pkill -f target/debug/vigie; sleep 1
+          OIDC_ALLOW_HTTP=true OIDC_ALLOW_PRIVATE_NETWORKS=true ./target/debug/vigie >> vigie.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
+          BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" IDP=http://127.0.0.1:9000 scripts/sso-test.sh
       - if: failure()
         run: cat vigie.log
 
