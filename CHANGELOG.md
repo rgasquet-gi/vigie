@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.3.0](https://github.com/rgasquet-gi/vigie/compare/v0.2.0...v0.3.0) (2026-12-13)
+
+
+### Fonctionnalités
+
+* affiches QR de sensibilisation (quishing) ([620db2b](https://github.com/rgasquet-gi/vigie/commit/620db2b79e94bf8eb9bbd78d971ea8131917c3f0))
+* API REST, événements, webhooks signés et export syslog ([79a3879](https://github.com/rgasquet-gi/vigie/commit/79a3879a2c21cb835b3aa68b0dd82b5471f3db25))
+* campagnes planifiées, étalées et récurrentes ([efa154c](https://github.com/rgasquet-gi/vigie/commit/efa154c13f1f23394ea6436b490f332145863d16))
+* certificats de fin de parcours et saisons de défis ([100acdd](https://github.com/rgasquet-gi/vigie/commit/100acdda9b0aaffd44b19f71f7996217b8fc97e3))
+* modules activables par espace et offre des espaces clients ([875f82d](https://github.com/rgasquet-gi/vigie/commit/875f82da1bdd1c43b28e7417c6121c59a0fd9ed2))
+* modules satellites (passerelle, identité signée, événements, API) et téléphone ([30edf88](https://github.com/rgasquet-gi/vigie/commit/30edf88b4d275fcd331393976a27da700e5c1cb5))
+* parcours assignés, formation juste à temps et relances ([8348bc8](https://github.com/rgasquet-gi/vigie/commit/8348bc87c8edfa011c3db5044414efab8afacec2))
+* rapport de conformité NIS 2 / ISO 27001 en PDF ([d441ea0](https://github.com/rgasquet-gi/vigie/commit/d441ea03b27f5fa83b858096867e225a50468243))
+* satellite « Simulations SMS » (smishing) ([241889b](https://github.com/rgasquet-gi/vigie/commit/241889bf156ff64e53cc0ef1eb374cb8901b897f))
+* **satellites:** adresse publique de l'espace transmise (X-Vigie-Base-Url) ([085aa7e](https://github.com/rgasquet-gi/vigie/commit/085aa7ec305573dad7891072ac5aaf22ab53ca0e))
+* vidéos et sous-titres dans les modules ([d11ff80](https://github.com/rgasquet-gi/vigie/commit/d11ff80717dcb7eb708b0d62edac9fb8521a5952))
+
+
+### Corrections
+
+* **api:** pagination acceptée avec un filtre (limit et offset lus en texte) ([650eefe](https://github.com/rgasquet-gi/vigie/commit/650eefe4ff610362a8629bcaa53cdb87134a22fc))
+* **sms:** image de base Chainguard (correctifs de sécurité à jour) ([8f3cfee](https://github.com/rgasquet-gi/vigie/commit/8f3cfee94a55ea9e55d1d918b2495b7fec19d4d5))
+
 ## [0.2.0](https://github.com/rgasquet-gi/vigie/compare/v0.1.0...v0.2.0) (2026-12-13)
 
 
