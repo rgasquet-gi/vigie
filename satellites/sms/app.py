@@ -466,6 +466,16 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/vigie/events":
             if not verify_event(self.headers, body):
                 return self.send(401, "Signature invalide.")
+            event = json.loads(body or "{}")
+            if event.get("type") == "user.erased":
+                # Droit à l'effacement : numéro et résultats de la personne.
+                with db() as c:
+                    n = c.execute(
+                        "DELETE FROM recipients WHERE user_id = ? AND campaign_id IN "
+                        "(SELECT id FROM campaigns WHERE tenant = ?)",
+                        (str(event.get("data", {}).get("user_id", "")), event.get("tenant", "")),
+                    ).rowcount
+                log("user_erased", tenant=event.get("tenant"), rows=n)
             return self.send(204)
         if path == "/nouvelle":
             who = self.identity(admin=True)

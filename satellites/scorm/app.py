@@ -531,7 +531,16 @@ class Ui(Base):
         path = urllib.parse.urlsplit(self.path).path
         if path == "/vigie/events":
             body = self.read_body(1024 * 1024).decode("utf-8", "replace")
-            return self.send(204 if verify_event(self.headers, body) else 401)
+            if not verify_event(self.headers, body):
+                return self.send(401)
+            event = json.loads(body or "{}")
+            if event.get("type") == "user.erased":
+                uid, tenant = str(event.get("data", {}).get("user_id", "")), event.get("tenant", "")
+                with db() as c:
+                    c.execute("DELETE FROM attempts WHERE user_id = ? AND tenant = ?", (uid, tenant))
+                    c.execute("DELETE FROM sessions WHERE user_id = ? AND tenant = ?", (uid, tenant))
+                log("user_erased", tenant=tenant)
+            return self.send(204)
         if path == "/upload":
             who = self.identity(("admin",))
             if not who:

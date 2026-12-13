@@ -360,3 +360,6 @@ span.part { cursor: default; }
 pre.headers { max-height: 20rem; overflow: auto; white-space: pre-wrap; word-break: break-all; font-size: .8rem; background: var(--line-soft); padding: .6rem; }
 .scorm-frame { display: block; width: 100%; height: 75vh; min-height: 28rem; border: 1px solid var(--line); background: #fff; }
 form.inline { display: inline; }
+details.inline-confirm { display: inline-block; }
+details.inline-confirm[open] { display: block; margin-top: .4rem; }
+details.inline-confirm summary { cursor: pointer; list-style: none; display: inline; }

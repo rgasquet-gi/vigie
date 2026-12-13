@@ -52,7 +52,7 @@ Le cœur reste un binaire unique avec PostgreSQL. Les fonctions optionnelles s'y
 - [x] QR code d'enrôlement TOTP, **codes de secours** et réinitialisation par un administrateur.
 - [ ] **Passkeys (WebAuthn)**.
 - [x] **Chiffrement au repos** des secrets (graines TOTP, secret OIDC, clés des webhooks) avec une clé dédiée et sa rotation.
-- [ ] **Rétention et purge RGPD** paramétrables par espace (droit à l'effacement).
+- [x] **Rétention et purge RGPD** paramétrables par espace, effacement définitif et export des données d'un compte.
 - [x] **Métriques Prometheus** (port dédié, ServiceMonitor), journaux JSON, guide de sauvegarde et de restauration.
 - [ ] Traces OpenTelemetry.
 
