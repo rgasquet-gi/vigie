@@ -34,7 +34,7 @@ Le cœur reste un binaire unique avec PostgreSQL. Les fonctions optionnelles s'y
 
 ## Intégrations
 
-- [ ] **API REST** avec jetons par espace, **webhooks** signés, export vers un **SIEM** (syslog, Splunk).
+- [x] **API REST** avec jetons par espace, **événements**, **webhooks** signés (et Splunk HEC), export **syslog** vers un SIEM.
 - [ ] **Bouton « Signaler »** pour Outlook et Gmail, branché sur `/t/r/:token`, et indicateur de **temps moyen de signalement**.
 - [ ] Notifications et **micro-quiz dans Teams ou Slack** (module satellite).
 - [ ] **SSO SAML 2.0** (en attendant : Keycloak en intermédiaire).

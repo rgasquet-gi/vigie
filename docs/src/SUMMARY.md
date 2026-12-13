@@ -14,6 +14,7 @@
 - [Premiers pas de l'administrateur](utiliser/premiers-pas.md)
 - [Utilisateurs et import CSV](utiliser/utilisateurs.md)
 - [Authentification unique et SCIM](utiliser/sso.md)
+- [Intégrations : API, webhooks et SIEM](utiliser/integrations.md)
 - [Modules](utiliser/modules.md)
 - [Marque blanche et domaines](utiliser/marque-blanche.md)
 - [Espaces revendeurs](utiliser/revendeurs.md)

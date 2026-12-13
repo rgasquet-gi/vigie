@@ -819,25 +819,51 @@ fn valid_token(token: &str) -> bool {
 }
 
 /// Les événements ne sont enregistrés que pendant qu'une campagne est en cours.
-async fn record(state: &AppState, token: &str, column: &str) -> AppResult<()> {
-    let set = match column {
-        "opened" => "opened_at = COALESCE(pt.opened_at, now())",
-        "clicked" => {
-            "clicked_at = COALESCE(pt.clicked_at, now()), opened_at = COALESCE(pt.opened_at, now())"
-        }
-        "reported" => "reported_at = COALESCE(pt.reported_at, now())",
+/// Enregistre un événement de suivi ; renvoie vrai s'il est nouveau
+/// (premier clic, premier signalement…).
+async fn record(state: &AppState, token: &str, column: &str) -> AppResult<bool> {
+    let (set, first) = match column {
+        "opened" => ("opened_at = COALESCE(pt.opened_at, now())", "pt.opened_at IS NULL"),
+        "clicked" => (
+            "clicked_at = COALESCE(pt.clicked_at, now()), opened_at = COALESCE(pt.opened_at, now())",
+            "pt.clicked_at IS NULL",
+        ),
+        "reported" => ("reported_at = COALESCE(pt.reported_at, now())", "pt.reported_at IS NULL"),
         _ => return Err(AppError::BadRequest("événement inconnu".into())),
     };
     let client = state.pool.get().await?;
-    client
+    let updated = client
         .execute(
             &format!(
                 "UPDATE phishing_targets pt SET {set} FROM phishing_campaigns c \
-                 WHERE c.id = pt.campaign_id AND c.status = 'running' AND pt.token = $1"
+                 WHERE c.id = pt.campaign_id AND c.status = 'running' AND pt.token = $1 AND {first}"
             ),
             &[&token],
         )
         .await?;
+    Ok(updated == 1)
+}
+
+/// Publie un événement de simulation (personne, campagne) aux intégrations.
+async fn emit_target_event(state: &AppState, token: &str, event: &str) -> AppResult<()> {
+    let client = state.pool.get().await?;
+    if let Some(r) = client
+        .query_opt(
+            "SELECT c.tenant_id, pt.user_id, c.id FROM phishing_targets pt \
+             JOIN phishing_campaigns c ON c.id = pt.campaign_id WHERE pt.token = $1",
+            &[&token],
+        )
+        .await?
+    {
+        let (tenant_id, user_id, campaign_id): (Uuid, Uuid, Uuid) = (r.get(0), r.get(1), r.get(2));
+        crate::integrations::emit(
+            &state.pool,
+            tenant_id,
+            event,
+            serde_json::json!({ "user_id": user_id, "campaign_id": campaign_id }),
+        )
+        .await;
+    }
     Ok(())
 }
 
@@ -891,7 +917,10 @@ async fn track_click(
     Path(token): Path<String>,
 ) -> AppResult<LandingTpl> {
     let tpl = landing(&state, &token, false).await?;
-    record(&state, &token, "clicked").await?;
+    let first = record(&state, &token, "clicked").await?;
+    if first {
+        emit_target_event(&state, &token, "simulation.clicked").await?;
+    }
     // Formation juste à temps : le module associé au modèle est assigné.
     super::assignments::assign_after_click(&state, &token).await?;
     Ok(tpl)
@@ -902,7 +931,9 @@ async fn track_report(
     Path(token): Path<String>,
 ) -> AppResult<LandingTpl> {
     let tpl = landing(&state, &token, true).await?;
-    record(&state, &token, "reported").await?;
+    if record(&state, &token, "reported").await? {
+        emit_target_event(&state, &token, "simulation.reported").await?;
+    }
     // Le bon réflexe est récompensé (le clic, lui, n'est jamais pénalisé).
     let client = state.pool.get().await?;
     if let Some(row) = client

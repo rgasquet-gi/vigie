@@ -14,6 +14,7 @@ N'ouvrez pas d'issue publique : utilisez le [signalement privé de GitHub](https
 - **SCIM 2.0** : jeton porteur de 256 bits par espace (empreinte seule en base), tentatives limitées par adresse, cloisonnement par espace ; l'annuaire ne peut ni attribuer de rôle privilégié ni désactiver le dernier administrateur.
 - **Contenus rédigés par les espaces** : Markdown converti par Vigie, HTML saisi affiché comme du texte, images retirées, liens limités à `https:`, `http:` et `mailto:` ; aucun formulaire possible dans un modèle de simulation.
 - **Médias** : vidéos et sous-titres reconnus par leur contenu, servis aux seules personnes connectées de l'espace ; politique CSP `media-src 'self'`.
+- **API et webhooks** : jetons de 256 bits (empreinte seule), lecture ou écriture, échecs limités par adresse ; webhooks signés HMAC-SHA256 avec horodatage, appels sortants en HTTPS vers des adresses publiques, sans suivre les redirections.
 - E-mails envoyés en **TLS** : STARTTLS exigé par défaut, certificat du relais vérifié, en-têtes nettoyés des retours à la ligne.
 - **Double authentification TOTP** (RFC 6238), obligatoire par défaut pour les administrateurs et les responsables.
 - Session : jeton aléatoire de 256 bits dans un cookie `HttpOnly`, `SameSite=Lax`, `Secure` en production. Seule son empreinte SHA-256 est stockée en base.

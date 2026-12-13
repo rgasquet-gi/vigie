@@ -49,6 +49,11 @@ pub struct Config {
     pub reminder_every_hours: i32,
     /// Fuseau des dates saisies et affichées (planification des campagnes).
     pub default_timezone: String,
+    /// Webhooks : autorise http:// (tests) et les adresses privées (SIEM interne).
+    pub webhook_allow_http: bool,
+    pub webhook_allow_private_networks: bool,
+    /// Export syslog du journal d'audit et des événements (udp:// ou tcp://hôte:port).
+    pub syslog_target: Option<String>,
 }
 
 impl Config {
@@ -89,6 +94,11 @@ impl Config {
             reminder_after_hours: env_or("REMINDER_AFTER_HOURS", "48").parse().unwrap_or(48),
             reminder_every_hours: env_or("REMINDER_EVERY_HOURS", "72").parse().unwrap_or(72),
             default_timezone: env_or("DEFAULT_TIMEZONE", "Europe/Paris"),
+            webhook_allow_http: env_bool("WEBHOOK_ALLOW_HTTP", false),
+            webhook_allow_private_networks: env_bool("WEBHOOK_ALLOW_PRIVATE_NETWORKS", false),
+            syslog_target: std::env::var("SYSLOG_TARGET")
+                .ok()
+                .filter(|s| !s.trim().is_empty()),
         })
     }
 }
@@ -123,6 +133,9 @@ impl Config {
             reminder_after_hours: 48,
             reminder_every_hours: 72,
             default_timezone: "Europe/Paris".into(),
+            webhook_allow_http: false,
+            webhook_allow_private_networks: false,
+            syslog_target: None,
         }
     }
 }

@@ -156,6 +156,7 @@ progress::-moz-progress-bar { background: var(--primary); }
 .panel.assigned .list { border: 0; }
 .certificate { border-left: 4px solid var(--primary); }
 .season { margin: 0 0 .8rem; }
+.checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .5rem 1rem; }
 .inline-links { display: flex; flex-wrap: wrap; gap: .8rem 2.5rem; align-items: baseline; }
 .inline-links h2 { margin: 0; }
 

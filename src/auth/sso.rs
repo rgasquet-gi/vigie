@@ -111,12 +111,29 @@ pub fn is_private(ip: IpAddr) -> bool {
     }
 }
 
-/// Vérifie qu'une URL appelée par le serveur est acceptable.
+/// Vérifie qu'une URL appelée par le serveur est acceptable (fournisseur OIDC).
 pub async fn check_outbound_url(config: &Config, url: &str) -> Result<(), String> {
+    check_url(
+        url,
+        config.oidc_allow_http,
+        config.oidc_allow_private_networks,
+        "OIDC_ALLOW_PRIVATE_NETWORKS",
+    )
+    .await
+}
+
+/// Contrôle commun des appels sortants (SSO, webhooks) : HTTPS, pas
+/// d'identifiants dans l'URL, pas d'adresse privée sauf autorisation.
+pub async fn check_url(
+    url: &str,
+    allow_http: bool,
+    allow_private: bool,
+    setting: &str,
+) -> Result<(), String> {
     let parsed = reqwest::Url::parse(url).map_err(|_| format!("URL invalide : {url}"))?;
     match parsed.scheme() {
         "https" => {}
-        "http" if config.oidc_allow_http => {}
+        "http" if allow_http => {}
         _ => return Err(format!("{url} : seul HTTPS est accepté.")),
     }
     if !parsed.username().is_empty() || parsed.password().is_some() {
@@ -134,15 +151,15 @@ pub async fn check_outbound_url(config: &Config, url: &str) -> Result<(), String
     if addrs.is_empty() {
         return Err(format!("{host} : nom introuvable."));
     }
-    if !config.oidc_allow_private_networks && addrs.iter().any(|ip| is_private(*ip)) {
+    if !allow_private && addrs.iter().any(|ip| is_private(*ip)) {
         return Err(format!(
-            "{host} pointe vers une adresse privée : refusé (OIDC_ALLOW_PRIVATE_NETWORKS=true pour un fournisseur interne)."
+            "{host} pointe vers une adresse privée : refusé ({setting}=true pour un service interne)."
         ));
     }
     Ok(())
 }
 
-fn http_client() -> Result<reqwest::Client, String> {
+pub fn http_client() -> Result<reqwest::Client, String> {
     reqwest::ClientBuilder::new()
         // Une redirection pourrait mener vers le réseau interne.
         .redirect(reqwest::redirect::Policy::none())

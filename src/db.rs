@@ -53,6 +53,10 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "0016_modules",
         include_str!("../migrations/0016_modules.sql"),
     ),
+    (
+        "0017_integrations",
+        include_str!("../migrations/0017_integrations.sql"),
+    ),
 ];
 
 pub fn connect(database_url: &str) -> anyhow::Result<Pool> {
@@ -133,5 +137,20 @@ pub async fn audit(
     .await;
     if let Err(err) = result {
         tracing::warn!(error = ?err, action, "échec d'écriture du journal d'audit");
+    }
+    // Certaines actions sont aussi des événements publiés aux intégrations.
+    let event = match action {
+        "sso.user_created" | "scim.user_created" | "admin.user_invited" => Some("user.created"),
+        "admin.user_deactivated" => Some("user.deactivated"),
+        "certificate.issued" => Some("certificate.issued"),
+        "phishing.campaign_launched" => Some("campaign.launched"),
+        _ => None,
+    };
+    if let Some(event) = event {
+        let mut data = detail;
+        if let (Some(obj), Some(uid)) = (data.as_object_mut(), user_id) {
+            obj.entry("user_id").or_insert(serde_json::json!(uid));
+        }
+        crate::integrations::emit(pool, tenant_id, event, data).await;
     }
 }
