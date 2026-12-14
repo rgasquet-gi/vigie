@@ -1,29 +1,29 @@
 {% extends "base.html" %}
-{% block title %}Données personnelles{% endblock %}
+{% block title %}{{ crate::i18n::t("admin.privacy") }}{% endblock %}
 {% block nav_admin %}aria-current="page"{% endblock %}
 {% block content %}
 <div class="page">
   {% let section = "privacy" %}{% include "partials/admin_nav.html" %}
-  <h1>Données personnelles</h1>
-  <p class="lead muted">Durées de conservation de votre espace, conformément au RGPD. La purge s'applique automatiquement, une fois par heure.</p>
+  <h1>{{ crate::i18n::t("admin.privacy") }}</h1>
+  <p class="lead muted">{{ crate::i18n::t("privacy.intro") }}</p>
   {% if let Some(m) = message %}<div class="alert success" role="status">{{ m }}</div>{% endif %}
   <form method="post" action="/admin/privacy" class="panel form">
-    <label>Comptes désactivés : effacement définitif
+    <label>{{ crate::i18n::t("privacy.erase_label") }}
       <select name="erase">{% for (v, label, sel) in erase_choices %}<option value="{{ v }}"{% if sel.clone() %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
     </label>
-    <p class="small muted">L'effacement supprime le compte, sa progression, ses points, ses résultats de simulation et ses certificats, et retire son adresse des journaux. Les modules satellites et les webhooks reçoivent l'événement <code>user.erased</code>. {{ pending }} compte(s) désactivé(s) actuellement.</p>
-    <label>Journal d'audit, événements et signalements : conservation
+    <p class="small muted">{{ crate::i18n::t("privacy.erase_help")|safe }} {{ crate::i18n::t1("privacy.pending", "n", pending) }}</p>
+    <label>{{ crate::i18n::t("privacy.logs_label") }}
       <select name="logs">{% for (v, label, sel) in log_choices %}<option value="{{ v }}"{% if sel.clone() %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
     </label>
-    <p class="small muted">La CNIL recommande de conserver les journaux de 6 mois à 1 an.</p>
-    <div class="actions"><button class="btn">Enregistrer</button></div>
+    <p class="small muted">{{ crate::i18n::t("privacy.cnil") }}</p>
+    <div class="actions"><button class="btn">{{ crate::i18n::t("form.save") }}</button></div>
   </form>
   <section class="section panel">
-    <h2>Droits des personnes</h2>
+    <h2>{{ crate::i18n::t("privacy.rights") }}</h2>
     <ul>
-      <li><strong>Accès</strong> : dans <a href="/admin/users">Utilisateurs</a>, « Exporter » produit toutes les données d'un compte désactivé, en JSON.</li>
-      <li><strong>Effacement</strong> : désactivez le compte, puis « Effacer ».</li>
-      <li><strong>Rectification</strong> : modifiez le compte, ou réimportez-le.</li>
+      <li>{{ crate::i18n::t("privacy.access")|safe }}</li>
+      <li>{{ crate::i18n::t("privacy.erasure")|safe }}</li>
+      <li>{{ crate::i18n::t("privacy.rectif")|safe }}</li>
     </ul>
   </section>
 </div>
