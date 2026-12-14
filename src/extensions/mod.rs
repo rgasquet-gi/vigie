@@ -208,20 +208,76 @@ pub fn identity_token(ext: &Extension, payload: &serde_json::Value) -> String {
     format!("{body}.{mac}")
 }
 
-/// Vérifie l'en-tête `Authorization: Extension <slug>:<horodatage>:<signature>`
-/// pour un espace ; renvoie le satellite authentifié.
-pub fn verify_api_auth(header: &str, tenant_slug: &str, now: u64) -> Option<&'static Extension> {
+/// Vérifie l'en-tête `Authorization: Extension <slug>:<horodatage>:<nonce>:<signature>`
+/// pour un espace (signature de `<slug>:<espace>:<horodatage>:<nonce>`) ;
+/// renvoie le satellite et le nonce, à consommer avec [`consume_nonce`].
+pub fn verify_api_auth(
+    header: &str,
+    tenant_slug: &str,
+    now: u64,
+) -> Option<(&'static Extension, String)> {
     let rest = header.strip_prefix("Extension ")?;
-    let mut parts = rest.trim().splitn(3, ':');
-    let (slug, ts, sig) = (parts.next()?, parts.next()?, parts.next()?);
+    let mut parts = rest.trim().splitn(4, ':');
+    let (slug, ts, nonce, sig) = (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
+    let nonce_ok = (16..=64).contains(&nonce.len())
+        && nonce
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+    if !nonce_ok {
+        return None;
+    }
     let ext = find(slug)?;
     let ts: u64 = ts.parse().ok()?;
     if now.abs_diff(ts) > 300 {
         return None;
     }
-    let expected =
-        crate::integrations::webhooks::hmac_hex(&ext.secret, &format!("{slug}:{tenant_slug}:{ts}"));
-    crate::security::constant_time_eq(&expected, sig).then_some(ext)
+    let expected = crate::integrations::webhooks::hmac_hex(
+        &ext.secret,
+        &format!("{slug}:{tenant_slug}:{ts}:{nonce}"),
+    );
+    crate::security::constant_time_eq(&expected, sig).then(|| (ext, format!("{slug}:{nonce}")))
+}
+
+/// Nonce vu pour la première fois ? (une signature interceptée ne se rejoue pas)
+pub async fn consume_nonce(
+    pool: &deadpool_postgres::Pool,
+    nonce: &str,
+) -> crate::error::AppResult<bool> {
+    let client = pool.get().await?;
+    client
+        .execute("DELETE FROM extension_nonces WHERE expires_at < now()", &[])
+        .await?;
+    let fresh = client
+        .execute(
+            "INSERT INTO extension_nonces (nonce, expires_at) VALUES ($1, now() + interval '10 minutes') \
+             ON CONFLICT DO NOTHING",
+            &[&nonce],
+        )
+        .await?;
+    Ok(fresh == 1)
+}
+
+/// Satellite authentifié par l'en-tête, actif pour l'espace, signature neuve.
+pub async fn authenticate(
+    pool: &deadpool_postgres::Pool,
+    header: &str,
+    tenant: &crate::tenant::Tenant,
+) -> crate::error::AppResult<Option<&'static Extension>> {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let Some((ext, nonce)) = verify_api_auth(header, &tenant.slug, now) else {
+        return Ok(None);
+    };
+    if !tenant.has_module(&ext.module) {
+        return Ok(None);
+    }
+    if !consume_nonce(pool, &nonce).await? {
+        tracing::warn!(slug = %ext.slug, "signature de satellite rejouée");
+        return Ok(None);
+    }
+    Ok(Some(ext))
 }
 
 #[cfg(test)]
@@ -276,5 +332,27 @@ mod tests {
         let token = identity_token(&ext, &serde_json::json!({"user": "a"}));
         let (body, mac) = token.split_once('.').unwrap();
         assert_eq!(mac, crate::integrations::webhooks::hmac_hex(SECRET, body));
+    }
+
+    #[test]
+    fn api_signature() {
+        let e = parse(
+            r#"[{"slug":"sms","name":"SMS","url":"http://sms:8000"}]"#,
+            |_| Some(SECRET.into()),
+        )
+        .unwrap()
+        .remove(0);
+        // Registre global non initialisé en test : on vérifie le format seul.
+        let sig =
+            crate::integrations::webhooks::hmac_hex(&e.secret, "sms:acme:1000:abcdefghijklmnop");
+        let ok = format!("Extension sms:1000:abcdefghijklmnop:{sig}");
+        // Sans registre, aucun satellite n'est trouvé : refus, quel que soit le format.
+        assert!(verify_api_auth(&ok, "acme", 1000).is_none());
+        // Formats refusés avant toute recherche : ancien format, nonce trop court ou exotique.
+        assert!(verify_api_auth(&format!("Extension sms:1000:{sig}"), "acme", 1000).is_none());
+        assert!(verify_api_auth("Extension sms:1000:court:00", "acme", 1000).is_none());
+        assert!(
+            verify_api_auth("Extension sms:1000:abc/defghijklmnopq:00", "acme", 1000).is_none()
+        );
     }
 }

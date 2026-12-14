@@ -74,7 +74,7 @@ check "numéro importé (5ᵉ colonne)" '[ "$(sql "SELECT phone FROM users WHERE
 a -o "$TMP/api" "$BASE/m/sms/api"
 check "le satellite lit l'API avec sa signature" 'python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert any(u[\"phone\"]==\"+33612345678\" for u in d[\"data\"]), d" "$TMP/api"'
 TS=$(date +%s)
-check "signature invalide : 401" '[ "$(code -H "Authorization: Extension sms:$TS:$(printf 0%.0s $(seq 64))" "$BASE/api/v1/users")" = 401 ]'
+check "signature invalide : 401" '[ "$(code -H "Authorization: Extension sms:$TS:abcdefghijklmnopqrst:$(printf 0%.0s $(seq 64))" "$BASE/api/v1/users")" = 401 ]'
 
 echo "Événements"
 sleep 3
@@ -86,10 +86,14 @@ echo "Activation par espace"
 a -o /dev/null "$BASE/admin/modules" -d module=formation -d module=simulations -d module=boite_a_outils -d module=tableau_de_bord
 check "satellite désactivé : 404, plus de menu" '[ "$(code -b "$A" "$BASE/m/sms/")" = 404 ] && ! a "$BASE/" | grep -q "/m/sms/"'
 TENANT=$(sql "SELECT t.slug FROM tenants t JOIN users u ON u.tenant_id = t.id WHERE u.email = 'admin@exemple.fr'")
-ext_auth() { python3 -c "import hmac,hashlib,sys,time; t=int(time.time()); print('Extension sms:%d:%s' % (t, hmac.new(sys.argv[1].encode(), ('sms:%s:%d' % (sys.argv[2], t)).encode(), hashlib.sha256).hexdigest()))" "$SECRET" "$TENANT"; }
+ext_auth() { python3 -c "import hmac,hashlib,secrets,sys,time; t=int(time.time()); n=secrets.token_urlsafe(18); print('Extension sms:%d:%s:%s' % (t, n, hmac.new(sys.argv[1].encode(), ('sms:%s:%d:%s' % (sys.argv[2], t, n)).encode(), hashlib.sha256).hexdigest()))" "$SECRET" "$TENANT"; }
 check "satellite désactivé : API refusée" '[ "$(code -H "Authorization: $(ext_auth)" "$BASE/api/v1/me")" = 401 ]'
 check "bascule visible dans l'administration" 'a "$BASE/admin/branding" | grep -q "value=\"ext:sms\""'
 a -o /dev/null "$BASE/admin/modules" -d module=formation -d module=simulations -d module=boite_a_outils -d module=tableau_de_bord -d module=ext:sms -d module=ext:hs
 check "réactivé, API acceptée" '[ "$(code -b "$A" "$BASE/m/sms/")" = 200 ] && [ "$(code -H "Authorization: $(ext_auth)" "$BASE/api/v1/me")" = 200 ]'
+AUTH=$(ext_auth)
+check "signature à usage unique : rejeu refusé" '[ "$(code -H "Authorization: $AUTH" "$BASE/api/v1/me")" = 200 ] && [ "$(code -H "Authorization: $AUTH" "$BASE/api/v1/me")" = 401 ]'
+OLD=$(python3 -c "import hmac,hashlib,sys,time; t=int(time.time()); print('Extension sms:%d:%s' % (t, hmac.new(sys.argv[1].encode(), ('sms:%s:%d' % (sys.argv[2], t)).encode(), hashlib.sha256).hexdigest()))" "$SECRET" "$TENANT")
+check "ancien format sans nonce refusé" '[ "$(code -H "Authorization: $OLD" "$BASE/api/v1/me")" = 401 ]'
 
 exit $FAILED

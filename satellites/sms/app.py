@@ -141,9 +141,10 @@ def verify_event(headers, body):
 def api(method, path, tenant, base_url, payload=None):
     """Appel de l'API REST de Vigie pour un espace (signature « Extension »)."""
     ts = int(time.time())
+    nonce = secrets.token_urlsafe(18)  # usage unique : une signature interceptée ne se rejoue pas
     host = urllib.parse.urlsplit(base_url).netloc
     headers = {
-        "Authorization": "Extension %s:%d:%s" % (SLUG, ts, sign("%s:%s:%d" % (SLUG, tenant, ts))),
+        "Authorization": "Extension %s:%d:%s:%s" % (SLUG, ts, nonce, sign("%s:%s:%d:%s" % (SLUG, tenant, ts, nonce))),
         "Host": host,
         "Accept": "application/json",
     }

@@ -65,6 +65,7 @@ Le cœur reste un binaire unique avec PostgreSQL. Les fonctions optionnelles s'y
 - [x] **Accessibilité** : audit automatisé axe-core en CI (25 pages, WCAG 2.x A et AA), déclaration d'accessibilité.
 - [ ] Audit RGAA complet (106 critères) par un auditeur indépendant.
 - [ ] Audit de sécurité externe.
+- [x] Nonce à usage unique dans la signature des satellites (risque A2-3 de l'audit interne).
 
 ## Toujours hors périmètre
 

@@ -138,8 +138,9 @@ def verify_event(headers, body):
 
 def api(method, path, tenant, base_url, payload=None):
     ts = int(time.time())
+    nonce = secrets.token_urlsafe(18)  # usage unique : une signature interceptée ne se rejoue pas
     headers = {
-        "Authorization": "Extension %s:%d:%s" % (SLUG, ts, sign("%s:%s:%d" % (SLUG, tenant, ts))),
+        "Authorization": "Extension %s:%d:%s:%s" % (SLUG, ts, nonce, sign("%s:%s:%d:%s" % (SLUG, tenant, ts, nonce))),
         "Host": urllib.parse.urlsplit(base_url).netloc,
         "Accept": "application/json",
     }

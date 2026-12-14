@@ -94,10 +94,10 @@ Les événements auxquels le satellite est abonné lui sont livrés en `POST <ur
 Le satellite appelle l'[API REST](integrations.md#api-rest) d'un espace avec :
 
 ```
-Authorization: Extension <slug>:<horodatage>:<HMAC-SHA256(secret, "<slug>:<espace>:<horodatage>")>
+Authorization: Extension <slug>:<horodatage>:<nonce>:<HMAC-SHA256(secret, "<slug>:<espace>:<horodatage>:<nonce>")>
 ```
 
-où `<espace>` est l'identifiant de l'espace (`tenant.slug` de l'identité, ou `tenant` d'un événement) et `<horodatage>` le temps Unix en secondes (±5 minutes). La requête doit viser le domaine de l'espace (en-tête `Host`). L'accès vaut lecture et écriture, uniquement dans les espaces où le satellite est actif.
+où `<espace>` est l'identifiant de l'espace (`tenant.slug` de l'identité, ou `tenant` d'un événement), `<horodatage>` le temps Unix en secondes (±5 minutes) et `<nonce>` une valeur aléatoire de 16 à 64 caractères (lettres, chiffres, `-`, `_`), différente à chaque requête : une signature déjà présentée est refusée. La requête doit viser le domaine de l'espace (en-tête `Host`). L'accès vaut lecture et écriture, uniquement dans les espaces où le satellite est actif.
 
 ## Exemple minimal (Python)
 

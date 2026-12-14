@@ -68,13 +68,7 @@ async fn authorize(
         .and_then(|h| h.to_str().ok());
     // Satellite : signature HMAC de son secret, s'il est actif pour l'espace.
     if let Some(h) = authorization.filter(|h| h.starts_with("Extension ")) {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
-        if let Some(ext) = crate::extensions::verify_api_auth(h, &tenant.slug, now)
-            .filter(|e| tenant.has_module(&e.module))
-        {
+        if let Some(ext) = crate::extensions::authenticate(&state.pool, h, tenant).await? {
             return Ok(Ok(Token {
                 label: format!("satellite {}", ext.slug),
                 can_write: true,
