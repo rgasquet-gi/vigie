@@ -60,7 +60,8 @@ Le cœur reste un binaire unique avec PostgreSQL. Les fonctions optionnelles s'y
 
 ## Version 1.0
 
-- [ ] **Traduction** en anglais, puis en espagnol et en allemand.
+- [x] **Traduction** de l'espace des collaborateurs en anglais, espagnol et allemand (interface, e-mails, pages publiques) : langue de l'espace, du navigateur ou choisie par chacun.
+- [ ] Traduction de l'administration et du catalogue de modules.
 - [x] **Accessibilité** : audit automatisé axe-core en CI (25 pages, WCAG 2.x A et AA), déclaration d'accessibilité.
 - [ ] Audit RGAA complet (106 critères) par un auditeur indépendant.
 - [ ] Audit de sécurité externe.

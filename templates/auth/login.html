@@ -1,32 +1,32 @@
 {% extends "base.html" %}
-{% block title %}Connexion{% endblock %}
+{% block title %}{{ crate::i18n::t("login.title") }}{% endblock %}
 {% block content %}
 <div class="auth">
   <section class="panel" aria-labelledby="h-login">
-    <h1 id="h-login">Connexion</h1>
-    <p class="muted">Votre espace de sensibilisation à la sécurité.</p>
+    <h1 id="h-login">{{ crate::i18n::t("login.title") }}</h1>
+    <p class="muted">{{ crate::i18n::t("login.subtitle") }}</p>
     {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
     {% if sso_label.is_some() || !login_providers.is_empty() %}
     <div class="actions sso">
       {% if let Some(label) = sso_label %}<a class="btn" href="/sso/login">{{ label }}</a>{% endif %}
       {% for p in login_providers %}<a class="btn" href="{{ p.href }}">{{ p.label }}</a>{% endfor %}
     </div>
-    <p class="divider"><span>ou avec votre mot de passe</span></p>
+    <p class="divider"><span>{{ crate::i18n::t("login.or_password") }}</span></p>
     {% endif %}
     <form method="post" action="/login" class="form">
-      <label>Adresse e-mail <input type="email" name="email" required autocomplete="username" autofocus></label>
-      <label>Mot de passe <input type="password" name="password" required autocomplete="current-password"></label>
-      <div class="actions"><button class="btn">Se connecter</button></div>
+      <label>{{ crate::i18n::t("form.email") }} <input type="email" name="email" required autocomplete="username" autofocus></label>
+      <label>{{ crate::i18n::t("form.password") }} <input type="password" name="password" required autocomplete="current-password"></label>
+      <div class="actions"><button class="btn">{{ crate::i18n::t("login.submit") }}</button></div>
     </form>
-    <p class="small"><a href="/password/forgot">Mot de passe oublié ?</a></p>
+    <p class="small"><a href="/password/forgot">{{ crate::i18n::t("login.forgot") }}</a></p>
     {% if can_register %}
-    <p class="small">Cet espace n'a encore aucun compte. <a href="/register">Créer le compte administrateur</a>.</p>
+    <p class="small">{{ crate::i18n::t("login.no_account") }} <a href="/register">{{ crate::i18n::t("login.create_admin") }}</a>.</p>
     {% endif %}
   </section>
   <aside class="auth-tip" aria-labelledby="h-tip">
-    <h2 id="h-tip">Le réflexe du jour</h2>
+    <h2 id="h-tip">{{ crate::i18n::t("login.tip_title") }}</h2>
     <p class="tip">{{ tip }}</p>
-    {% if let Some(mail) = brand.support_email %}<p class="muted">Un doute ? Écrivez à <a href="mailto:{{ mail }}">{{ mail }}</a>.</p>{% endif %}
+    {% if let Some(mail) = brand.support_email %}<p class="muted">{{ crate::i18n::t("login.doubt") }} <a href="mailto:{{ mail }}">{{ mail }}</a>.</p>{% endif %}
   </aside>
 </div>
 {% endblock %}

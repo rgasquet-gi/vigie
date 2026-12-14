@@ -201,7 +201,11 @@ struct VerifyTpl {
 }
 
 /// Vérification publique : confirme seulement nom, organisation, date et nombre de modules.
-async fn verify(State(state): State<AppState>, Path(code): Path<String>) -> AppResult<Response> {
+async fn verify(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+    Path(code): Path<String>,
+) -> AppResult<Response> {
     let code = code.trim().to_uppercase();
     if !valid_code(&code) {
         return Err(AppError::NotFound);
@@ -235,6 +239,7 @@ async fn verify(State(state): State<AppState>, Path(code): Path<String>) -> AppR
             .into_response());
     };
     let tenant = Tenant::from_row(&r);
+    crate::i18n::adopt(&headers, &tenant.locale);
     Ok(VerifyTpl {
         brand: tenant.brand(),
         user: None,

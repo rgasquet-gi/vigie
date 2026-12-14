@@ -139,9 +139,9 @@ impl CurrentUser {
             name: self.name.clone(),
             email: self.email.clone(),
             role_label: match self.role.as_str() {
-                "admin" => "Administrateur",
-                "manager" => "Responsable",
-                _ => "Collaborateur",
+                "admin" => crate::i18n::t("role.admin"),
+                "manager" => crate::i18n::t("role.manager"),
+                _ => crate::i18n::t("role.learner"),
             }
             .to_string(),
             is_admin: self.is_admin(),

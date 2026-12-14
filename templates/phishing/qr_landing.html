@@ -1,22 +1,24 @@
 {% extends "base.html" %}
-{% block title %}Exercice de sensibilisation{% endblock %}
+{% block title %}{{ crate::i18n::t("landing.exercise") }}{% endblock %}
+{# Page pédagogique : aucun formulaire, pas même le choix de la langue. #}
+{% block lang_switch %}{% endblock %}
 {% block content %}
 <div class="landing">
   <p class="alert-line">
     {% let shape = "eye" %}{% include "partials/badge.html" %}
-    Exercice de sensibilisation
+    {{ crate::i18n::t("landing.exercise") }}
   </p>
-  <h1>Ce QR code était un exercice</h1>
-  <p>Cette affiche a été posée par {{ brand.name }} pour vous entraîner. Rien n'a été collecté : votre scan est seulement compté, sans savoir qui vous êtes.</p>
+  <h1>{{ crate::i18n::t("qr.title") }}</h1>
+  <p>{{ crate::i18n::t1("qr.intro", "org", brand.name) }}</p>
   <section class="panel" aria-labelledby="h-qr">
-    <h2 id="h-qr">Avant de scanner un QR code</h2>
+    <h2 id="h-qr">{{ crate::i18n::t("qr.heading") }}</h2>
     <ul>
-      <li>Regardez si l'affiche a été collée par-dessus une autre : c'est une technique courante.</li>
-      <li>Lisez l'adresse qui s'affiche avant de l'ouvrir : correspond-elle à l'organisme attendu ?</li>
-      <li>Méfiez-vous de l'urgence (amende, accès coupé) et des gains trop beaux (bon d'achat).</li>
-      <li>Ne saisissez jamais un mot de passe ou un numéro de carte après un scan.</li>
+      <li>{{ crate::i18n::t("qr.tip1") }}</li>
+      <li>{{ crate::i18n::t("qr.tip2") }}</li>
+      <li>{{ crate::i18n::t("qr.tip3") }}</li>
+      <li>{{ crate::i18n::t("qr.tip4") }}</li>
     </ul>
-    <p>Un doute sur une affiche ? Signalez-la à l'équipe sécurité.</p>
+    <p>{{ crate::i18n::t("qr.report") }}</p>
   </section>
 </div>
 {% endblock %}

@@ -256,6 +256,9 @@ meter { flex: 1; height: 10px; min-width: 80px; }
 .verdict { font-weight: 700; }
 
 .footer { max-width: 1184px; margin: 0 auto; padding: 1.5rem 2rem 2.5rem; color: var(--muted); font-size: .9rem; }
+.lang-switch { display: flex; gap: .5rem; align-items: center; margin-top: .75rem; }
+.lang-switch label { display: inline-flex; gap: .4rem; align-items: center; font-weight: normal; margin: 0; }
+.lang-switch select { width: auto; padding: .2rem .4rem; font-size: .9rem; }
 
 @media (max-width: 640px) {
   .topbar-inner, .page, .footer { padding-left: 1.1rem; padding-right: 1.1rem; }

@@ -9,6 +9,7 @@ mod db;
 mod dns;
 mod error;
 mod extensions;
+mod i18n;
 mod integrations;
 mod jobs;
 mod mailer;
@@ -168,6 +169,7 @@ fn router(state: AppState) -> Router {
         .merge(integrations::admin::routes())
         .merge(extensions::gateway::routes())
         .merge(extensions::bridge::routes())
+        .merge(i18n::routes())
         .layer(middleware::from_fn_with_state(
             state.clone(),
             tenant::resolve_tenant,
@@ -191,6 +193,7 @@ fn router(state: AppState) -> Router {
                 tower_http::trace::DefaultMakeSpan::new().level(tracing::Level::INFO),
             ),
         )
+        .layer(middleware::from_fn(i18n::middleware))
         .layer(middleware::from_fn(metrics::track))
         .with_state(state)
 }

@@ -156,20 +156,35 @@ pub async fn notify(
     let base = tenant::public_base_url(&state.pool, &state.config, tenant.id).await?;
     let link = format!("{base}/training/{course_id}");
     let brand = tenant.brand();
-    let html = AssignmentMail {
-        brand: &brand,
-        name,
-        title,
-        due,
-        link: &link,
-        reminder,
-    }
-    .render()?;
-    let subject = if reminder {
-        format!("Rappel : « {title} » vous attend")
-    } else {
-        format!("Nouveau module à suivre : « {title} »")
-    };
+    let locale: Option<String> = state
+        .pool
+        .get()
+        .await?
+        .query_opt(
+            "SELECT locale FROM users WHERE tenant_id = $1 AND lower(email) = lower($2)",
+            &[&tenant.id, &email],
+        )
+        .await?
+        .and_then(|r| r.get(0));
+    let lang = crate::i18n::mail_lang(locale, &tenant.locale);
+    let (html, subject) = crate::i18n::with(lang, || {
+        let html = AssignmentMail {
+            brand: &brand,
+            name,
+            title,
+            due,
+            link: &link,
+            reminder,
+        }
+        .render();
+        let key = if reminder {
+            "mail.assign.subject_reminder"
+        } else {
+            "mail.assign.subject_new"
+        };
+        (html, crate::i18n::t1(key, "title", title))
+    });
+    let html = html?;
     crate::mailer::send_for(
         state,
         tenant.id,

@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="fr">
+<html lang="{{ crate::i18n::current() }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Accueil{% endblock %} · {{ brand.name }}</title>
+  <title>{% block title %}{{ crate::i18n::t("nav.home") }}{% endblock %} · {{ brand.name }}</title>
   <link rel="stylesheet" href="/static/css/app.css">
   <link rel="stylesheet" href="/brand.css">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 </head>
 <body>
-  <a class="skip" href="#contenu">Aller au contenu</a>
+  <a class="skip" href="#contenu">{{ crate::i18n::t("nav.skip") }}</a>
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="/">
@@ -17,21 +17,21 @@
         <span>{{ brand.name }}</span>
       </a>
       {% if let Some(u) = user %}
-      <nav class="nav" aria-label="Navigation principale">
-        <a href="/" {% block nav_home %}{% endblock %}>Accueil</a>
-        {% if u.formation %}<a href="/training" {% block nav_training %}{% endblock %}>Formation</a>{% endif %}
-        {% if u.toolkit %}<a href="/toolkit" {% block nav_toolkit %}{% endblock %}>Boîte à outils</a>{% endif %}
-        {% if u.formation %}<a href="/progression" {% block nav_progression %}{% endblock %}>Progression</a>{% endif %}
+      <nav class="nav" aria-label="{{ crate::i18n::t("nav.main") }}">
+        <a href="/" {% block nav_home %}{% endblock %}>{{ crate::i18n::t("nav.home") }}</a>
+        {% if u.formation %}<a href="/training" {% block nav_training %}{% endblock %}>{{ crate::i18n::t("nav.training") }}</a>{% endif %}
+        {% if u.toolkit %}<a href="/toolkit" {% block nav_toolkit %}{% endblock %}>{{ crate::i18n::t("nav.toolkit") }}</a>{% endif %}
+        {% if u.formation %}<a href="/progression" {% block nav_progression %}{% endblock %}>{{ crate::i18n::t("nav.progression") }}</a>{% endif %}
         {% if u.is_manager %}
-        {% if u.simulations %}<a href="/phishing" {% block nav_phishing %}{% endblock %}>Simulations</a>{% endif %}
-        {% if u.dashboard %}<a href="/dashboard" {% block nav_dashboard %}{% endblock %}>Tableau de bord</a>{% endif %}
+        {% if u.simulations %}<a href="/phishing" {% block nav_phishing %}{% endblock %}>{{ crate::i18n::t("nav.simulations") }}</a>{% endif %}
+        {% if u.dashboard %}<a href="/dashboard" {% block nav_dashboard %}{% endblock %}>{{ crate::i18n::t("nav.dashboard") }}</a>{% endif %}
         {% endif %}
         {% for x in u.extensions %}<a href="{{ x.href }}">{{ x.label }}</a>{% endfor %}
-        {% if u.is_admin %}<a href="/admin/users" {% block nav_admin %}{% endblock %}>Administration</a>{% endif %}
+        {% if u.is_admin %}<a href="/admin/users" {% block nav_admin %}{% endblock %}>{{ crate::i18n::t("nav.admin") }}</a>{% endif %}
       </nav>
       <div class="account">
         <a href="/account/mfa" title="{{ u.email }}">{{ u.name }}</a>
-        <form method="post" action="/logout"><button class="link">Déconnexion</button></form>
+        <form method="post" action="/logout"><button class="link">{{ crate::i18n::t("nav.logout") }}</button></form>
       </div>
       {% endif %}
     </div>
@@ -40,7 +40,13 @@
     {% block content %}{% endblock %}
   </main>
   <footer class="footer">
-    {% if let Some(mail) = brand.support_email %}Une question, un doute : <a href="mailto:{{ mail }}">{{ mail }}</a>. {% endif %}Propulsé par Vigie, logiciel libre sous licence Apache 2.0.
+    {% if let Some(mail) = brand.support_email %}{{ crate::i18n::t("footer.question") }} <a href="mailto:{{ mail }}">{{ mail }}</a>. {% endif %}{{ crate::i18n::t("footer.powered") }}
+    {% block lang_switch %}<form method="post" action="/lang" class="lang-switch">
+      <input type="hidden" name="back" value="{{ crate::i18n::here() }}">
+      <label>{{ crate::i18n::t("footer.language") }}
+        <select name="lang">{% for (code, label) in crate::i18n::LOCALES %}<option value="{{ code }}" lang="{{ code }}"{% if code == crate::i18n::current() %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      <button class="link">{{ crate::i18n::t("footer.change") }}</button>
+    </form>{% endblock %}
   </footer>
   {% block scripts %}{% endblock %}
 </body>

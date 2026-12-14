@@ -56,11 +56,12 @@ pub fn level(points: i64) -> Level {
         .iter()
         .rposition(|(min, _)| points >= *min)
         .unwrap_or(0);
-    let (min, name) = LEVELS[idx];
+    let (min, _) = LEVELS[idx];
+    let name = crate::i18n::t_static(&format!("level.{idx}"));
     match LEVELS.get(idx + 1) {
-        Some(&(next_min, next_name)) => Level {
+        Some(&(next_min, _)) => Level {
             name,
-            next_name: Some(next_name),
+            next_name: Some(crate::i18n::t_static(&format!("level.{}", idx + 1))),
             to_next: next_min - points,
             percent: ((points - min) * 100 / (next_min - min)).clamp(0, 100),
         },
@@ -163,7 +164,7 @@ pub async fn evaluate_badges(
         )
         .await?;
     let mut rewards = Vec::new();
-    for (code, name, _, _) in BADGES {
+    for (code, _, _, _) in BADGES {
         if !row.get::<_, bool>(code) {
             continue;
         }
@@ -176,7 +177,11 @@ pub async fn evaluate_badges(
         if granted == 1 {
             award(pool, user_id, tenant_id, "badge", code, points::BADGE).await?;
             rewards.push(Reward {
-                label: format!("Badge « {name} »"),
+                label: crate::i18n::t1(
+                    "badge.reward",
+                    "name",
+                    crate::i18n::t_static(&format!("badge.{code}.name")),
+                ),
                 points: points::BADGE,
             });
         }
@@ -241,13 +246,13 @@ struct ProgressionTpl {
 
 fn reason_label(reason: &str) -> &'static str {
     match reason {
-        "module_valide" => "Module validé",
-        "sans_faute" => "Quiz sans faute",
-        "exercice" => "Exercice réussi",
-        "exercice_parfait" => "Exercice parfait",
-        "signalement" => "Simulation signalée",
-        "badge" => "Badge obtenu",
-        _ => "Récompense",
+        "module_valide" => crate::i18n::t("reward.module_valide"),
+        "sans_faute" => crate::i18n::t("reward.sans_faute"),
+        "exercice" => crate::i18n::t("reward.exercice"),
+        "exercice_parfait" => crate::i18n::t("reward.exercice_parfait"),
+        "signalement" => crate::i18n::t("reward.signalement"),
+        "badge" => crate::i18n::t("reward.badge"),
+        _ => crate::i18n::t("reward.other"),
     }
 }
 
@@ -269,9 +274,9 @@ async fn progression(
         .collect();
     let badges: Vec<BadgeView> = BADGES
         .iter()
-        .map(|(code, name, description, shape)| BadgeView {
-            name,
-            description,
+        .map(|(code, _, _, shape)| BadgeView {
+            name: crate::i18n::t_static(&format!("badge.{code}.name")),
+            description: crate::i18n::t_static(&format!("badge.{code}.desc")),
             shape,
             earned: owned.iter().any(|o| o == code),
         })

@@ -909,7 +909,12 @@ async fn track_open(State(state): State<AppState>, Path(token): Path<String>) ->
         .into_response()
 }
 
-async fn landing(state: &AppState, token: &str, reported: bool) -> AppResult<LandingTpl> {
+async fn landing(
+    state: &AppState,
+    headers: &axum::http::HeaderMap,
+    token: &str,
+    reported: bool,
+) -> AppResult<LandingTpl> {
     if !valid_token(token) {
         return Err(AppError::NotFound);
     }
@@ -928,6 +933,7 @@ async fn landing(state: &AppState, token: &str, reported: bool) -> AppResult<Lan
         .await?
         .ok_or(AppError::NotFound)?;
     let tenant = Tenant::from_row(&row);
+    crate::i18n::adopt(headers, &tenant.locale);
     let course: Option<Uuid> = row.get("learning_course_id");
     Ok(LandingTpl {
         brand: tenant.brand(),
@@ -939,9 +945,10 @@ async fn landing(state: &AppState, token: &str, reported: bool) -> AppResult<Lan
 
 async fn track_click(
     State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
     Path(token): Path<String>,
 ) -> AppResult<LandingTpl> {
-    let tpl = landing(&state, &token, false).await?;
+    let tpl = landing(&state, &headers, &token, false).await?;
     let first = record(&state, &token, "clicked").await?;
     if first {
         emit_target_event(&state, &token, "simulation.clicked").await?;
@@ -953,9 +960,10 @@ async fn track_click(
 
 async fn track_report(
     State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
     Path(token): Path<String>,
 ) -> AppResult<LandingTpl> {
-    let tpl = landing(&state, &token, true).await?;
+    let tpl = landing(&state, &headers, &token, true).await?;
     register_report(&state, &token).await?;
     Ok(tpl)
 }

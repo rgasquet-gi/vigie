@@ -194,6 +194,8 @@ jobs:
             ./target/debug/vigie >> vigie.log 2>&1 &
           for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
           BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" python3 scripts/saml-test.py
+      - name: Langues de l'interface (sélecteur, espace, navigateur, e-mails)
+        run: BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" LOG=vigie.log scripts/i18n-test.sh
       - name: Accessibilité (axe-core, RGAA / WCAG 2.1 AA)
         run: |
           npm install --prefix axe axe-core@4 >/dev/null

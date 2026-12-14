@@ -1,21 +1,21 @@
 {% extends "base.html" %}
-{% block title %}Double authentification{% endblock %}
+{% block title %}{{ crate::i18n::t("mfa.title") }}{% endblock %}
 {% block content %}
 <div class="auth">
   <section class="panel" aria-labelledby="h-mfa">
-    <h1 id="h-mfa">Double authentification</h1>
-    <p class="muted">Saisissez le code à 6 chiffres affiché dans votre application d'authentification. Téléphone perdu : saisissez l'un de vos codes de secours (<code>xxxx-xxxx-xxxx</code>).</p>
+    <h1 id="h-mfa">{{ crate::i18n::t("mfa.title") }}</h1>
+    <p class="muted">{{ crate::i18n::t("mfa.intro") }} (<code>xxxx-xxxx-xxxx</code>).</p>
     {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
     {% if passkeys %}
     <div class="passkey-box">
-      <button type="button" class="btn" id="passkey-login" hidden>Utiliser une passkey</button>
+      <button type="button" class="btn" id="passkey-login" hidden>{{ crate::i18n::t("mfa.passkey") }}</button>
       <p class="alert error" id="passkey-error" role="alert" hidden></p>
-      <p class="small muted">Ou saisissez un code :</p>
+      <p class="small muted">{{ crate::i18n::t("mfa.or_code") }}</p>
     </div>
     {% endif %}
     <form method="post" action="/login/mfa" class="form">
-      <label>Code <input class="code" name="code" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" maxlength="20" required autofocus></label>
-      <div class="actions"><button class="btn">Valider</button></div>
+      <label>{{ crate::i18n::t("mfa.code") }} <input class="code" name="code" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" maxlength="20" required autofocus></label>
+      <div class="actions"><button class="btn">{{ crate::i18n::t("form.validate") }}</button></div>
     </form>
   </section>
 </div>

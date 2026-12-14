@@ -31,6 +31,11 @@
         <label>Couleur secondaire <input type="color" name="accent_color" value="{{ brand.accent_color }}"></label>
         <label>E-mail de l'équipe sécurité <span class="hint">Affiché aux collaborateurs pour signaler un doute.</span>
           <input type="email" name="support_email" value="{{ support_email }}"></label>
+        <label>Langue de l'interface <span class="hint">Chacun peut aussi choisir sa langue en bas de page. Les contenus de formation restent dans leur langue d'origine.</span>
+          <select name="locale">
+            <option value="auto"{% if locale == "auto" %} selected{% endif %}>Langue du navigateur (français par défaut)</option>
+            {% for (code, label) in crate::i18n::LOCALES %}<option value="{{ code }}"{% if locale == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select></label>
         <div class="actions"><button class="btn dark">Enregistrer</button></div>
       </form>
 

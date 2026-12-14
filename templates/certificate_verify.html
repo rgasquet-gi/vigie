@@ -1,16 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Vérification d'un certificat{% endblock %}
+{% block title %}{{ crate::i18n::t("cert.verify") }}{% endblock %}
 {% block content %}
 <div class="landing">
   {% if let Some((holder, day, modules)) = found %}
-  <h1>Certificat authentique</h1>
+  <h1>{{ crate::i18n::t("cert.authentic") }}</h1>
   <div class="alert success" role="status">
-    <p>Ce certificat de sensibilisation à la cybersécurité a bien été délivré par <strong>{{ brand.name }}</strong> à <strong>{{ holder }}</strong>, le {{ day }}, pour {{ modules }} modules validés.</p>
+    <p>{{ crate::i18n::t("cert.issued_by") }} <strong>{{ brand.name }}</strong> {{ crate::i18n::t("cert.to") }} <strong>{{ holder }}</strong>{{ crate::i18n::t2("cert.details", "day", day, "modules", modules) }}</p>
   </div>
-  <p class="small muted">Vigie ne communique aucune autre information sur cette personne.</p>
+  <p class="small muted">{{ crate::i18n::t("cert.privacy") }}</p>
   {% else %}
-  <h1>Certificat introuvable</h1>
-  <div class="alert error" role="alert"><p>Aucun certificat ne correspond à ce code. Vérifiez sa saisie, tirets compris.</p></div>
+  <h1>{{ crate::i18n::t("cert.not_found") }}</h1>
+  <div class="alert error" role="alert"><p>{{ crate::i18n::t("cert.no_match") }}</p></div>
   {% endif %}
 </div>
 {% endblock %}

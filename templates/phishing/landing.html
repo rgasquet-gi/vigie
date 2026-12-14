@@ -1,29 +1,31 @@
 {% extends "base.html" %}
-{% block title %}Exercice de sensibilisation{% endblock %}
+{% block title %}{{ crate::i18n::t("landing.exercise") }}{% endblock %}
+{# Page pédagogique : aucun formulaire, pas même le choix de la langue. #}
+{% block lang_switch %}{% endblock %}
 {% block content %}
 <div class="landing">
   <p class="alert-line">
     {% let shape = "eye" %}{% include "partials/badge.html" %}
-    Exercice de sensibilisation
+    {{ crate::i18n::t("landing.exercise") }}
   </p>
   {% if reported %}
-    <h1>Merci pour votre signalement !</h1>
-    <p>Ce message était un exercice de sensibilisation organisé par {{ brand.name }}. Vous avez eu le bon réflexe : signaler protège toute l'organisation.</p>
+    <h1>{{ crate::i18n::t("landing.thanks") }}</h1>
+    <p>{{ crate::i18n::t1("landing.reported", "org", brand.name) }}</p>
   {% else %}
-    <h1>Pas d'inquiétude, c'était un exercice de sensibilisation</h1>
-    <p>Ce message était une simulation organisée par {{ brand.name }}. Rien n'a été collecté ni installé sur votre appareil.</p>
+    <h1>{{ crate::i18n::t("landing.no_worry") }}</h1>
+    <p>{{ crate::i18n::t1("landing.simulation", "org", brand.name) }}</p>
     <section class="panel" aria-labelledby="h-signs">
-      <h2 id="h-signs">Ce qui aurait dû vous alerter</h2>
+      <h2 id="h-signs">{{ crate::i18n::t("landing.signs") }}</h2>
       <ul>
-        <li>Un ton urgent ou une menace : suspension, pénalités, délai très court.</li>
-        <li>Une demande inhabituelle : « conserver » un accès, régler une facture, ouvrir un document inattendu.</li>
-        <li>Une adresse de lien, visible au survol, étrangère au site attendu.</li>
+        <li>{{ crate::i18n::t("landing.sign1") }}</li>
+        <li>{{ crate::i18n::t("landing.sign2") }}</li>
+        <li>{{ crate::i18n::t("landing.sign3") }}</li>
       </ul>
-      <p>En cas de doute : ne cliquez pas, vérifiez par un autre canal et signalez.</p>
+      <p>{{ crate::i18n::t("landing.advice") }}</p>
     </section>
   {% endif %}
   {% if let Some(url) = course_url %}
-    <a class="btn" href="{{ url }}">Suivre le module de formation</a>
+    <a class="btn" href="{{ url }}">{{ crate::i18n::t("landing.course") }}</a>
   {% endif %}
 </div>
 {% endblock %}

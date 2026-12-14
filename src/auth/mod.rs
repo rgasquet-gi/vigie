@@ -69,21 +69,14 @@ struct LoginTpl {
 }
 
 /// « Réflexe du jour » affiché sur la page de connexion.
-const TIPS: [&str; 6] = [
-    "Une demande de validation de connexion que vous n'avez pas lancée ? Refusez-la : quelqu'un connaît votre mot de passe.",
-    "Avant de cliquer, survolez le lien : l'adresse qui s'affiche doit être celle du site attendu.",
-    "Personne, pas même le support informatique, n'a besoin de votre mot de passe.",
-    "Un changement de coordonnées bancaires se vérifie toujours par téléphone, au numéro déjà connu.",
-    "Vous avez cliqué sur un lien douteux ? Prévenez tout de suite l'équipe sécurité : c'est le bon réflexe, pas une faute.",
-    "Une clé USB trouvée ne se branche pas : remettez-la au service informatique.",
-];
+const TIPS: [&str; 6] = ["tip.0", "tip.1", "tip.2", "tip.3", "tip.4", "tip.5"];
 
 fn tip_of_the_day() -> &'static str {
     let day = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() / 86_400)
         .unwrap_or(0);
-    TIPS[(day as usize) % TIPS.len()]
+    crate::i18n::t(TIPS[(day as usize) % TIPS.len()])
 }
 
 #[derive(Template)]
@@ -180,11 +173,11 @@ struct LoginQuery {
 /// Message affiché après un échec du SSO (code fixe, jamais repris tel quel).
 fn sso_error_message(code: &str) -> &'static str {
     match code {
-        "domaine" => "Votre adresse n'appartient pas à un domaine autorisé pour cet espace.",
-        "inconnu" => "Aucun compte ne correspond à votre identité. Demandez une invitation à votre administrateur.",
-        "non-verifie" => "Le fournisseur d'identité n'a pas confirmé votre adresse e-mail.",
-        "desactive" => "Ce compte est désactivé.",
-        _ => "La connexion par l'authentification unique a échoué. Réessayez, ou utilisez votre mot de passe.",
+        "domaine" => crate::i18n::t("sso.error.domaine"),
+        "inconnu" => crate::i18n::t("sso.error.inconnu"),
+        "non-verifie" => crate::i18n::t("sso.error.non-verifie"),
+        "desactive" => crate::i18n::t("sso.error.desactive"),
+        _ => crate::i18n::t("sso.error.echec"),
     }
 }
 
@@ -211,7 +204,7 @@ fn too_many_attempts(tenant: &Tenant) -> Response {
         StatusCode::TOO_MANY_REQUESTS,
         login_tpl(
             tenant,
-            Some("Trop de tentatives. Réessayez dans 15 minutes.".into()),
+            Some(crate::i18n::t("login.err_throttled").into()),
             false,
         ),
     )
@@ -262,9 +255,12 @@ async fn login_submit(
     let Some(row) = row.filter(|_| ok) else {
         throttle::record(&state.pool, &account_key).await?;
         throttle::record(&state.pool, &ip_key).await?;
-        return Ok(
-            login_tpl(&tenant, Some("Identifiants incorrects.".into()), false).into_response(),
-        );
+        return Ok(login_tpl(
+            &tenant,
+            Some(crate::i18n::t("login.err_credentials").into()),
+            false,
+        )
+        .into_response());
     };
     throttle::clear(&state.pool, &account_key).await?;
 
@@ -375,11 +371,7 @@ async fn mfa_challenge_submit(
         return Ok(MfaChallengeTpl {
             brand: tenant.brand(),
             user: None,
-            error: Some(
-                "Code invalide ou déjà utilisé. Attendez le code suivant dans votre application, \
-                 ou saisissez un code de secours."
-                    .into(),
-            ),
+            error: Some(crate::i18n::t("mfa.err_invalid").into()),
             passkeys: passkeys::count(&state, pending.user.id).await? > 0,
         }
         .into_response());

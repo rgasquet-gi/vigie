@@ -128,14 +128,21 @@ pub async fn invite(
 ) -> AppResult<Option<String>> {
     let link = issue(state, user_id, tenant.id, Purpose::Invite).await?;
     let brand = tenant.brand();
-    let html = InvitationMail {
-        brand: &brand,
-        name,
-        link: &link,
-        days: INVITE_TTL_HOURS / 24,
-    }
-    .render()?;
-    let subject = format!("Votre accès à {}", brand.name);
+    let lang = crate::i18n::mail_lang(None, &tenant.locale);
+    let (html, subject) = crate::i18n::with(lang, || {
+        let html = InvitationMail {
+            brand: &brand,
+            name,
+            link: &link,
+            days: INVITE_TTL_HOURS / 24,
+        }
+        .render();
+        (
+            html,
+            crate::i18n::t1("mail.invite.subject", "org", &brand.name),
+        )
+    });
+    let html = html?;
     crate::mailer::send_for(
         state,
         tenant.id,
@@ -202,7 +209,7 @@ async fn forgot_submit(
     let client = state.pool.get().await?;
     let row = client
         .query_opt(
-            "SELECT id, name FROM users WHERE tenant_id = $1 AND lower(email) = $2 AND is_active",
+            "SELECT id, name, locale FROM users WHERE tenant_id = $1 AND lower(email) = $2 AND is_active",
             &[&tenant.id, &email],
         )
         .await?;
@@ -214,13 +221,20 @@ async fn forgot_submit(
     let name: String = row.get("name");
     let link = issue(&state, user_id, tenant.id, Purpose::Reset).await?;
     let brand = tenant.brand();
-    let html = ResetMail {
-        brand: &brand,
-        name: &name,
-        link: &link,
-    }
-    .render()?;
-    let subject = format!("Réinitialiser votre mot de passe {}", brand.name);
+    let lang = crate::i18n::mail_lang(row.get("locale"), &tenant.locale);
+    let (html, subject) = crate::i18n::with(lang, || {
+        let html = ResetMail {
+            brand: &brand,
+            name: &name,
+            link: &link,
+        }
+        .render();
+        (
+            html,
+            crate::i18n::t1("mail.reset.subject_org", "org", &brand.name),
+        )
+    });
+    let html = html?;
     crate::mailer::send_for(
         &state,
         tenant.id,

@@ -342,7 +342,11 @@ struct LandingTpl {
     user: Option<UserView>,
 }
 
-async fn scan(State(state): State<AppState>, Path(token): Path<String>) -> AppResult<Response> {
+async fn scan(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+    Path(token): Path<String>,
+) -> AppResult<Response> {
     if token.len() != 64 || !token.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err(AppError::NotFound);
     }
@@ -358,6 +362,7 @@ async fn scan(State(state): State<AppState>, Path(token): Path<String>) -> AppRe
         .await?
         .ok_or(AppError::NotFound)?;
     let tenant = Tenant::from_row(&row);
+    crate::i18n::adopt(&headers, &tenant.locale);
     if row.get::<_, bool>("active") {
         let id: Uuid = row.get("id");
         client

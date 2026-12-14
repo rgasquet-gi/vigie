@@ -812,6 +812,7 @@ struct BrandingTpl {
     hosted_logo: bool,
     allow_external_logos: bool,
     support_email: String,
+    locale: String,
     domains: Vec<DomainRow>,
     modules: Vec<ModuleToggle>,
     message: Option<String>,
@@ -846,6 +847,7 @@ async fn branding_tpl(
             .is_some_and(|u| u.starts_with("/brand/logo")),
         allow_external_logos: state.config.allow_external_logos,
         support_email: tenant.support_email.clone().unwrap_or_default(),
+        locale: tenant.locale.clone(),
         domains,
         modules: module_toggles(tenant),
         message,
@@ -871,6 +873,8 @@ struct BrandingForm {
     accent_color: String,
     #[serde(default)]
     support_email: String,
+    /// Langue de l'interface (absent : inchangée).
+    locale: Option<String>,
 }
 
 async fn branding_submit(
@@ -898,6 +902,12 @@ async fn branding_submit(
         Some("Les logos hébergés ailleurs sont désactivés : envoyez le fichier du logo.")
     } else if !support.is_empty() && !support.contains('@') {
         Some("Adresse de support invalide.")
+    } else if form
+        .locale
+        .as_deref()
+        .is_some_and(|l| l != "auto" && crate::i18n::supported(l) != Some(l))
+    {
+        Some("Langue inconnue.")
     } else {
         None
     };
@@ -910,12 +920,13 @@ async fn branding_submit(
         None => tenant.logo_url.clone(),
     };
     let support = Some(support.to_string()).filter(|s| !s.is_empty());
+    let locale = form.locale.clone().unwrap_or_else(|| tenant.locale.clone());
     let client = state.pool.get().await?;
     client
         .execute(
-            "UPDATE tenants SET name = $2, logo_url = $3, primary_color = $4, accent_color = $5, support_email = $6 \
-             WHERE id = $1",
-            &[&tenant.id, &name, &logo, &form.primary_color, &form.accent_color, &support],
+            "UPDATE tenants SET name = $2, logo_url = $3, primary_color = $4, accent_color = $5, support_email = $6, \
+             locale = $7 WHERE id = $1",
+            &[&tenant.id, &name, &logo, &form.primary_color, &form.accent_color, &support, &locale],
         )
         .await?;
     db::audit(
@@ -931,6 +942,7 @@ async fn branding_submit(
     tenant.primary_color = form.primary_color;
     tenant.accent_color = form.accent_color;
     tenant.support_email = support;
+    tenant.locale = locale;
     branding_tpl(
         &state,
         &tenant,

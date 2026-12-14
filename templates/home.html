@@ -1,25 +1,25 @@
 {% extends "base.html" %}
-{% block title %}Accueil{% endblock %}
+{% block title %}{{ crate::i18n::t("nav.home") }}{% endblock %}
 {% block nav_home %}aria-current="page"{% endblock %}
 {% block content %}
 {% if let Some(u) = user %}
 <div class="page">
-  <h1>Bonjour {{ u.name }}</h1>
+  <h1>{{ crate::i18n::t1("home.hello", "name", u.name) }}</h1>
   <p class="muted">{{ u.role_label }}, {{ department }}</p>
 
   {% if mfa_warning %}
-  <div class="alert warn">Votre rôle donne accès à des fonctions sensibles : <a href="/account/mfa">activez la double authentification</a>.</div>
+  <div class="alert warn">{{ crate::i18n::t("home.mfa_warning")|safe }}</div>
   {% endif %}
 
   {% if u.formation %}
   {% if !assigned.is_empty() %}
   <section class="panel assigned section" aria-labelledby="h-assigned">
-    <h2 id="h-assigned">À suivre</h2>
+    <h2 id="h-assigned">{{ crate::i18n::t("home.todo") }}</h2>
     <ul class="list">
       {% for a in assigned %}
       <li class="list-row">
         <a href="/training/{{ a.course_id }}"><strong>{{ a.title }}</strong></a>
-        <span class="small {% if a.overdue %}overdue{% else %}muted{% endif %}">{% if a.overdue %}En retard, échéance {% else %}Avant le {% endif %}{{ a.due }}{% if a.after_simulation %} (proposé après un exercice de simulation){% endif %}</span>
+        <span class="small {% if a.overdue %}overdue{% else %}muted{% endif %}">{% if a.overdue %}{{ crate::i18n::t("home.overdue") }} {% else %}{{ crate::i18n::t("home.due") }} {% endif %}{{ a.due }}{% if a.after_simulation %} {{ crate::i18n::t("home.after_sim") }}{% endif %}</span>
       </li>
       {% endfor %}
     </ul>
@@ -29,29 +29,29 @@
   <div class="row stretch">
     <section class="panel accent grow-2" aria-labelledby="h-next">
       {% if let Some(c) = next %}
-        <h2 id="h-next" class="eyebrow">Votre prochain module</h2>
+        <h2 id="h-next" class="eyebrow">{{ crate::i18n::t("home.next") }}</h2>
         <p class="lede"><strong>{{ c.title }}</strong></p>
-        <p>{{ c.summary }} {{ c.duration }} minutes, puis un quiz.</p>
-        <a class="btn" href="/training/{{ c.id }}">Commencer le module</a>
+        <p>{{ c.summary }} {{ crate::i18n::t1("home.minutes_quiz", "n", c.duration) }}</p>
+        <a class="btn" href="/training/{{ c.id }}">{{ crate::i18n::t("home.start") }}</a>
       {% else %}
-        <h2 id="h-next" class="eyebrow">Votre parcours</h2>
-        <p class="lede"><strong>Tous les modules sont validés. Bravo !</strong></p>
-        <p>Gardez les bons réflexes : la boîte à outils reste disponible au moindre doute.</p>
-        <a class="btn" href="/toolkit">Ouvrir la boîte à outils</a>
+        <h2 id="h-next" class="eyebrow">{{ crate::i18n::t("home.path") }}</h2>
+        <p class="lede"><strong>{{ crate::i18n::t("home.all_done") }}</strong></p>
+        <p>{{ crate::i18n::t("home.keep") }}</p>
+        <a class="btn" href="/toolkit">{{ crate::i18n::t("home.open_toolkit") }}</a>
       {% endif %}
     </section>
 
     <section class="panel grow-1" aria-labelledby="h-progress">
-      <h2 id="h-progress" class="eyebrow">Votre parcours</h2>
-      <p><span class="big-number">{{ completed }}</span> modules validés sur {{ courses.len() }}</p>
-      <progress value="{{ completed }}" max="{{ courses.len() }}" aria-label="Modules validés">{{ completed }} sur {{ courses.len() }}</progress>
-      <p class="level-line">Grade : <strong>{{ level.name }}</strong>, {{ points }} points</p>
-      <a href="/progression">Voir ma progression et mes badges</a>
+      <h2 id="h-progress" class="eyebrow">{{ crate::i18n::t("home.path") }}</h2>
+      <p><span class="big-number">{{ completed }}</span> {{ crate::i18n::t1("home.validated_of", "total", courses.len()) }}</p>
+      <progress value="{{ completed }}" max="{{ courses.len() }}" aria-label="{{ crate::i18n::t("home.validated") }}">{{ completed }} / {{ courses.len() }}</progress>
+      <p class="level-line">{{ crate::i18n::t("home.rank_label") }} <strong>{{ level.name }}</strong>, {{ points }} {{ crate::i18n::t("home.points") }}</p>
+      <a href="/progression">{{ crate::i18n::t("home.see_progress") }}</a>
     </section>
   </div>
 
   <section class="section" aria-labelledby="h-modules">
-    <h2 id="h-modules">Tous les modules</h2>
+    <h2 id="h-modules">{{ crate::i18n::t("home.all_modules") }}</h2>
     <ul class="list">
       {% for c in courses %}
       <li>
@@ -65,24 +65,24 @@
   {% endif %}
 
   <section class="section inline-links" aria-labelledby="h-doubt">
-    <h2 id="h-doubt">Un doute sur un message ?</h2>
-    {% if u.toolkit %}<a href="/toolkit/tools/url">Analyser un lien avant de cliquer</a>
-    <a href="/toolkit">Que faire après un clic suspect</a>{% endif %}
-    {% if let Some(mail) = brand.support_email %}<a href="mailto:{{ mail }}">Écrire à l'équipe sécurité</a>{% endif %}
+    <h2 id="h-doubt">{{ crate::i18n::t("home.doubt") }}</h2>
+    {% if u.toolkit %}<a href="/toolkit/tools/url">{{ crate::i18n::t("home.check_link") }}</a>
+    <a href="/toolkit">{{ crate::i18n::t("home.after_click") }}</a>{% endif %}
+    {% if let Some(mail) = brand.support_email %}<a href="mailto:{{ mail }}">{{ crate::i18n::t("home.write_security") }}</a>{% endif %}
   </section>
 
   {% if u.is_manager %}
   <section class="section" aria-labelledby="h-admin">
-    <h2 id="h-admin">Pilotage</h2>
+    <h2 id="h-admin">{{ crate::i18n::t("home.steering") }}</h2>
     <div class="tiles">
-      {% if u.dashboard %}<a class="tile" href="/dashboard"><strong>Tableau de bord</strong>Score de risque et indicateurs par service.</a>{% endif %}
-      {% if u.simulations %}<a class="tile" href="/phishing"><strong>Simulations de phishing</strong>Campagnes de sensibilisation et résultats.</a>{% endif %}
+      {% if u.dashboard %}<a class="tile" href="/dashboard">{{ crate::i18n::t("home.tile_dashboard")|safe }}</a>{% endif %}
+      {% if u.simulations %}<a class="tile" href="/phishing">{{ crate::i18n::t("home.tile_sim")|safe }}</a>{% endif %}
       {% if u.is_admin %}
-      <a class="tile" href="/admin/users"><strong>Utilisateurs</strong>Ajout, import CSV et désactivation.</a>
-      <a class="tile" href="/admin/branding"><strong>Personnalisation</strong>Nom, logo, couleurs et domaines.</a>
+      <a class="tile" href="/admin/users">{{ crate::i18n::t("home.tile_users")|safe }}</a>
+      <a class="tile" href="/admin/branding">{{ crate::i18n::t("home.tile_branding")|safe }}</a>
       {% endif %}
       {% if u.is_reseller_admin %}
-      <a class="tile" href="/admin/tenants"><strong>Espaces clients</strong>Créer et suivre les espaces de vos clients.</a>
+      <a class="tile" href="/admin/tenants">{{ crate::i18n::t("home.tile_tenants")|safe }}</a>
       {% endif %}
     </div>
   </section>
