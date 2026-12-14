@@ -32,6 +32,21 @@
     </table>
   </div>
   <p class="small muted">{{ crate::i18n::t("tenants.bench_help") }}</p>
+  <section class="section" aria-labelledby="h-licences">
+    <h2 id="h-licences">{{ crate::i18n::t("lic.title") }}</h2>
+    <p class="small muted">{{ crate::i18n::t("lic.help") }}</p>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th scope="col">{{ crate::i18n::t("assign.module") }}</th><th scope="col" class="num">{{ crate::i18n::t("lic.col_clients") }}</th><th scope="col" class="num">{{ crate::i18n::t("lic.col_used") }}</th></tr></thead>
+        <tbody>
+        {% for m in modules %}
+          <tr><th scope="row">{{ m.label }}</th><td class="num">{{ m.clients }}</td><td class="num">{{ m.used }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p><a class="btn ghost" href="/admin/tenants/licences.csv">{{ crate::i18n::t("lic.csv") }}</a></p>
+  </section>
   {% endif %}
 </div>
 {% endblock %}

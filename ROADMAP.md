@@ -49,6 +49,7 @@ Le cœur reste un binaire unique avec PostgreSQL. Les fonctions optionnelles s'y
 - [x] **Tableau de bord consolidé** de tous les clients, avec un repère anonyme entre eux.
 - [x] **Bibliothèque de modèles partagés** (modules, modèles de simulation) proposée aux espaces clients.
 - [x] **Sièges** par espace client, garantis par la base, en plus de l'offre de modules.
+- [x] **Licences par module** : comptes actifs ayant accès à chaque module, par client, avec export CSV pour la facturation.
 
 ## Sécurité et exploitation
 

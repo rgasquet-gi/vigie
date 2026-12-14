@@ -27,12 +27,161 @@ use crate::{
     AppError,
 };
 
+/// Licences consommées par un client pour un module : comptes actifs dont le
+/// rôle a accès au module (tous pour les modules du cœur, `roles` de la
+/// déclaration pour un satellite).
+pub struct Licence {
+    pub client: String,
+    pub slug: String,
+    pub module: String,
+    pub label: String,
+    pub used: i64,
+    pub seat_limit: Option<i32>,
+}
+
+/// Licences de tous les clients d'un revendeur, module par module.
+pub async fn licences(state: &AppState, reseller: &Tenant) -> AppResult<Vec<Licence>> {
+    let client = state.pool.get().await?;
+    let rows = client
+        .query(
+            &format!(
+                "SELECT {}, t.seat_limit, \
+                        (SELECT count(*) FROM users u WHERE u.tenant_id = t.id AND u.is_active AND u.role = 'admin') AS admins, \
+                        (SELECT count(*) FROM users u WHERE u.tenant_id = t.id AND u.is_active AND u.role = 'manager') AS managers, \
+                        (SELECT count(*) FROM users u WHERE u.tenant_id = t.id AND u.is_active AND u.role = 'learner') AS learners \
+                 FROM tenants t WHERE t.parent_id = $1 ORDER BY t.name",
+                crate::tenant::TENANT_COLS
+            ),
+            &[&reseller.id],
+        )
+        .await?;
+    let mut out = Vec::new();
+    for r in rows {
+        let t = Tenant::from_row(&r);
+        let by_role = |role: &str| -> i64 {
+            match role {
+                "admin" => r.get("admins"),
+                "manager" => r.get("managers"),
+                _ => r.get("learners"),
+            }
+        };
+        let all = by_role("admin") + by_role("manager") + by_role("learner");
+        let mut modules: Vec<(String, String, i64)> = crate::tenant::MODULES
+            .iter()
+            .map(|(code, ..)| {
+                (
+                    code.to_string(),
+                    crate::i18n::t_static(&format!("module.{code}.label")).to_string(),
+                    all,
+                )
+            })
+            .collect();
+        for e in crate::extensions::registry() {
+            let used = e.roles.iter().map(|r| by_role(r)).sum();
+            modules.push((e.module.clone(), e.name.clone(), used));
+        }
+        for (code, label, used) in modules {
+            if t.has_module(&code) {
+                out.push(Licence {
+                    client: t.name.clone(),
+                    slug: t.slug.clone(),
+                    module: code,
+                    label,
+                    used,
+                    seat_limit: r.get("seat_limit"),
+                });
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Total par module, tous clients confondus.
+pub struct ModuleTotal {
+    pub label: String,
+    pub clients: usize,
+    pub used: i64,
+}
+
+fn module_totals(licences: &[Licence]) -> Vec<ModuleTotal> {
+    let mut totals: Vec<(String, ModuleTotal)> = Vec::new();
+    for l in licences {
+        match totals.iter_mut().find(|(m, _)| *m == l.module) {
+            Some((_, t)) => {
+                t.clients += 1;
+                t.used += l.used;
+            }
+            None => totals.push((
+                l.module.clone(),
+                ModuleTotal {
+                    label: l.label.clone(),
+                    clients: 1,
+                    used: l.used,
+                },
+            )),
+        }
+    }
+    totals.into_iter().map(|(_, t)| t).collect()
+}
+
+/// Export CSV des licences (facturation) : une ligne par client et par module.
+async fn licences_csv(
+    State(state): State<AppState>,
+    Extension(tenant): Extension<Tenant>,
+    user: CurrentUser,
+) -> AppResult<Response> {
+    require_admin(&user, &state)?;
+    if !tenant.is_reseller {
+        return Err(AppError::Forbidden);
+    }
+    let field = |s: &str| {
+        // Pas de formule interprétée par un tableur (injection CSV).
+        let s = if s.starts_with(['=', '+', '-', '@']) {
+            format!("'{s}")
+        } else {
+            s.to_string()
+        };
+        format!("\"{}\"", s.replace('"', "\"\""))
+    };
+    let mut csv = String::from("client;identifiant;module;sieges_utilises;sieges_max\r\n");
+    for l in licences(&state, &tenant).await? {
+        csv.push_str(&format!(
+            "{};{};{};{};{}\r\n",
+            field(&l.client),
+            field(&l.slug),
+            field(&l.module),
+            l.used,
+            l.seat_limit.map(|s| s.to_string()).unwrap_or_default()
+        ));
+    }
+    db::audit(
+        &state.pool,
+        tenant.id,
+        Some(user.id),
+        "admin.licences_exported",
+        serde_json::json!({}),
+    )
+    .await;
+    Ok((
+        [
+            (axum::http::header::CONTENT_TYPE, "text/csv; charset=utf-8"),
+            (
+                axum::http::header::CONTENT_DISPOSITION,
+                "attachment; filename=\"licences.csv\"",
+            ),
+        ],
+        csv,
+    )
+        .into_response())
+}
+
 /// Nombre minimal d'autres clients pour afficher un repère.
 pub const MIN_PEERS: usize = 3;
 
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/admin/tenants/overview", get(overview))
+        .route("/admin/tenants/licences.csv", get(licences_csv))
         .route("/admin/tenants/:slug/seats", post(set_seats))
 }
 
@@ -84,6 +233,7 @@ struct OverviewTpl {
     median_risk: i64,
     seats_used: i64,
     seats_total: String,
+    modules: Vec<ModuleTotal>,
 }
 
 async fn overview(
@@ -124,7 +274,7 @@ async fn overview(
             users: s.users,
             seats: limit
                 .map(|l| l.to_string())
-                .unwrap_or_else(|| "illimité".into()),
+                .unwrap_or_else(|| crate::i18n::t("tenants.unlimited").into()),
             completion: pct(s.completion),
             click: if s.phishing_sent > 0.0 {
                 pct(s.click_rate)
@@ -146,7 +296,9 @@ async fn overview(
         all.push(s);
     }
     let with_phishing: Vec<&Stats> = all.iter().filter(|s| s.phishing_sent > 0.0).collect();
+    let modules = module_totals(&licences(&state, &tenant).await?);
     Ok(OverviewTpl {
+        modules,
         brand: tenant.brand(),
         user: Some(user.view(&tenant)),
         median_completion: pct(median(all.iter().map(|s| s.completion).collect())),
@@ -159,7 +311,7 @@ async fn overview(
         clients,
         seats_used: used,
         seats_total: if unlimited || children.is_empty() {
-            "illimité".into()
+            crate::i18n::t("tenants.unlimited").into()
         } else {
             total.to_string()
         },
