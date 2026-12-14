@@ -71,6 +71,10 @@ check "préférence du compte enregistrée" '[ "$(sql "SELECT locale FROM users 
 page=$(curl -s -b "$L" "$BASE/progression")
 check "progression en espagnol (grades, badges, points)" 'grep -q "Mi progreso" <<<"$page" && grep -qE "Grumete|Marinero|Gaviero|Contramaestre|Vigía" <<<"$page" && grep -q "Primer paso" <<<"$page"'
 check "formation et boîte à outils en espagnol" 'curl -s -b "$L" "$BASE/training" | grep -q "módulo(s) validado(s)" && curl -s -b "$L" "$BASE/toolkit/tools/url" | grep -q "\"url_clean\":\"Ninguna señal"'
+C101=00000000-0000-4000-8000-000000000101
+check "catalogue traduit : modules, contenu et quiz" 'curl -s -b "$L" "$BASE/training" | grep -q "Reconocer un correo de phishing" && p=$(curl -s -b "$L" "$BASE/training/$C101") && grep -q "Las señales de alerta" <<<"$p" && ! grep -q "Les signaux d" <<<"$p"'
+EX=$(sql "SELECT id FROM exercises WHERE course_id='$C101' ORDER BY position LIMIT 1")
+check "catalogue traduit : exercices" 'curl -s -b "$L" "$BASE/training/$C101/exercises/$EX" | grep -q "Departamento de informática"'
 check "page d'erreur traduite" 'curl -s -b "$L" "$BASE/training/00000000-0000-0000-0000-000000000000" | grep -q "Página no encontrada."'
 check "accueil en espagnol" 'curl -s -b "$L" "$BASE/" | grep -q "Hola"'
 before=$(wc -l < "$LOG")

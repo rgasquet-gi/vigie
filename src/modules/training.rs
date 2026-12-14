@@ -131,8 +131,8 @@ pub async fn course_cards(
             };
             CourseCard {
                 id: r.get::<_, Uuid>("id").to_string(),
-                title: r.get("title"),
-                summary: r.get("summary"),
+                title: crate::i18n::content(r.get("title")),
+                summary: crate::i18n::content(r.get("summary")),
                 duration: r.get("duration_minutes"),
                 status_label,
                 status_class,
@@ -177,18 +177,18 @@ async fn load_questions(
                 .as_array()
                 .map(|a| {
                     a.iter()
-                        .filter_map(|v| v.as_str().map(String::from))
+                        .filter_map(|v| v.as_str().map(crate::i18n::content))
                         .collect()
                 })
                 .unwrap_or_default();
             (
                 QuestionView {
                     id: r.get::<_, Uuid>("id").to_string(),
-                    prompt: r.get("prompt"),
+                    prompt: crate::i18n::content(r.get("prompt")),
                     options,
                 },
                 r.get::<_, i32>("correct_index"),
-                r.get::<_, String>("explanation"),
+                crate::i18n::content(r.get("explanation")),
             )
         })
         .collect())
@@ -208,7 +208,11 @@ async fn load_course(
         )
         .await?
         .ok_or(AppError::NotFound)?;
-    Ok((row.get(0), row.get(1), row.get(2)))
+    Ok((
+        crate::i18n::content(row.get(0)),
+        crate::i18n::content(row.get(1)),
+        row.get(2),
+    ))
 }
 
 async fn course(

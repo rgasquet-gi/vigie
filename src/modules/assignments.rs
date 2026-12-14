@@ -120,7 +120,7 @@ pub async fn pending_for(
         .iter()
         .map(|r| Pending {
             course_id: r.get::<_, Uuid>("id").to_string(),
-            title: r.get("title"),
+            title: crate::i18n::content(r.get("title")),
             due: r.get("due"),
             overdue: r.get("overdue"),
             after_simulation: r.get("after_simulation"),
@@ -168,6 +168,7 @@ pub async fn notify(
         .and_then(|r| r.get(0));
     let lang = crate::i18n::mail_lang(locale, &tenant.locale);
     let (html, subject) = crate::i18n::with(lang, || {
+        let title = &crate::i18n::content(title);
         let html = AssignmentMail {
             brand: &brand,
             name,
@@ -280,7 +281,7 @@ async fn page_tpl(
             let completed: i64 = r.get("completed");
             AssignmentStat {
                 course_id: r.get::<_, Uuid>("id").to_string(),
-                title: r.get("title"),
+                title: crate::i18n::content(r.get("title")),
                 assigned,
                 completed,
                 open: r.get("open"),

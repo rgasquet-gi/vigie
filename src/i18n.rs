@@ -199,6 +199,67 @@ pub fn json_subset(prefix: &str) -> String {
         .replace('<', "\\u003c")
 }
 
+/// Traductions du catalogue fourni (modules, quiz, exercices, modèles de
+/// simulation, fiches) : `locales/catalog/<langue>.json` associe l'empreinte
+/// d'un texte français (16 premiers chiffres hexadécimaux de son SHA-256) à
+/// sa traduction. Un texte inconnu (contenu propre à un espace, module
+/// modifié) reste tel quel.
+static CONTENT: LazyLock<HashMap<&'static str, Catalog>> = LazyLock::new(|| {
+    [
+        ("en", include_str!("../locales/catalog/en.json")),
+        ("es", include_str!("../locales/catalog/es.json")),
+        ("de", include_str!("../locales/catalog/de.json")),
+    ]
+    .into_iter()
+    .map(|(lang, json)| {
+        let catalog: Catalog = serde_json::from_str(json)
+            .unwrap_or_else(|e| panic!("locales/catalog/{lang}.json invalide : {e}"));
+        (lang, catalog)
+    })
+    .collect()
+});
+
+fn content_key(text: &str) -> String {
+    use sha2::Digest;
+    hex::encode(&sha2::Sha256::digest(text.as_bytes())[..8])
+}
+
+/// Texte du catalogue dans la langue de la requête.
+pub fn content(text: &str) -> String {
+    let lang = current();
+    if lang == "fr" || text.is_empty() {
+        return text.to_string();
+    }
+    CONTENT
+        .get(lang)
+        .and_then(|c| c.get(&content_key(text)))
+        .cloned()
+        .unwrap_or_else(|| text.to_string())
+}
+
+/// Textes d'un exercice (JSON) dans la langue de la requête.
+pub fn content_json(value: serde_json::Value) -> serde_json::Value {
+    use serde_json::Value;
+    const KEYS: [&str; 5] = ["why", "text", "label", "statement", "feedback"];
+    match value {
+        Value::Object(map) => Value::Object(
+            map.into_iter()
+                .map(|(k, v)| {
+                    let v = match v {
+                        Value::String(s) if KEYS.contains(&k.as_str()) => {
+                            Value::String(content(&s))
+                        }
+                        other => content_json(other),
+                    };
+                    (k, v)
+                })
+                .collect(),
+        ),
+        Value::Array(items) => Value::Array(items.into_iter().map(content_json).collect()),
+        other => other,
+    }
+}
+
 /// Intergiciel : ouvre le contexte de langue de la requête (cookie, sinon
 /// français) ; l'espace, une fois connu, l'affine avec [`adopt`].
 pub async fn middleware(req: axum::extract::Request, next: axum::middleware::Next) -> Response {
@@ -339,6 +400,37 @@ mod tests {
         assert_eq!(negotiate(&h, "de"), "de");
         h.insert(header::COOKIE, "vigie_lang=en".parse().unwrap());
         assert_eq!(negotiate(&h, "de"), "en");
+    }
+
+    /// Chaque langue traduit tout le catalogue fourni, avec les mêmes balises.
+    #[test]
+    fn catalog_content_complete() {
+        let sources: Catalog =
+            serde_json::from_str(include_str!("../locales/catalog/sources.json")).unwrap();
+        let tags = |s: &str| -> Vec<String> {
+            s.split('<')
+                .skip(1)
+                .filter_map(|p| p.split([' ', '>', '/']).next().map(str::to_string))
+                .collect()
+        };
+        for (lang, c) in CONTENT.iter() {
+            for (k, fr) in &sources {
+                assert_eq!(content_key(fr), *k, "empreinte de {k}");
+                let t = c
+                    .get(k)
+                    .unwrap_or_else(|| panic!("{lang} : {k} non traduit"));
+                assert_eq!(tags(t), tags(fr), "{lang} : balises de {k}");
+            }
+            let extra: Vec<_> = c.keys().filter(|k| !sources.contains_key(*k)).collect();
+            assert!(extra.is_empty(), "{lang} : empreintes inconnues {extra:?}");
+        }
+        let fr = sources.values().next().unwrap();
+        assert_eq!(with("fr", || content(fr)), *fr);
+        assert_ne!(with("en", || content(fr)), *fr);
+        assert_eq!(
+            with("en", || content("Texte propre à un espace")),
+            "Texte propre à un espace"
+        );
     }
 
     #[test]

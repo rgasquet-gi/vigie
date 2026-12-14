@@ -17,12 +17,16 @@ Le pied de page propose un sélecteur de langue. Le choix est retenu un an sur l
 
 Les pages d'exercice de simulation n'affichent pas le sélecteur (elles ne contiennent aucun formulaire), mais suivent la langue de l'espace ou celle déjà choisie.
 
-## Ce qui reste en français
+## Catalogue de formation
 
-- les **contenus de formation** (modules, quiz, exercices, modèles de simulation) : ils s'affichent dans la langue où ils ont été rédigés. Un espace peut rédiger ses propres modules dans sa langue (voir [Contenus](contenus.md)) ;
+Les modules, quiz, exercices, fiches de la boîte à outils et modèles de simulation **fournis avec Vigie** sont traduits eux aussi. Les e-mails de simulation partent dans la langue de la personne visée (sa préférence, sinon celle de l'espace).
+
+Restent dans leur langue d'origine :
+
+- les contenus **rédigés ou modifiés par un espace** : un module dupliqué depuis le catalogue est copié en français, et se traduit en l'éditant ;
 - le rapport de conformité PDF ;
 - les pages des modules satellites.
 
 ## Contribuer à une traduction
 
-Les textes sont dans `locales/<langue>.json` : une clé, un texte. Le français fait référence ; une clé absente d'une langue est un échec de la compilation des tests (`cargo test`), de même qu'un paramètre `{nom}` oublié ou ajouté. Pour une nouvelle langue, ajoutez son fichier et son code dans `LOCALES` (`src/i18n.rs`).
+Les textes sont dans `locales/<langue>.json` : une clé, un texte. Ceux du catalogue sont dans `locales/catalog/` : `sources.json` (extrait par `scripts/catalog-strings.py`) associe l'empreinte de chaque texte français à ce texte, et chaque langue reprend les mêmes empreintes, avec les mêmes balises HTML. Le français fait référence ; une clé absente d'une langue est un échec de la compilation des tests (`cargo test`), de même qu'un paramètre `{nom}` oublié ou ajouté. Pour une nouvelle langue, ajoutez son fichier et son code dans `LOCALES` (`src/i18n.rs`).
