@@ -1,101 +1,101 @@
 {% extends "base.html" %}
-{% block title %}Personnalisation{% endblock %}
+{% block title %}{{ crate::i18n::t("admin.branding") }}{% endblock %}
 {% block nav_admin %}aria-current="page"{% endblock %}
 {% block content %}
 <div class="page">
   {% let section = "branding" %}{% include "partials/admin_nav.html" %}
-  <h1>Personnalisation de l'espace</h1>
+  <h1>{{ crate::i18n::t("brand.title") }}</h1>
   {% if let Some(m) = message %}<div class="alert success" role="status">{{ m }}</div>{% endif %}
   {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
 
   <div class="row">
     <div class="grow-1">
       <form method="post" action="/admin/branding" class="panel form" id="branding-form">
-        <h2>Marque</h2>
-        <label>Nom affiché <input name="name" id="brand-name" value="{{ brand.name }}" maxlength="60" required></label>
+        <h2>{{ crate::i18n::t("brand.brand") }}</h2>
+        <label>{{ crate::i18n::t("brand.name") }} <input name="name" id="brand-name" value="{{ brand.name }}" maxlength="60" required></label>
         {% if allow_external_logos %}
-        <label>Adresse du logo <span class="hint">URL en https:// ou chemin commençant par /. Vous pouvez aussi envoyer le fichier ci-dessous.</span>
+        <label>{{ crate::i18n::t("brand.logo_url") }} <span class="hint">{{ crate::i18n::t("brand.logo_url_hint") }}</span>
           <input name="logo_url" value="{{ logo_url }}" placeholder="https://exemple.fr/logo.svg"></label>
         {% endif %}
         <fieldset>
-          <legend>Couleur principale</legend>
+          <legend>{{ crate::i18n::t("brand.primary") }}</legend>
           <div class="swatches">
-            <button type="button" class="swatch indigo" data-color="#4b3fd1" aria-label="Indigo" aria-pressed="false"></button>
-            <button type="button" class="swatch green" data-color="#0b7a53" aria-label="Vert" aria-pressed="false"></button>
-            <button type="button" class="swatch purple" data-color="#6b2fa3" aria-label="Violet" aria-pressed="false"></button>
-            <button type="button" class="swatch brick" data-color="#b4361c" aria-label="Brique" aria-pressed="false"></button>
-            <label class="option-inline">Autre <input type="color" name="primary_color" id="brand-color" value="{{ brand.primary_color }}"></label>
+            <button type="button" class="swatch indigo" data-color="#4b3fd1" aria-label="{{ crate::i18n::t("brand.swatch_indigo") }}" aria-pressed="false"></button>
+            <button type="button" class="swatch green" data-color="#0b7a53" aria-label="{{ crate::i18n::t("brand.swatch_green") }}" aria-pressed="false"></button>
+            <button type="button" class="swatch purple" data-color="#6b2fa3" aria-label="{{ crate::i18n::t("brand.swatch_purple") }}" aria-pressed="false"></button>
+            <button type="button" class="swatch brick" data-color="#b4361c" aria-label="{{ crate::i18n::t("brand.swatch_brick") }}" aria-pressed="false"></button>
+            <label class="option-inline">{{ crate::i18n::t("brand.other") }} <input type="color" name="primary_color" id="brand-color" value="{{ brand.primary_color }}"></label>
           </div>
-          <p class="hint" id="contrast-warning" role="status" hidden>Cette couleur est trop claire pour du texte blanc sur les boutons : choisissez une teinte plus foncée.</p>
+          <p class="hint" id="contrast-warning" role="status" hidden>{{ crate::i18n::t("brand.contrast") }}</p>
         </fieldset>
-        <label>Couleur secondaire <input type="color" name="accent_color" value="{{ brand.accent_color }}"></label>
-        <label>E-mail de l'équipe sécurité <span class="hint">Affiché aux collaborateurs pour signaler un doute.</span>
+        <label>{{ crate::i18n::t("brand.accent") }} <input type="color" name="accent_color" value="{{ brand.accent_color }}"></label>
+        <label>{{ crate::i18n::t("brand.support") }} <span class="hint">{{ crate::i18n::t("brand.support_hint") }}</span>
           <input type="email" name="support_email" value="{{ support_email }}"></label>
-        <label>Langue de l'interface <span class="hint">Chacun peut aussi choisir sa langue en bas de page. Les contenus de formation restent dans leur langue d'origine.</span>
+        <label>{{ crate::i18n::t("brand.lang") }} <span class="hint">{{ crate::i18n::t("brand.lang_hint") }}</span>
           <select name="locale">
-            <option value="auto"{% if locale == "auto" %} selected{% endif %}>Langue du navigateur (français par défaut)</option>
+            <option value="auto"{% if locale == "auto" %} selected{% endif %}>{{ crate::i18n::t("brand.lang_auto") }}</option>
             {% for (code, label) in crate::i18n::LOCALES %}<option value="{{ code }}"{% if locale == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
           </select></label>
-        <div class="actions"><button class="btn dark">Enregistrer</button></div>
+        <div class="actions"><button class="btn dark">{{ crate::i18n::t("form.save") }}</button></div>
       </form>
 
       <section class="panel section" aria-labelledby="h-modules">
-        <h2 id="h-modules">Modules</h2>
-        <p class="small muted">Désactivez ce dont votre organisation n'a pas besoin : le module disparaît des menus et ses pages ne répondent plus. Les données sont conservées.</p>
+        <h2 id="h-modules">{{ crate::i18n::t("brand.modules") }}</h2>
+        <p class="small muted">{{ crate::i18n::t("brand.modules_help") }}</p>
         <form method="post" action="/admin/modules" class="form">
           {% for m in modules %}
           {% if m.licensed %}
           <label class="check"><input type="checkbox" name="module" value="{{ m.code }}"{% if m.enabled %} checked{% endif %}> <span><strong>{{ m.label }}</strong> <span class="small muted">{{ m.description }}</span></span></label>
           {% else %}
-          <p class="small muted">{{ m.label }} : non inclus dans votre offre.</p>
+          <p class="small muted">{{ crate::i18n::t1("brand.not_included", "module", m.label) }}</p>
           {% endif %}
           {% endfor %}
-          <div class="actions"><button class="btn">Enregistrer les modules</button></div>
+          <div class="actions"><button class="btn">{{ crate::i18n::t("brand.save_modules") }}</button></div>
         </form>
       </section>
 
       <section class="panel section" aria-labelledby="h-logo">
-        <h2 id="h-logo">Logo</h2>
-        {% if !logo_url.is_empty() %}<p class="logo-preview"><img src="{{ logo_url }}" alt="Logo actuel"></p>{% endif %}
+        <h2 id="h-logo">{{ crate::i18n::t("brand.logo") }}</h2>
+        {% if !logo_url.is_empty() %}<p class="logo-preview"><img src="{{ logo_url }}" alt="{{ crate::i18n::t("brand.current_logo") }}"></p>{% endif %}
         <form method="post" action="/admin/branding/logo" enctype="multipart/form-data" class="form">
-          <label>Fichier <span class="hint">SVG, PNG, WebP ou JPEG, 512 Ko au plus. Fond transparent conseillé. Hébergé par Vigie : aucune image n'est chargée depuis un autre site.</span>
+          <label>{{ crate::i18n::t("brand.file") }} <span class="hint">{{ crate::i18n::t("brand.file_hint") }}</span>
             <input type="file" name="logo" accept="image/svg+xml,image/png,image/webp,image/jpeg" required></label>
-          <div class="actions"><button class="btn">Envoyer le logo</button></div>
+          <div class="actions"><button class="btn">{{ crate::i18n::t("brand.upload") }}</button></div>
         </form>
-        {% if hosted_logo %}<form method="post" action="/admin/branding/logo/delete"><button class="link danger">Retirer le logo</button></form>{% endif %}
+        {% if hosted_logo %}<form method="post" action="/admin/branding/logo/delete"><button class="link danger">{{ crate::i18n::t("brand.remove_logo") }}</button></form>{% endif %}
       </section>
 
       <section class="panel section" aria-labelledby="h-domains">
-        <h2 id="h-domains">Domaines</h2>
+        <h2 id="h-domains">{{ crate::i18n::t("brand.domains") }}</h2>
         <ul class="list">
           {% for d in domains %}
           <li>
             <span class="grow"><code>{{ d.domain }}</code>
-              {% if !d.verified %}<br><span class="small">Publiez l'enregistrement TXT <code>{{ d.challenge }}</code> avec la valeur <code>{{ d.token }}</code>.</span>{% endif %}
+              {% if !d.verified %}<br><span class="small">{{ crate::i18n::t2("brand.txt", "name", d.challenge|e, "value", d.token|e)|safe }}</span>{% endif %}
             </span>
-            {% if d.verified %}<span class="badge ok">Vérifié</span>{% else %}
-            <form method="post" action="/admin/domains/verify"><input type="hidden" name="domain" value="{{ d.domain }}"><button class="btn ghost">Vérifier</button></form>
+            {% if d.verified %}<span class="badge ok">{{ crate::i18n::t("brand.verified") }}</span>{% else %}
+            <form method="post" action="/admin/domains/verify"><input type="hidden" name="domain" value="{{ d.domain }}"><button class="btn ghost">{{ crate::i18n::t("brand.verify") }}</button></form>
             {% endif %}
           </li>
           {% endfor %}
         </ul>
         <form method="post" action="/admin/domains" class="form">
-          <label>Ajouter un domaine <input name="domain" placeholder="securite.exemple.fr" required></label>
-          <div class="actions"><button class="btn ghost">Ajouter</button></div>
+          <label>{{ crate::i18n::t("brand.add_domain") }} <input name="domain" placeholder="securite.exemple.fr" required></label>
+          <div class="actions"><button class="btn ghost">{{ crate::i18n::t("common.add") }}</button></div>
         </form>
-        <p class="small muted">Un domaine n'est actif qu'une fois vérifié. Créez aussi un enregistrement CNAME vers cette instance et configurez le certificat TLS sur votre proxy.</p>
+        <p class="small muted">{{ crate::i18n::t("brand.domain_help") }}</p>
       </section>
     </div>
 
     <section class="grow-1" aria-labelledby="h-preview">
-      <h2 id="h-preview">Aperçu pour vos collaborateurs</h2>
+      <h2 id="h-preview">{{ crate::i18n::t("brand.preview") }}</h2>
       <div class="preview" id="brand-preview">
         <div class="preview-bar"><span class="brand-mark" aria-hidden="true" id="preview-initial">{{ brand.initial() }}</span><span id="preview-name">{{ brand.name }}</span></div>
         <div class="preview-body">
           <div class="panel accent">
-            <p class="eyebrow">Votre prochain module</p>
-            <p><strong>Reconnaître un e-mail de phishing</strong></p>
-            <span class="btn">Commencer le module</span>
+            <p class="eyebrow">{{ crate::i18n::t("home.next") }}</p>
+            <p><strong>{{ crate::i18n::t("brand.sample_module") }}</strong></p>
+            <span class="btn">{{ crate::i18n::t("home.start") }}</span>
           </div>
         </div>
       </div>
