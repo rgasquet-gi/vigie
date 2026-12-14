@@ -127,3 +127,43 @@ Le premier scan de l'image a relevé **16 vulnérabilités de gravité élevée*
 - **Invitations** (depuis la 0.2) : un lien d'activation à usage unique, valable 7 jours, remplace les mots de passe temporaires. Seule son empreinte est stockée. En `MAIL_MODE=log`, le lien s'affiche à l'administrateur, qui pourrait l'utiliser à la place de la personne : réservez ce mode à l'évaluation.
 - **Durée de session** : 12 heures par défaut, sans expiration sur inactivité. La durée est réglable avec `SESSION_TTL_HOURS`.
 - **Jetons d'API, SSO, SCIM** : absents de cette version, ils feront l'objet d'un audit à leur arrivée.
+
+## Deuxième passe (14 décembre 2026)
+
+Périmètre : fonctionnalités ajoutées depuis la première passe :
+
+- modules satellites et leur passerelle, satellites SMS, SCORM, notifications et LDAP ;
+- bouton « Signaler », passkeys, chiffrement des secrets, relais SMTP par espace ;
+- RGPD, revendeurs (sièges, bibliothèque), groupes SCIM, métriques.
+
+Méthode : revue de code, tests d'attaque automatisés (`scripts/security-test.sh`, section « Fonctionnalités récentes »), analyse des dépendances (`cargo deny`, Trivy).
+
+### Constats
+
+| N° | Gravité | Constat | État |
+|---|---|---|---|
+| A2-1 | Élevée | La passerelle `/m/<slug>/` relayait les requêtes d'un responsable ou d'un administrateur sans second facteur, alors que le cœur l'exige. | Corrigé : la passerelle applique la même règle que le cœur. |
+| A2-2 | Moyenne | Dépendance `crypto-bigint` 0.5 (RUSTSEC-2026-0387, opérations à temps non constant), via `p256` 0.13. La vérification WebAuthn ne manipule que des données publiques. | Corrigé : `p256` 0.14 (`crypto-bigint` 0.7.12). |
+| A2-3 | Faible | La signature d'un satellite (`Extension slug:horodatage:hmac`) ne porte pas de nonce : interceptée sur le réseau interne, elle reste rejouable pendant sa fenêtre de 5 minutes. | Accepté : trafic interne au cluster, chiffrable par un maillage de services ; un nonce est prévu si la signature devait transiter hors du cluster. |
+| A2-4 | Info | Le contenu SCORM s'exécute avec `unsafe-inline` et `unsafe-eval`, comme l'exigent la plupart des paquets. | Par conception : il est servi sur une origine dédiée, sans cookie ni accès à Vigie, derrière un jeton de session personnel. |
+| A2-5 | Info | Les pages en fragment d'un satellite sont insérées sans filtrage dans la mise en page de Vigie. | Par conception : un satellite est un service de confiance, déclaré par l'opérateur (documenté). |
+
+### Contrôles ajoutés (S1 à S9)
+
+- **S1 — Cloisonnement entre espaces** : export, effacement, réinitialisation MFA et suivi des signalements d'un autre espace.
+- **S2 — Force brute** sur la clé du bouton « Signaler » : 429.
+- **S3 — Relais SMTP d'un espace** vers l'adresse de métadonnées du cloud ou la boucle locale : refusé.
+- **S4 — Signature de satellite forgée** (SCIM, API) et passerelle sans satellite déclaré.
+- **S5 — Passkeys** : ajout sans TOTP, connexion sans session en attente.
+- **S6 et S7 — Réglages réservés** : RGPD pour les administrateurs, sièges pour le revendeur.
+- **S8 — Métriques** absentes du port de l'application.
+- **S9 — Page du complément Outlook** : clé requise, et elle seule peut être affichée en cadre.
+
+Ces contrôles s'ajoutent aux tests de bout en bout de chaque fonctionnalité, par exemple :
+
+- remontée de dossier et redirections confinées dans la passerelle ;
+- isolation de l'origine SCORM ;
+- adresses de notification limitées à Slack et Microsoft ;
+- défi WebAuthn à usage unique et vérification de l'utilisateur.
+
+Un **audit de sécurité externe** reste prévu avant la version 1.0.
