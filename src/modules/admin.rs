@@ -658,7 +658,7 @@ async fn scim_token_revoke(
         )
         .await;
     }
-    let message = revoked.then(|| "Jeton révoqué.".to_string());
+    let message = revoked.then(|| crate::i18n::t("sso.revoked").to_string());
     sso_tpl(&state, &tenant, &user, &headers, message, None).await
 }
 
@@ -712,11 +712,7 @@ async fn sso_submit(
         || client_id.len() > 500
         || label.chars().count() > 80
     {
-        return fail(
-            "Émetteur, identifiant client et texte du bouton requis (longueurs raisonnables)."
-                .into(),
-        )
-        .await;
+        return fail(crate::i18n::t("sso.err_fields").into()).await;
     }
     let existing = sso::load(&state, tenant.id).await?;
     let secret = if form.client_secret.is_empty() {
@@ -725,7 +721,7 @@ async fn sso_submit(
         form.client_secret.clone()
     };
     if secret.is_empty() || secret.len() > 1000 {
-        return fail("Secret client requis.".into()).await;
+        return fail(crate::i18n::t("sso.err_secret").into()).await;
     }
     // La découverte valide l'émetteur avant toute activation.
     if enabled {
@@ -765,9 +761,9 @@ async fn sso_submit(
     )
     .await;
     let message = Some(if enabled {
-        "Authentification unique activée : le bouton apparaît sur la page de connexion.".to_string()
+        crate::i18n::t("sso.enabled_msg").to_string()
     } else {
-        "Configuration enregistrée (authentification unique désactivée).".to_string()
+        crate::i18n::t("sso.saved_off").to_string()
     });
     sso_tpl(&state, &tenant, &user, &headers, message, None).await
 }

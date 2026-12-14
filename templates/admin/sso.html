@@ -1,72 +1,72 @@
 {% extends "base.html" %}
-{% block title %}Authentification unique{% endblock %}
+{% block title %}{{ crate::i18n::t("admin.sso") }}{% endblock %}
 {% block nav_admin %}aria-current="page"{% endblock %}
 {% block content %}
 <div class="page">
   {% let section = "sso" %}{% include "partials/admin_nav.html" %}
-  <h1>Authentification unique (OpenID Connect)</h1>
-  <p class="lead muted">Vos collaborateurs se connectent avec le compte de l'entreprise : Microsoft Entra ID, Google Workspace, Okta, Keycloak ou tout fournisseur OpenID Connect.</p>
+  <h1>{{ crate::i18n::t("sso.title") }}</h1>
+  <p class="lead muted">{{ crate::i18n::t("sso.intro") }}</p>
 
   {% if let Some(m) = message %}<div class="alert success" role="status">{{ m }}</div>{% endif %}
   {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
 
   <div class="row">
     <form method="post" action="/admin/sso" class="panel form grow-1">
-      <h2>Fournisseur d'identité</h2>
-      <label class="check"><input type="checkbox" name="enabled" value="on"{% if enabled %} checked{% endif %}> Activer la connexion par le SSO</label>
-      <label>Émetteur (issuer) <span class="hint">Par exemple https://login.microsoftonline.com/&lt;tenant&gt;/v2.0 ou https://accounts.google.com</span>
+      <h2>{{ crate::i18n::t("sso.idp") }}</h2>
+      <label class="check"><input type="checkbox" name="enabled" value="on"{% if enabled %} checked{% endif %}> {{ crate::i18n::t("sso.enable") }}</label>
+      <label>{{ crate::i18n::t("sso.issuer") }} <span class="hint">{{ crate::i18n::t("sso.issuer_hint") }} https://login.microsoftonline.com/&lt;tenant&gt;/v2.0 {{ crate::i18n::t("common.or") }} https://accounts.google.com</span>
         <input name="issuer" type="url" value="{{ issuer }}" placeholder="https://" required></label>
-      <label>Identifiant client (client ID) <input name="client_id" value="{{ client_id }}" required autocomplete="off"></label>
-      <label>Secret client <span class="hint">{% if has_secret %}Un secret est enregistré : laissez vide pour le conserver.{% else %}Fourni par le fournisseur d'identité.{% endif %}</span>
+      <label>{{ crate::i18n::t("sso.client_id") }} <input name="client_id" value="{{ client_id }}" required autocomplete="off"></label>
+      <label>{{ crate::i18n::t("sso.secret") }} <span class="hint">{% if has_secret %}{{ crate::i18n::t("sso.secret_kept") }}{% else %}{{ crate::i18n::t("sso.secret_from") }}{% endif %}</span>
         <input name="client_secret" type="password" autocomplete="new-password"{% if !has_secret %} required{% endif %}></label>
-      <label>Domaines e-mail autorisés <span class="hint">Séparés par des virgules, par exemple acme.fr, acme.com. Vide : tous.</span>
+      <label>{{ crate::i18n::t("sso.domains") }} <span class="hint">{{ crate::i18n::t("sso.domains_hint") }}</span>
         <input name="allowed_domains" value="{{ allowed_domains }}"></label>
-      <label class="check"><input type="checkbox" name="auto_create" value="on"{% if auto_create %} checked{% endif %}> Créer un compte collaborateur à la première connexion</label>
-      <label>Texte du bouton <input name="button_label" value="{{ button_label }}" maxlength="80" required></label>
-      <div class="actions"><button class="btn">Enregistrer</button></div>
+      <label class="check"><input type="checkbox" name="auto_create" value="on"{% if auto_create %} checked{% endif %}> {{ crate::i18n::t("sso.auto_create") }}</label>
+      <label>{{ crate::i18n::t("sso.button") }} <input name="button_label" value="{{ button_label }}" maxlength="80" required></label>
+      <div class="actions"><button class="btn">{{ crate::i18n::t("form.save") }}</button></div>
     </form>
     <aside class="panel grow-1" aria-labelledby="h-idp">
-      <h2 id="h-idp">À déclarer chez le fournisseur</h2>
-      <p>Créez une application « web » avec le flux <em>authorization code</em>, et cette adresse de retour :</p>
+      <h2 id="h-idp">{{ crate::i18n::t("sso.declare") }}</h2>
+      <p>{{ crate::i18n::t("sso.declare_help")|safe }}</p>
       <p><code class="break">{{ redirect_uri }}</code></p>
-      <p class="small muted">Étendues demandées : <code>openid email profile</code>. PKCE (S256) est utilisé.</p>
-      <h3>Comptes</h3>
+      <p class="small muted">{{ crate::i18n::t("sso.scopes")|safe }}</p>
+      <h3>{{ crate::i18n::t("sso.accounts") }}</h3>
       <ul class="small">
-        <li>Une personne déjà invitée est reconnue par son adresse e-mail, puis par son identifiant chez le fournisseur.</li>
-        <li>Une adresse que le fournisseur déclare non vérifiée est refusée.</li>
-        <li>La double authentification est confiée au fournisseur d'identité : activez-la de son côté.</li>
-        <li>La connexion par mot de passe reste possible pour les comptes qui en ont un.</li>
+        <li>{{ crate::i18n::t("sso.acc1") }}</li>
+        <li>{{ crate::i18n::t("sso.acc2") }}</li>
+        <li>{{ crate::i18n::t("sso.acc3") }}</li>
+        <li>{{ crate::i18n::t("sso.acc4") }}</li>
       </ul>
     </aside>
   </div>
 
   <section class="section" aria-labelledby="h-scim">
-    <h2 id="h-scim">Provisionnement automatique (SCIM 2.0)</h2>
-    <p class="lead muted">Votre annuaire crée, met à jour et désactive les comptes de l'espace, et peut pousser ses groupes : associez-leur un rôle et un service ci-dessous.</p>
+    <h2 id="h-scim">{{ crate::i18n::t("sso.scim") }}</h2>
+    <p class="lead muted">{{ crate::i18n::t("sso.scim_intro") }}</p>
     {% if let Some(t) = new_scim_token %}
     <div class="alert warn">
-      <p><strong>Nouveau jeton.</strong> Copiez-le maintenant dans votre annuaire : il ne sera plus affiché.</p>
+      <p><strong>{{ crate::i18n::t("sso.new_token") }}</strong> {{ crate::i18n::t("sso.copy_now") }}</p>
       <p><code class="break">{{ t }}</code></p>
     </div>
     {% endif %}
     <div class="row">
       <div class="panel grow-1">
-        <p>Adresse du service (tenant URL) :</p>
+        <p>{{ crate::i18n::t("sso.tenant_url") }}</p>
         <p><code class="break">{{ scim_url }}</code></p>
-        <p class="small muted">Authentification : jeton porteur (<em>Bearer</em>). Ressources prises en charge : utilisateurs et groupes. Une suppression d'utilisateur désactive le compte.</p>
+        <p class="small muted">{{ crate::i18n::t("sso.scim_auth")|safe }}</p>
         <form method="post" action="/admin/scim/tokens" class="form">
-          <label>Nom du jeton <input name="label" placeholder="Entra ID" maxlength="80"></label>
-          <div class="actions"><button class="btn">Créer un jeton</button></div>
+          <label>{{ crate::i18n::t("sso.token_name") }} <input name="label" placeholder="Entra ID" maxlength="80"></label>
+          <div class="actions"><button class="btn">{{ crate::i18n::t("sso.create_token") }}</button></div>
         </form>
       </div>
       <div class="panel grow-1">
-        <h3>Jetons actifs</h3>
-        {% if scim_tokens.is_empty() %}<p class="muted">Aucun jeton : le provisionnement est fermé.</p>{% else %}
+        <h3>{{ crate::i18n::t("sso.tokens") }}</h3>
+        {% if scim_tokens.is_empty() %}<p class="muted">{{ crate::i18n::t("sso.no_token") }}</p>{% else %}
         <div class="table-wrap">
           <table class="table">
-            <thead><tr><th scope="col">Nom</th><th scope="col">Créé le</th><th scope="col">Dernier usage</th><th scope="col"><span class="skip">Action</span></th></tr></thead>
+            <thead><tr><th scope="col">{{ crate::i18n::t("qr.name") }}</th><th scope="col">{{ crate::i18n::t("common.created_on") }}</th><th scope="col">{{ crate::i18n::t("mfa.col_used") }}</th><th scope="col"><span class="skip">{{ crate::i18n::t("mfa.col_action") }}</span></th></tr></thead>
             <tbody>{% for t in scim_tokens %}<tr><th scope="row">{{ t.label }}</th><td>{{ t.created }}</td><td>{{ t.last_used }}</td>
-              <td><form method="post" action="/admin/scim/tokens/revoke"><input type="hidden" name="prefix" value="{{ t.prefix }}"><button class="link danger">Révoquer</button></form></td></tr>{% endfor %}</tbody>
+              <td><form method="post" action="/admin/scim/tokens/revoke"><input type="hidden" name="prefix" value="{{ t.prefix }}"><button class="link danger">{{ crate::i18n::t("common.revoke") }}</button></form></td></tr>{% endfor %}</tbody>
           </table>
         </div>
         {% endif %}
@@ -75,26 +75,26 @@
   </section>
 
   <section class="section" aria-labelledby="h-groups">
-    <h2 id="h-groups">Groupes synchronisés</h2>
-    <p class="muted">Le rôle le plus élevé parmi les groupes d'une personne l'emporte ; le service est celui du premier groupe qui en porte un. Sans groupe associé, une personne garde son rôle et son service. Le dernier administrateur n'est jamais rétrogradé.</p>
-    {% if scim_groups.is_empty() %}<div class="panel"><p class="muted">Aucun groupe reçu pour l'instant : activez la synchronisation des groupes dans votre annuaire.</p></div>{% else %}
+    <h2 id="h-groups">{{ crate::i18n::t("sso.groups") }}</h2>
+    <p class="muted">{{ crate::i18n::t("sso.groups_help") }}</p>
+    {% if scim_groups.is_empty() %}<div class="panel"><p class="muted">{{ crate::i18n::t("sso.no_groups") }}</p></div>{% else %}
     <div class="table-wrap">
       <table class="table">
-        <thead><tr><th scope="col">Groupe</th><th scope="col" class="num">Membres</th><th scope="col">Association</th></tr></thead>
+        <thead><tr><th scope="col">{{ crate::i18n::t("sso.col_group") }}</th><th scope="col" class="num">{{ crate::i18n::t("sso.col_members") }}</th><th scope="col">{{ crate::i18n::t("sso.col_mapping") }}</th></tr></thead>
         <tbody>
         {% for g in scim_groups %}
           <tr><th scope="row">{{ g.name }}</th><td class="num">{{ g.members }}</td>
             <td><form method="post" action="/admin/scim/groups/{{ g.id }}" class="form inline-form">
-              <label class="skip" for="role-{{ g.id }}">Rôle</label>
+              <label class="skip" for="role-{{ g.id }}">{{ crate::i18n::t("users.role") }}</label>
               <select id="role-{{ g.id }}" name="role">
-                <option value=""{% if g.role.is_empty() %} selected{% endif %}>Rôle inchangé</option>
-                <option value="learner"{% if g.role == "learner" %} selected{% endif %}>Collaborateur</option>
-                <option value="manager"{% if g.role == "manager" %} selected{% endif %}>Responsable</option>
-                <option value="admin"{% if g.role == "admin" %} selected{% endif %}>Administrateur</option>
+                <option value=""{% if g.role.is_empty() %} selected{% endif %}>{{ crate::i18n::t("sso.role_same") }}</option>
+                <option value="learner"{% if g.role == "learner" %} selected{% endif %}>{{ crate::i18n::t("role.learner") }}</option>
+                <option value="manager"{% if g.role == "manager" %} selected{% endif %}>{{ crate::i18n::t("role.manager") }}</option>
+                <option value="admin"{% if g.role == "admin" %} selected{% endif %}>{{ crate::i18n::t("role.admin") }}</option>
               </select>
-              <label class="skip" for="dept-{{ g.id }}">Service</label>
-              <input id="dept-{{ g.id }}" name="department" value="{{ g.department }}" placeholder="Service inchangé" maxlength="100">
-              <button class="btn ghost">Appliquer</button>
+              <label class="skip" for="dept-{{ g.id }}">{{ crate::i18n::t("dash.col_dept") }}</label>
+              <input id="dept-{{ g.id }}" name="department" value="{{ g.department }}" placeholder="{{ crate::i18n::t("sso.dept_same") }}" maxlength="100">
+              <button class="btn ghost">{{ crate::i18n::t("common.apply") }}</button>
             </form></td></tr>
         {% endfor %}
         </tbody>

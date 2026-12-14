@@ -41,18 +41,18 @@ pub fn routes() -> Router<AppState> {
 
 /// Durées proposées, en mois (`None` : sans limite).
 pub const ERASE_CHOICES: [(Option<i32>, &str); 5] = [
-    (None, "Jamais (effacement manuel)"),
-    (Some(3), "3 mois après la désactivation"),
-    (Some(6), "6 mois après la désactivation"),
-    (Some(12), "12 mois après la désactivation"),
-    (Some(24), "24 mois après la désactivation"),
+    (None, "privacy.erase_never"),
+    (Some(3), "privacy.erase_3"),
+    (Some(6), "privacy.erase_6"),
+    (Some(12), "privacy.erase_12"),
+    (Some(24), "privacy.erase_24"),
 ];
 pub const LOG_CHOICES: [(Option<i32>, &str); 5] = [
-    (Some(6), "6 mois"),
-    (Some(12), "12 mois (recommandé)"),
-    (Some(24), "24 mois"),
-    (Some(36), "36 mois"),
-    (None, "Sans limite"),
+    (Some(6), "privacy.logs_6"),
+    (Some(12), "privacy.logs_12"),
+    (Some(24), "privacy.logs_24"),
+    (Some(36), "privacy.logs_36"),
+    (None, "privacy.logs_none"),
 ];
 
 #[derive(Template)]
@@ -74,7 +74,7 @@ fn choices(
         .map(|(v, label)| {
             (
                 v.map(|m| m.to_string()).unwrap_or_default(),
-                *label,
+                crate::i18n::t_static(label),
                 *v == current,
             )
         })
@@ -131,13 +131,15 @@ fn parse_choice(v: &str, list: &[(Option<i32>, &str)]) -> AppResult<Option<i32>>
     } else {
         Some(
             v.parse::<i32>()
-                .map_err(|_| AppError::BadRequest("Durée invalide.".into()))?,
+                .map_err(|_| AppError::BadRequest(crate::i18n::t("privacy.err_duration").into()))?,
         )
     };
     if list.iter().any(|(c, _)| *c == parsed) {
         Ok(parsed)
     } else {
-        Err(AppError::BadRequest("Durée invalide.".into()))
+        Err(AppError::BadRequest(
+            crate::i18n::t("privacy.err_duration").into(),
+        ))
     }
 }
 
@@ -247,12 +249,12 @@ async fn erase(
     require_admin(&user, &state)?;
     if id == user.id {
         return Err(AppError::BadRequest(
-            "Vous ne pouvez pas effacer votre propre compte.".into(),
+            crate::i18n::t("privacy.err_self").into(),
         ));
     }
     if form.confirm != "on" {
         return Err(AppError::BadRequest(
-            "Cochez la case de confirmation.".into(),
+            crate::i18n::t("privacy.err_confirm").into(),
         ));
     }
     let active: Option<bool> = state
@@ -269,7 +271,7 @@ async fn erase(
         None => return Err(AppError::NotFound),
         Some(true) => {
             return Err(AppError::BadRequest(
-                "Désactivez d'abord le compte : seul un compte désactivé peut être effacé.".into(),
+                crate::i18n::t("privacy.err_active").into(),
             ))
         }
         Some(false) => {}

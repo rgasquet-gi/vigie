@@ -95,7 +95,7 @@ async fn save(
     let fail = |msg: String| mail_tpl(&state, &tenant, &user, None, Some(msg));
     let from = form.from_address.trim().to_lowercase();
     if from.parse::<lettre::Address>().is_err() {
-        return fail("Adresse d'expédition invalide.".into()).await;
+        return fail(crate::i18n::t("mailset.err_from").into()).await;
     }
     let client = state.pool.get().await?;
     let url = if form.smtp_url.trim().is_empty() {
@@ -107,13 +107,13 @@ async fn save(
             .await?
         {
             Some(r) => crate::crypto::open("tenant_mail.smtp_url", r.get(0))?,
-            None => return fail("Adresse du relais requise.".into()).await,
+            None => return fail(crate::i18n::t("mailset.err_relay").into()).await,
         }
     } else {
         form.smtp_url.trim().to_string()
     };
     if url.len() > 1000 {
-        return fail("Adresse du relais trop longue.".into()).await;
+        return fail(crate::i18n::t("mailset.err_long").into()).await;
     }
     if let Err(e) = mailer::check_relay_url(&url).await {
         return fail(e).await;
@@ -137,7 +137,7 @@ async fn save(
         &state,
         &tenant,
         &user,
-        Some("Relais enregistré : envoyez un e-mail de test pour le vérifier.".into()),
+        Some(crate::i18n::t("mailset.saved").into()),
         None,
     )
     .await
@@ -199,7 +199,7 @@ async fn test(
                 &state,
                 &tenant,
                 &user,
-                Some(format!("E-mail de test envoyé à {}.", user.email)),
+                Some(crate::i18n::t1("mailset.sent", "email", &user.email)),
                 None,
             )
             .await
@@ -210,7 +210,7 @@ async fn test(
                 &tenant,
                 &user,
                 None,
-                Some(format!("Échec de l'envoi : {e}")),
+                Some(crate::i18n::t1("mailset.failed", "error", e)),
             )
             .await
         }
