@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Vigie — satellite « Notifications Teams et Slack ».
+"""Vigie — satellite « Notifications Teams, Slack et Google Chat ».
 
-Publie dans un canal Teams ou Slack les événements choisis par chaque espace :
+Publie dans un canal Teams, Slack ou Google Chat les événements choisis par chaque espace :
 message suspect signalé, simulation signalée, module validé, certificat,
 campagne lancée. Un clic sur une simulation n'est jamais nominatif.
 
-Les adresses de webhook ne peuvent viser que Slack (hooks.slack.com) ou
-Microsoft (webhook.office.com, flux Power Automate), ce qui interdit d'en
-faire un relais vers le réseau interne.
+Les adresses de webhook ne peuvent viser que Slack (hooks.slack.com),
+Microsoft (webhook.office.com, flux Power Automate) ou Google Chat
+(chat.googleapis.com/v1/spaces/…), ce qui interdit d'en faire un relais vers
+le réseau interne.
 
 Micro-quiz : une question courte publiée chaque semaine dans le canal, à
 laquelle chacun répond dans Vigie (voir quiz.py). Les réponses sont anonymes.
@@ -50,7 +51,9 @@ SECRET = os.environ.get("VIGIE_EXTENSION_SECRET", "")
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 ALLOW_HTTP = os.environ.get("NOTIFY_ALLOW_HTTP") == "true"
 EXTRA_HOSTS = [h.strip() for h in os.environ.get("NOTIFY_ALLOWED_HOSTS", "").split(",") if h.strip()]
-ALLOWED_SUFFIXES = ["hooks.slack.com", ".webhook.office.com", ".logic.azure.com", ".powerplatform.com"]
+ALLOWED_SUFFIXES = ["hooks.slack.com", ".webhook.office.com", ".logic.azure.com", ".powerplatform.com",
+                    "chat.googleapis.com"]
+KINDS = {"teams": "Teams", "slack": "Slack", "gchat": "Google Chat"}
 
 EVENTS = [
     ("report.suspicious", "Message suspect signalé"),
@@ -128,8 +131,11 @@ def check_url(url):
         return "Identifiants interdits dans l'adresse."
     ok = host in EXTRA_HOSTS or any(host.endswith(sfx) if sfx.startswith(".") else host == sfx
                                     for sfx in ALLOWED_SUFFIXES)
+    if host == "chat.googleapis.com" and not p.path.startswith("/v1/spaces/"):
+        ok = False
     if not ok:
-        return "Seuls les webhooks Slack (hooks.slack.com) et Microsoft (Teams, Power Automate) sont acceptés."
+        return ("Seuls les webhooks Slack (hooks.slack.com), Microsoft (Teams, Power Automate) et Google Chat "
+                "(chat.googleapis.com/v1/spaces/…) sont acceptés.")
     return None
 
 
@@ -156,7 +162,8 @@ def text_for(event, base_url):
 
 
 def payload(kind, text, link):
-    if kind == "slack":
+    if kind in ("slack", "gchat"):
+        # Google Chat comprend la même syntaxe de lien que Slack.
         return {"text": "%s <%s|Ouvrir Vigie>" % (text, link)}
     return {
         "type": "message",
@@ -179,6 +186,16 @@ def quiz_payload(kind, question, link):
         lines = ["*Micro-quiz de la semaine* : %s" % q["q"]]
         lines += ["%s. <%s?c=%d|%s>" % (chr(65 + i), link, i, o) for i, o in enumerate(q["options"])]
         return {"text": "\n".join(lines)}
+    if kind == "gchat":
+        return {"cardsV2": [{"cardId": "vigie-quiz", "card": {
+            "header": {"title": "Micro-quiz de la semaine"},
+            "sections": [{"widgets": [
+                {"textParagraph": {"text": q["q"]}},
+                {"buttonList": {"buttons": [
+                    {"text": "%s. %s" % (chr(65 + i), o), "onClick": {"openLink": {"url": "%s?c=%d" % (link, i)}}}
+                    for i, o in enumerate(q["options"])]}},
+            ]}],
+        }}]}
     return {
         "type": "message",
         "attachments": [{
@@ -286,7 +303,7 @@ def page(prefix, s, error="", message=""):
     boxes = "".join(
         '<label class="check"><input type="checkbox" name="events" value="%s"%s> %s</label>'
         % (code, " checked" if code in chosen else "", e(label)) for code, label in EVENTS)
-    status = ('<p>Notifications actives vers <strong>%s</strong>.</p>' % ("Slack" if kind == "slack" else "Teams")
+    status = ('<p>Notifications actives vers <strong>%s</strong>.</p>' % KINDS.get(kind, "Teams")
               if s else '<p class="muted">Aucun canal configuré.</p>')
     alert = ('<div class="alert error" role="alert">%s</div>' % e(error) if error else "") + \
             ('<div class="alert success" role="status">%s</div>' % e(message) if message else "")
@@ -320,17 +337,19 @@ def page(prefix, s, error="", message=""):
                 'question maintenant</button></form><section class="panel"><h2>Dernières questions</h2>%s</section>'
                 % (prefix, days, hours, prefix, history))
     return (
-        '<div class="page"><h1>Notifications Teams et Slack</h1><p class="lead muted">Prévenez votre équipe '
+        '<div class="page"><h1>Notifications Teams, Slack et Google Chat</h1><p class="lead muted">Prévenez votre équipe '
         'dans son canal habituel. Un clic sur une simulation n\'est jamais nominatif.</p>%s%s'
         '<form method="post" action="%s/" class="panel form"><h2>Canal</h2>'
         '<fieldset><legend>Outil</legend><label class="check"><input type="radio" name="kind" value="teams"%s> '
         'Microsoft Teams (flux « Workflows » ou webhook entrant)</label><label class="check"><input type="radio" '
-        'name="kind" value="slack"%s> Slack (webhook entrant)</label></fieldset>'
+        'name="kind" value="slack"%s> Slack (webhook entrant)</label><label class="check"><input type="radio" '
+        'name="kind" value="gchat"%s> Google Chat (webhook d\'un espace)</label></fieldset>'
         '<label>Adresse du webhook <span class="hint">%s</span><input name="url" type="password" '
         'autocomplete="off"%s></label><fieldset><legend>Événements</legend>%s</fieldset>'
         '<div class="actions"><button class="btn">Enregistrer</button></div></form>%s%s</div>'
         % (alert, status, prefix, " checked" if kind == "teams" else "", " checked" if kind == "slack" else "",
-           "Enregistrée : laissez vide pour la conserver." if s else "Fournie par Teams ou Slack.",
+           " checked" if kind == "gchat" else "",
+           "Enregistrée : laissez vide pour la conserver." if s else "Fournie par Teams, Slack ou Google Chat.",
            "" if s else " required", boxes, quiz, test))
 
 
@@ -449,7 +468,7 @@ class Handler(BaseHTTPRequestHandler):
             kind = (form.get("kind") or ["teams"])[0]
             url = (form.get("url") or [""])[0].strip() or (current["url"] if current else "")
             events = [ev for ev in form.get("events", []) if ev in dict(EVENTS)]
-            if kind not in ("teams", "slack"):
+            if kind not in KINDS:
                 return self.html(page(self.prefix, current, "Outil inconnu."), 400)
             err = check_url(url) if url else "Adresse du webhook requise."
             if err:

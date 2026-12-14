@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Micro-quiz hebdomadaire publié dans Teams ou Slack.
+"""Micro-quiz hebdomadaire publié dans Teams, Slack ou Google Chat.
 
 Une question courte part dans le canal de l'espace, au jour et à l'heure
 choisis. Chacun répond dans Vigie (page du satellite, derrière la connexion) :

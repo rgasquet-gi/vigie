@@ -46,8 +46,8 @@ wait_more() { for _ in $(seq 1 30); do [ "$(count)" -gt "$1" ] && return 0; slee
 body() { python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['body'])" "$(last)"; }
 
 echo "Réglages"
-check "page des notifications dans l'espace" 'a "$BASE/m/notifications/" | grep -q "Notifications Teams et Slack"'
-check "adresse hors Slack et Microsoft refusée" 'a "$BASE/m/notifications/" -d kind=slack --data-urlencode "url=https://ailleurs.example/hook" | grep -q "Seuls les webhooks Slack"'
+check "page des notifications dans l'espace" 'a "$BASE/m/notifications/" | grep -q "Notifications Teams, Slack et Google Chat"'
+check "adresse hors Slack, Microsoft et Google refusée" 'a "$BASE/m/notifications/" -d kind=slack --data-urlencode "url=https://ailleurs.example/hook" | grep -q "Seuls les webhooks Slack"'
 a -o /dev/null "$BASE/m/notifications/" -d kind=slack --data-urlencode "url=http://127.0.0.1:9151/ok" -d events=report.suspicious -d events=campaign.launched
 check "canal enregistré, adresse masquée" 'p=$(a "$BASE/m/notifications/"); grep -q "Notifications actives vers <strong>Slack</strong>" <<<"$p" && ! grep -q "9151" <<<"$p"'
 n=$(count); a -o /dev/null -X POST "$BASE/m/notifications/test"
@@ -92,6 +92,11 @@ check "réponse enregistrée, correction et statistiques" 'curl -s -b "$B" "$QUR
 check "une seule réponse par personne" 'curl -s -b "$B" "$QURL" -d c=0 | grep -q "1 personne(s) ont répondu"'
 check "choix invalide refusé" '[ "$(code -b "$A" "$QURL" -d c=9)" = 400 ]'
 check "suivi anonyme pour l'administrateur" 'p=$(a "$BASE/m/notifications/"); grep -q "Dernières questions" <<<"$p" && ! grep -q "bob" <<<"$p"'
+check "Google Chat : seuls les webhooks d'un espace" 'a "$BASE/m/notifications/" -d kind=gchat --data-urlencode "url=https://chat.googleapis.com/v1/autre" | grep -q "Seuls les webhooks"'
+a -o /dev/null "$BASE/m/notifications/" -d kind=gchat -d events=simulation.clicked
+n=$(count); a -o /dev/null -X POST "$BASE/m/notifications/quiz-now"
+check "Google Chat : carte avec un bouton par choix" 'wait_more $n && body | python3 -c "import json,sys; d=json.load(sys.stdin); b=d[\"cardsV2\"][0][\"card\"][\"sections\"][0][\"widgets\"][1][\"buttonList\"][\"buttons\"]; sys.exit(0 if len(b)==4 and \"/m/notifications/quiz/\" in b[0][\"onClick\"][\"openLink\"][\"url\"] else 1)"'
+a -o /dev/null "$BASE/m/notifications/" -d kind=teams -d events=simulation.clicked
 check "question inconnue" '[ "$(code -b "$B" "$BASE/m/notifications/quiz/inconnue")" = 404 ]'
 check "accès réservé aux personnes connectées" '[ "$(code "$QURL")" = 303 ]'
 
