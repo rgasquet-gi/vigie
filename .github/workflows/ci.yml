@@ -183,6 +183,17 @@ jobs:
             ./target/debug/vigie >> vigie.log 2>&1 &
           for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
           BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" MOCK=ldapdata/mock.json LDAPDB=ldapdata/ldap.db scripts/ldap-test.sh
+      - name: Satellite « Connexion SAML 2.0 » (fournisseur d'identité simulé)
+        run: |
+          pip install -r satellites/saml/requirements.txt >/dev/null
+          export EXTENSION_SECRET_SAML=$(openssl rand -hex 24)
+          mkdir -p samldata
+          PORT=9700 DATA_DIR=samldata VIGIE_EXTENSION_SECRET=$EXTENSION_SECRET_SAML python3 satellites/saml/app.py > saml.log 2>&1 &
+          pkill -f target/debug/vigie; sleep 1
+          EXTENSIONS='[{"slug":"saml","name":"Connexion SAML","url":"http://127.0.0.1:9700","menu":"SAML","roles":["admin"],"login_label":"Se connecter avec l annuaire"}]' \
+            ./target/debug/vigie >> vigie.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
+          BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" python3 scripts/saml-test.py
       - name: Accessibilité (axe-core, RGAA / WCAG 2.1 AA)
         run: |
           npm install --prefix axe axe-core@4 >/dev/null
@@ -408,6 +419,20 @@ jobs:
           for i in $(seq 1 20); do curl -sf localhost:9405/health && break; sleep 1; done
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:9405/)" = 401
           docker rm -f ldap
+      - name: Image du satellite SAML
+        run: |
+          docker build -t vigie-saml:ci satellites/saml
+          docker run -d --name saml -e VIGIE_EXTENSION_SECRET=$(openssl rand -hex 24) -e DATA_DIR=/tmp -p 9406:8000 vigie-saml:ci
+          for i in $(seq 1 20); do curl -sf localhost:9406/health && break; sleep 1; done
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:9406/)" = 401
+          docker rm -f saml
+      - name: Vulnérabilités de l'image du satellite SAML (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: vigie-saml:ci
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
       - name: Vulnérabilités de l'image du satellite LDAP (Trivy)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:

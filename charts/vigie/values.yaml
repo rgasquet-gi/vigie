@@ -117,6 +117,7 @@ extensions: []
 #      storageClass: ""
 #    frameOrigins: []               # origines affichables en cadre (contenu isolé)
 #    maxBodyMb: 2                   # taille maximale des envois relayés
+#    loginLabel: "Se connecter avec…"  # fournisseur de connexion (SAML) : bouton de la page de connexion
 #    public:                        # origine publique propre (ex. contenu SCORM)
 #      port: 8001                   # port du conteneur (variables PUBLIC_PORT, PUBLIC_URL)
 #      host: scorm.example.com      # exposé par l'Ingress ou la Route du chart

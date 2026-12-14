@@ -144,7 +144,7 @@ jobs:
       id-token: write
     strategy:
       matrix:
-        satellite: [sms, scorm, notifications, ldap]
+        satellite: [sms, scorm, notifications, ldap, saml]
     env:
       SAT_IMAGE: ghcr.io/${{ github.repository_owner }}/vigie-${{ matrix.satellite }}
     steps:

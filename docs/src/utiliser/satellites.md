@@ -24,6 +24,7 @@ EXTENSION_SECRET_SMS=…
 | `events` | Événements à recevoir (tous si la liste est vide ou absente). |
 | `frame_origins` | Origines que les pages du satellite peuvent afficher dans un cadre (contenu isolé, comme SCORM). |
 | `max_body_mb` | Taille maximale d'un envoi relayé, en Mo (2 par défaut, 1024 au plus). |
+| `login_label` | Fait du satellite un fournisseur de connexion : texte du bouton ajouté à la page de connexion (voir ci-dessous). |
 
 Une déclaration invalide empêche le démarrage, avec un message explicite.
 
@@ -53,10 +54,10 @@ Un satellite déclaré apparaît dans **Administration → Personnalisation → 
 Vigie relaie `/m/<slug>/<chemin>` vers `<url>/<chemin>`, avec la méthode, la requête et le corps d'origine :
 
 - la personne doit être **connectée** et avoir un **rôle autorisé** (sinon renvoi vers la connexion, ou 403) ; comme dans le reste de Vigie, un responsable ou un administrateur doit avoir activé sa double authentification ;
-- le chemin `/m/<slug>/public/…` est relayé **sans identité** et sans connexion (liens de suivi, pages publiques) ;
+- le chemin `/m/<slug>/public/…` est relayé **sans identité** et sans connexion (liens de suivi, pages publiques) ; il accepte aussi les envois venus d'une autre origine (retour d'un fournisseur d'identité) ;
 - les **cookies** et l'en-tête `Authorization` ne sont jamais transmis ; seuls passent `Accept`, `Accept-Language`, `Content-Type`, `If-None-Match`, `If-Modified-Since`, `Range` et `User-Agent` ;
 - Vigie ajoute `X-Vigie-Tenant` (identifiant de l'espace), `X-Vigie-Base-Url` (adresse publique de l'espace, pour construire des liens), `X-Vigie-Extension` et `X-Forwarded-Prefix: /m/<slug>` ;
-- la réponse ne peut pas poser de cookie ; une redirection hors de `/m/<slug>/` est ramenée à sa racine ; les segments `..` sont refusés ; délai de 20 secondes et 20 Mo au plus.
+- la réponse ne peut pas poser de cookie ; une redirection hors de `/m/<slug>/` est ramenée à sa racine (sauf pour les [fournisseurs de connexion](#fournisseurs-de-connexion)) ; les segments `..` sont refusés ; délai de 20 secondes et 20 Mo au plus.
 
 Les formulaires sont protégés comme le reste de l'application (contrôle d'origine). Le satellite partage l'origine de Vigie : déclarez uniquement des services de confiance, maintenus comme le cœur.
 
@@ -112,5 +113,21 @@ def identity(header):
     data = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
     return data if data["exp"] >= time.time() else None
 ```
+
+## Fournisseurs de connexion
+
+Un satellite déclaré avec `login_label` peut ouvrir une session, comme le satellite [Connexion SAML](saml.md) :
+
+1. le bouton de la page de connexion mène à `/m/<slug>/public/login` ;
+2. le satellite peut rediriger le navigateur vers une adresse `https://` (le fournisseur d'identité), ce qui est refusé aux autres satellites ;
+3. une fois l'identité vérifiée, il redirige vers `/sso/bridge/<slug>?t=<charge>.<signature>`, où `<charge>` est un JSON en base64url signé (HMAC-SHA256, en hexadécimal) avec le secret du satellite :
+
+```json
+{"ext": "saml", "tenant": "acme", "sub": "identifiant stable", "email": "nina@acme.fr",
+ "name": "Nina Durand", "create": true, "domains": "acme.fr",
+ "iat": 1765700000, "exp": 1765700060, "jti": "aléa unique"}
+```
+
+Vigie refuse un jeton d'un autre satellite ou d'un autre espace, valable plus de deux minutes, expiré ou déjà présenté. Le compte est retrouvé par `<slug>|<sub>`, sinon par l'adresse (dans les domaines autorisés), et créé si `create` le permet. La connexion est journalisée (`auth.sso_login`).
 
 Le satellite factice des tests (`scripts/satellite-mock.py`) montre l'ensemble du contrat : page en fragment, chemin public, réception d'événements et appel de l'API.
