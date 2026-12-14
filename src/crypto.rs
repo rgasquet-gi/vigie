@@ -23,11 +23,12 @@ use deadpool_postgres::Pool;
 const PREFIX: &str = "enc:v1:";
 
 /// Colonnes chiffrées : (table, colonne, clé primaire).
-pub const COLUMNS: [(&str, &str, &str); 4] = [
+pub const COLUMNS: [(&str, &str, &str); 5] = [
     ("users", "totp_secret", "id"),
     ("tenant_sso", "client_secret", "tenant_id"),
     ("webhooks", "secret", "id"),
     ("tenant_mail", "smtp_url", "tenant_id"),
+    ("mail_outbox", "html", "id"),
 ];
 
 struct Keys {
