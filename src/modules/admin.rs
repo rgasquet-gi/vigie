@@ -525,6 +525,9 @@ async fn user_mfa_reset(
         .execute("DELETE FROM mfa_recovery_codes WHERE user_id = $1", &[&id])
         .await?;
     client
+        .execute("DELETE FROM passkeys WHERE user_id = $1", &[&id])
+        .await?;
+    client
         .execute("DELETE FROM sessions WHERE user_id = $1", &[&id])
         .await?;
     db::audit(

@@ -4,9 +4,11 @@
 
 pub mod account;
 pub mod mfa;
+pub mod passkeys;
 pub mod password;
 pub mod session;
 pub mod sso;
+pub mod webauthn;
 
 use askama::Template;
 use axum::{
@@ -35,6 +37,7 @@ use crate::{
 
 pub fn routes() -> Router<AppState> {
     Router::new()
+        .merge(passkeys::routes())
         .route("/login", get(login_page).post(login_submit))
         .route(
             "/login/mfa",
@@ -87,6 +90,8 @@ struct MfaChallengeTpl {
     brand: Brand,
     user: Option<UserView>,
     error: Option<String>,
+    /// Le compte a des passkeys : bouton proposé.
+    passkeys: bool,
 }
 
 #[derive(Template)]
@@ -119,6 +124,7 @@ struct MfaSetupTpl {
     recovery_codes: Vec<String>,
     /// Codes de secours encore utilisables.
     recovery_left: i64,
+    passkeys: Vec<passkeys::PasskeyRow>,
     error: Option<String>,
     message: Option<String>,
 }
@@ -275,14 +281,16 @@ async fn login_submit(
 }
 
 async fn mfa_challenge_page(
+    State(state): State<AppState>,
     Extension(tenant): Extension<Tenant>,
-    _pending: PendingMfa,
-) -> MfaChallengeTpl {
-    MfaChallengeTpl {
+    pending: PendingMfa,
+) -> AppResult<MfaChallengeTpl> {
+    Ok(MfaChallengeTpl {
         brand: tenant.brand(),
         user: None,
         error: None,
-    }
+        passkeys: passkeys::count(&state, pending.user.id).await? > 0,
+    })
 }
 
 #[derive(Deserialize)]
@@ -360,6 +368,7 @@ async fn mfa_challenge_submit(
                  ou saisissez un code de secours."
                     .into(),
             ),
+            passkeys: passkeys::count(&state, pending.user.id).await? > 0,
         }
         .into_response());
     }
@@ -606,6 +615,7 @@ async fn mfa_setup_tpl(
         qr,
         recovery_codes: recovery_codes.unwrap_or_default(),
         recovery_left,
+        passkeys: passkeys::list(state, user.id).await?,
         error,
         message,
     })
