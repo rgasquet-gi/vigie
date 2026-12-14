@@ -43,6 +43,8 @@ pub struct Config {
     pub allow_external_logos: bool,
     /// Période des tâches de fond (relances), en secondes.
     pub jobs_interval_seconds: u64,
+    /// Unité des délais de la file d'envoi (1, 5, 30, 120, 720 fois), en secondes.
+    pub mail_retry_base_seconds: i64,
     /// Première relance d'un module assigné, en heures après l'affectation.
     pub reminder_after_hours: i32,
     /// Intervalle entre deux relances, en heures.
@@ -95,6 +97,10 @@ impl Config {
             oidc_allow_private_networks: env_bool("OIDC_ALLOW_PRIVATE_NETWORKS", false),
             allow_external_logos: env_bool("ALLOW_EXTERNAL_LOGOS", false),
             jobs_interval_seconds: env_or("JOBS_INTERVAL_SECONDS", "60").parse().unwrap_or(60),
+            mail_retry_base_seconds: env_or("MAIL_RETRY_BASE_SECONDS", "60")
+                .parse()
+                .unwrap_or(60)
+                .clamp(1, 3600),
             reminder_after_hours: env_or("REMINDER_AFTER_HOURS", "48").parse().unwrap_or(48),
             reminder_every_hours: env_or("REMINDER_EVERY_HOURS", "72").parse().unwrap_or(72),
             default_timezone: env_or("DEFAULT_TIMEZONE", "Europe/Paris"),
@@ -140,6 +146,7 @@ impl Config {
             oidc_allow_private_networks: false,
             allow_external_logos: false,
             jobs_interval_seconds: 900,
+            mail_retry_base_seconds: 60,
             reminder_after_hours: 48,
             reminder_every_hours: 72,
             default_timezone: "Europe/Paris".into(),

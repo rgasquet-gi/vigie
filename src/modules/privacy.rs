@@ -212,6 +212,11 @@ pub async fn erase_user(state: &AppState, tenant_id: Uuid, user_id: Uuid) -> App
         &[&tenant_id, &email],
     )
     .await?;
+    tx.execute(
+        "DELETE FROM mail_outbox WHERE tenant_id = $1 AND lower(to_address) = lower($2)",
+        &[&tenant_id, &email],
+    )
+    .await?;
     tx.execute("DELETE FROM users WHERE id = $1", &[&user_id])
         .await?;
     tx.commit().await?;

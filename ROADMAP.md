@@ -42,6 +42,7 @@ Le cœur reste un binaire unique avec PostgreSQL. Les fonctions optionnelles s'y
 - [x] Groupes SCIM, avec rôle et service associés par l'administrateur.
 - [x] Synchronisation LDAP planifiée (satellite, pont LDAP → SCIM).
 - [x] Expéditeur et relais SMTP propres à chaque espace (chiffré), nouvelles tentatives d'envoi des simulations.
+- [x] **File d'envoi** des e-mails : nouvelles tentatives avec délai croissant, abandon journalisé, corps chiffré au repos.
 
 ## Revendeurs et MSP
 

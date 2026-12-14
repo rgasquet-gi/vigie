@@ -46,12 +46,14 @@ pub async fn run_once(state: &AppState) -> anyhow::Result<()> {
     let webhooks = crate::integrations::webhooks::deliver_due(state).await;
     let syslog = crate::integrations::syslog::export(state).await;
     let privacy = crate::modules::privacy::purge(state, false).await;
+    let outbox = crate::mailer::deliver_queued(state).await;
     let result = reminders(state)
         .await
         .and(campaigns)
         .and(webhooks)
         .and(syslog)
-        .and(privacy);
+        .and(privacy)
+        .and(outbox);
     client
         .execute("SELECT pg_advisory_unlock($1)", &[&JOBS_LOCK])
         .await?;

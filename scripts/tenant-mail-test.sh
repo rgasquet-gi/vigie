@@ -58,7 +58,7 @@ check "connexion en clair refusée" 'a "$BASE/admin/mail" -d from_address=securi
 check "adresse d'expédition invalide refusée" 'a "$BASE/admin/mail" -d from_address=pas-une-adresse --data-urlencode "smtp_url=smtps://exemple.fr" | grep -q "expédition invalide"'
 
 echo "Envoi par le relais de l'espace"
-start MAIL_MODE=log SMTP_ALLOW_PRIVATE_NETWORKS=true JOBS_INTERVAL_SECONDS=1
+start MAIL_MODE=log SMTP_ALLOW_PRIVATE_NETWORKS=true JOBS_INTERVAL_SECONDS=1 MAIL_RETRY_BASE_SECONDS=1
 login
 r=$(a "$BASE/admin/mail" -d from_address=securite@client.test --data-urlencode "smtp_url=$RELAY")
 check "relais enregistré, adresse masquée" 'grep -q "Relais enregistré" <<<"$r" && ! grep -q "1027" <<<"$r" && grep -q "Un relais est enregistré" <<<"$r"'
@@ -81,6 +81,20 @@ a -o /dev/null -X POST "$BASE/phishing/$CID2/launch"
 for _ in $(seq 1 30); do [ "$(sql "SELECT min(send_attempts) FROM phishing_targets WHERE campaign_id='$CID2'")" -ge 5 ] && break; sleep 0.5; done
 check "échec enregistré, campagne non bloquée" '[ "$(sql "SELECT count(*) FROM phishing_targets WHERE campaign_id='"'"'$CID2'"'"' AND send_error IS NOT NULL AND sent_at IS NULL")" = 2 ]'
 check "cinq tentatives au plus" 'sleep 3; [ "$(sql "SELECT max(send_attempts) FROM phishing_targets WHERE campaign_id='"'"'$CID2'"'"'")" = 5 ]'
+echo "File d'envoi"
+r=$(a "$BASE/admin/users" -d email=file.envoi@exemple.fr -d name=FileEnvoi -d role=learner)
+check "invitation en échec signalée" 'grep -q "Invitation non envoyée" <<<"$r"'
+check "invitation placée dans la file, corps non lisible en clair" '[ "$(sql "SELECT count(*) FROM mail_outbox WHERE to_address='"'"'file.envoi@exemple.fr'"'"' AND status='"'"'pending'"'"'")" = 1 ]'
+check "file visible dans la page Messagerie" 'a "$BASE/admin/mail" | grep -q "En attente : <strong>1</strong>"'
+before=$(mails)
+a -o /dev/null "$BASE/admin/mail" -d from_address=securite@client.test --data-urlencode "smtp_url=$RELAY"
+for _ in $(seq 1 30); do [ "$(sql "SELECT count(*) FROM mail_outbox")" = 0 ] && break; sleep 0.5; done
+check "relais rétabli : invitation remise par la file" '[ "$(sql "SELECT count(*) FROM mail_outbox")" = 0 ] && [ "$(mails)" -gt "$before" ] && grep -q "file.envoi@exemple.fr" "$(last_mail)"'
+a -o /dev/null "$BASE/admin/mail" -d from_address=securite@client.test --data-urlencode "smtp_url=smtp://127.0.0.1:1029?tls=none"
+a -o /dev/null "$BASE/admin/users" -d email=file.abandon@exemple.fr -d name=FileAbandon -d role=learner
+sql "UPDATE mail_outbox SET attempts = 6, next_attempt_at = now() WHERE to_address = 'file.abandon@exemple.fr'" >/dev/null
+for _ in $(seq 1 20); do [ "$(sql "SELECT status FROM mail_outbox WHERE to_address='file.abandon@exemple.fr'")" = abandoned ] && break; sleep 0.5; done
+check "abandon après six tentatives : corps effacé, échec journalisé" '[ "$(sql "SELECT status || length(html) FROM mail_outbox WHERE to_address='"'"'file.abandon@exemple.fr'"'"'")" = abandoned0 ] && [ "$(sql "SELECT count(*) FROM audit_log WHERE action='"'"'mail.abandoned'"'"'")" = 1 ]'
 a -o /dev/null -X POST "$BASE/admin/mail/delete"
 check "relais supprimé : retour à la plateforme" '[ "$(sql "SELECT count(*) FROM tenant_mail")" = 0 ] && a "$BASE/admin/mail" | grep -q "Relais de la plateforme"'
 check "actions journalisées" '[ "$(sql "SELECT count(*) FROM audit_log WHERE action IN ('"'"'admin.mail_relay_saved'"'"', '"'"'admin.mail_relay_deleted'"'"')")" -ge 3 ]'
