@@ -64,6 +64,8 @@ struct LoginTpl {
     can_register: bool,
     tip: &'static str,
     sso_label: Option<String>,
+    /// Satellites fournisseurs de connexion (SAML…) actifs pour l'espace.
+    login_providers: Vec<crate::views::NavLink>,
 }
 
 /// « Réflexe du jour » affiché sur la page de connexion.
@@ -157,6 +159,16 @@ fn login_tpl(tenant: &Tenant, error: Option<String>, can_register: bool) -> Logi
         can_register,
         tip: tip_of_the_day(),
         sso_label: None,
+        login_providers: crate::extensions::registry()
+            .iter()
+            .filter(|e| tenant.has_module(&e.module))
+            .filter_map(|e| {
+                e.login_label.as_ref().map(|label| crate::views::NavLink {
+                    href: format!("/m/{}/public/login", e.slug),
+                    label: label.clone(),
+                })
+            })
+            .collect(),
     }
 }
 

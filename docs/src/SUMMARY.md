@@ -15,6 +15,7 @@
 - [Utilisateurs et import CSV](utiliser/utilisateurs.md)
 - [Authentification unique et SCIM](utiliser/sso.md)
 - [Synchronisation LDAP](utiliser/ldap.md)
+- [Connexion SAML 2.0](utiliser/saml.md)
 - [Données personnelles (RGPD)](utiliser/donnees-personnelles.md)
 - [Intégrations : API, webhooks et SIEM](utiliser/integrations.md)
 - [Modules](utiliser/modules.md)

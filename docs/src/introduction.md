@@ -29,4 +29,4 @@ Elle est conçue pour être **opérée sous votre propre marque** : un intégrat
 
 ## État du projet
 
-Vigie est en version 0.x. Les fonctionnalités ci-dessus sont disponibles ; l'authentification unique OpenID Connect et le provisionnement SCIM 2.0 sont disponibles ; SAML est en cours. La [feuille de route](https://github.com/rgasquet-gi/vigie/blob/main/ROADMAP.md) donne le détail.
+Vigie est en version 0.x. Les fonctionnalités ci-dessus sont disponibles ; l'authentification unique OpenID Connect et le provisionnement SCIM 2.0 sont disponibles , ainsi que SAML 2.0 par un satellite. La [feuille de route](https://github.com/rgasquet-gi/vigie/blob/main/ROADMAP.md) donne le détail.

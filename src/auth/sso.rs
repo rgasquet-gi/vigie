@@ -214,7 +214,7 @@ pub fn redirect_uri(config: &Config, headers: &HeaderMap) -> String {
     format!("{scheme}://{host}/sso/callback")
 }
 
-fn login_error(message: &str) -> Response {
+pub fn login_error(message: &str) -> Response {
     // Le message est repris sur la page de connexion (texte fixe, échappé).
     let code = match message {
         "domain" => "domaine",
@@ -300,7 +300,7 @@ struct CallbackQuery {
 }
 
 /// Résultat de l'association d'une identité à un compte.
-enum Account {
+pub enum Account {
     Found(Uuid),
     Refused(&'static str),
 }
@@ -365,7 +365,7 @@ async fn callback(
         }
     };
 
-    let user_id = match find_or_create(&state, &tenant, &cfg, &claims).await? {
+    let user_id = match find_or_create(&state, &tenant, &cfg, &claims, "oidc").await? {
         Account::Found(id) => id,
         Account::Refused(reason) => {
             db::audit(
@@ -464,13 +464,14 @@ pub fn domain_allowed(allowed: &str, email: &str) -> bool {
     list.iter().any(|d| d == domain)
 }
 
-async fn find_or_create(
+pub async fn find_or_create(
     state: &AppState,
     tenant: &Tenant,
     cfg: &SsoConfig,
     claims: &Claims,
+    provider: &str,
 ) -> AppResult<Account> {
-    let external_id = format!("oidc|{}", claims.subject);
+    let external_id = format!("{provider}|{}", claims.subject);
     let client = state.pool.get().await?;
     // 1. Identité déjà associée.
     if let Some(r) = client

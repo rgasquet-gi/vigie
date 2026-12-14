@@ -38,7 +38,7 @@ Le cœur reste un binaire unique avec PostgreSQL. Les fonctions optionnelles s'y
 - [x] **Bouton « Signaler »** pour Outlook et Gmail (simulations reconnues, vrais messages suspects transmis à l'équipe de sécurité) et **délai moyen de signalement**.
 - [x] **Notifications Teams et Slack** (module satellite) : signalements, simulations, formation, campagnes.
 - [ ] Micro-quiz interactifs dans Teams ou Slack (application de bot).
-- [ ] **SSO SAML 2.0** (en attendant : Keycloak en intermédiaire).
+- [x] **SSO SAML 2.0** : satellite fournisseur de service (signxml) et pont de connexion signé du cœur.
 - [x] Groupes SCIM, avec rôle et service associés par l'administrateur.
 - [x] Synchronisation LDAP planifiée (satellite, pont LDAP → SCIM).
 - [x] Expéditeur et relais SMTP propres à chaque espace (chiffré), nouvelles tentatives d'envoi des simulations.

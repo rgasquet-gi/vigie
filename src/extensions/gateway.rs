@@ -151,6 +151,16 @@ pub fn upstream_path(uri: &Uri, slug: &str) -> Option<String> {
 /// Une redirection du satellite reste sous `/m/<slug>/` ; sinon elle est ramenée à sa racine.
 pub fn safe_location(location: &str, ext: &Extension) -> String {
     let prefix = format!("/m/{}", ext.slug);
+    // Un fournisseur de connexion rend la main au pont de connexion de Vigie.
+    let bridge = format!("/sso/bridge/{}?", ext.slug);
+    // Il renvoie aussi le navigateur vers le fournisseur d'identité (https).
+    if ext.login_label.is_some()
+        && (location.starts_with(&bridge) || location.starts_with("https://"))
+        && !location.contains(['\\', '#', ' '])
+        && !location.starts_with(&ext.url)
+    {
+        return location.to_string();
+    }
     let local = if let Some(rest) = location.strip_prefix(&ext.url) {
         format!("{prefix}{rest}")
     } else {
@@ -368,5 +378,19 @@ mod tests {
         assert_eq!(safe_location("/admin/users", &e), "/m/sms/");
         assert_eq!(safe_location("/m/sms//ailleurs.example", &e), "/m/sms/");
         assert_eq!(safe_location("/m/smsx", &e), "/m/sms/");
+        // Fournisseur de connexion : pont et fournisseur d'identité seulement.
+        let mut l = e.clone();
+        l.login_label = Some("SAML".into());
+        assert_eq!(
+            safe_location("https://idp.example/sso?x=1", &l),
+            "https://idp.example/sso?x=1"
+        );
+        assert_eq!(
+            safe_location("/sso/bridge/sms?t=a.b", &l),
+            "/sso/bridge/sms?t=a.b"
+        );
+        assert_eq!(safe_location("/sso/bridge/autre?t=a.b", &l), "/m/sms/");
+        assert_eq!(safe_location("http://idp.example/", &l), "/m/sms/");
+        assert_eq!(safe_location("/sso/bridge/sms?t=a.b", &e), "/m/sms/");
     }
 }

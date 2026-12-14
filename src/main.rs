@@ -167,6 +167,7 @@ fn router(state: AppState) -> Router {
         .merge(integrations::api::routes())
         .merge(integrations::admin::routes())
         .merge(extensions::gateway::routes())
+        .merge(extensions::bridge::routes())
         .layer(middleware::from_fn_with_state(
             state.clone(),
             tenant::resolve_tenant,

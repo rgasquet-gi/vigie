@@ -6,8 +6,11 @@
     <h1 id="h-login">Connexion</h1>
     <p class="muted">Votre espace de sensibilisation à la sécurité.</p>
     {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
-    {% if let Some(label) = sso_label %}
-    <div class="actions sso"><a class="btn" href="/sso/login">{{ label }}</a></div>
+    {% if sso_label.is_some() || !login_providers.is_empty() %}
+    <div class="actions sso">
+      {% if let Some(label) = sso_label %}<a class="btn" href="/sso/login">{{ label }}</a>{% endif %}
+      {% for p in login_providers %}<a class="btn" href="{{ p.href }}">{{ p.label }}</a>{% endfor %}
+    </div>
     <p class="divider"><span>ou avec votre mot de passe</span></p>
     {% endif %}
     <form method="post" action="/login" class="form">
