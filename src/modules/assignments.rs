@@ -333,7 +333,7 @@ async fn create(
             &tenant,
             &user,
             None,
-            Some("Choisissez un module.".into()),
+            Some(crate::i18n::t("assign.err_course").into()),
         )
         .await;
     };
@@ -344,7 +344,7 @@ async fn create(
             &tenant,
             &user,
             None,
-            Some("Échéance : entre 1 et 180 jours.".into()),
+            Some(crate::i18n::t("assign.err_days").into()),
         )
         .await;
     }
@@ -407,15 +407,10 @@ async fn create(
     )
     .await;
     let message = Some(match rows.len() {
-        0 => "Personne à ajouter : tout le monde a déjà validé ce module ou l'a déjà à faire."
-            .to_string(),
-        n => format!("« {title} » assigné à {n} personne(s), échéance dans {days} jours."),
+        0 => crate::i18n::t("assign.nobody").to_string(),
+        n => crate::i18n::t3("assign.done", "title", &title, "n", n, "days", days),
     });
-    let error = (failures > 0).then(|| {
-        format!(
-            "{failures} e-mail(s) de notification non envoyé(s) : vérifiez la configuration SMTP."
-        )
-    });
+    let error = (failures > 0).then(|| crate::i18n::t1("assign.mail_failed", "n", failures));
     page_tpl(&state, &tenant, &user, message, error).await
 }
 
