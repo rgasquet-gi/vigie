@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.5.0](https://github.com/rgasquet-gi/vigie/compare/v0.4.0...v0.5.0) (2026-12-14)
+
+
+### Fonctionnalités
+
+* **crypto:** corps de la file d'envoi pris en compte par la rotation des clés ([e7f928c](https://github.com/rgasquet-gi/vigie/commit/e7f928c3dd8d002eb3a2dd736bb04926cdded91c))
+* **i18n:** authentification unique, messagerie et données personnelles traduites ([0d74698](https://github.com/rgasquet-gi/vigie/commit/0d746984270f313e5627b2cf1399a5900b270c88))
+* **i18n:** catalogue fourni traduit en anglais, espagnol et allemand ([87544be](https://github.com/rgasquet-gi/vigie/commit/87544beb6e4a0f53384f69b14596f1f5b0360cac))
+* **i18n:** contenus, médias et éditeurs de modules et de modèles traduits ([d13db5b](https://github.com/rgasquet-gi/vigie/commit/d13db5bd9cc7917e2e16b239c030ad911dcf0ddd))
+* **i18n:** espaces clients, création d'espace et messages de compte traduits ([de00303](https://github.com/rgasquet-gi/vigie/commit/de0030399fb427e4e5929f5c1a4de70d71e19a43))
+* **i18n:** parcours, saisons, certificat PDF et intégrations traduits ([f2907d8](https://github.com/rgasquet-gi/vigie/commit/f2907d8ec962660341ce5609dc892c7792489508))
+* **i18n:** personnalisation, modules et domaines traduits ([c124834](https://github.com/rgasquet-gi/vigie/commit/c124834d1847d69d5c9e490a58849d1c603ebc03))
+* **i18n:** tableau de bord, simulations, affiches QR, signalements et utilisateurs traduits ([ea2a7a5](https://github.com/rgasquet-gi/vigie/commit/ea2a7a5b65900f84d763e982e51798b0647f237b))
+* **mail:** file d'envoi avec nouvelles tentatives ([c6884bb](https://github.com/rgasquet-gi/vigie/commit/c6884bb7b7d40b0ab6385fb6cb6322b4fbff3c99))
+* **notifications:** Google Chat, pour les notifications comme pour le micro-quiz ([1b7fc89](https://github.com/rgasquet-gi/vigie/commit/1b7fc890b893abc9754e50f2fb8717a5ae292f0f))
+* **revendeurs:** comptage des licences par module et export CSV ([1841d36](https://github.com/rgasquet-gi/vigie/commit/1841d363856077a98468d68c43c95fcc44f18648))
+
 ## [0.4.0](https://github.com/rgasquet-gi/vigie/compare/v0.3.0...v0.4.0) (2026-12-14)
 
 

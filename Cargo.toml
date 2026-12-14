@@ -1,6 +1,6 @@
 [package]
 name = "vigie"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 license = "Apache-2.0"
 description = "Plateforme open source et en marque blanche de sensibilisation à la cybersécurité : formation, simulations de phishing, boîte à outils et tableau de bord RSSI."
