@@ -35,6 +35,8 @@ pub struct Extension {
     pub secret: String,
     pub menu: Option<String>,
     pub roles: Vec<String>,
+    /// Rôles qui voient l'entrée de menu (par défaut : `roles`).
+    pub menu_roles: Vec<String>,
     pub events: Vec<String>,
     /// Origines que ses pages peuvent afficher dans un cadre (contenus isolés).
     pub frame_origins: Vec<String>,
@@ -48,6 +50,11 @@ impl Extension {
     pub fn allows(&self, role: &str) -> bool {
         self.roles.iter().any(|r| r == role)
     }
+
+    /// L'entrée de menu est-elle affichée pour ce rôle ?
+    pub fn shows_menu(&self, role: &str) -> bool {
+        self.menu_roles.iter().any(|r| r == role)
+    }
 }
 
 #[derive(Deserialize)]
@@ -59,6 +66,8 @@ struct Declared {
     menu: Option<String>,
     #[serde(default)]
     roles: Option<Vec<String>>,
+    #[serde(default)]
+    menu_roles: Option<Vec<String>>,
     #[serde(default)]
     events: Vec<String>,
     #[serde(default)]
@@ -153,6 +162,13 @@ pub fn parse(
         {
             anyhow::bail!("EXTENSIONS : rôle inconnu pour « {} »", d.slug);
         }
+        let menu_roles = d.menu_roles.unwrap_or_else(|| roles.clone());
+        if menu_roles.iter().any(|r| !roles.contains(r)) {
+            anyhow::bail!(
+                "EXTENSIONS : menu_roles de « {} » doit être inclus dans roles",
+                d.slug
+            );
+        }
         if let Some(o) = d.frame_origins.iter().find(|o| !valid_origin(o)) {
             anyhow::bail!("EXTENSIONS : origine « {o} » invalide pour « {} »", d.slug);
         }
@@ -168,6 +184,7 @@ pub fn parse(
             secret,
             menu: d.menu.map(|m| m.chars().take(40).collect()),
             roles,
+            menu_roles,
             events: d.events,
             frame_origins: d.frame_origins,
             max_body: max_body_mb * 1024 * 1024,
@@ -238,6 +255,14 @@ mod tests {
         assert_eq!(e.max_body, 200 * 1024 * 1024);
         let bad = r#"[{"slug":"s","name":"x","url":"http://s","frame_origins":["https://x.fr; script-src *"]}]"#;
         assert!(parse(bad, |_| Some(SECRET.into())).is_err());
+        // Menu réservé aux administrateurs, pages ouvertes à tous.
+        let quiz =
+            r#"[{"slug":"n","name":"N","url":"http://n","menu":"N","menu_roles":["admin"]}]"#;
+        let e = parse(quiz, |_| Some(SECRET.into())).unwrap().remove(0);
+        assert!(e.allows("learner") && !e.shows_menu("learner") && e.shows_menu("admin"));
+        assert!(list[0].shows_menu("admin") && !list[0].shows_menu("manager"));
+        let wider = r#"[{"slug":"n","name":"N","url":"http://n","roles":["admin"],"menu_roles":["learner"]}]"#;
+        assert!(parse(wider, |_| Some(SECRET.into())).is_err());
     }
 
     #[test]

@@ -73,14 +73,33 @@ TOKEN2=$(sql "SELECT token FROM phishing_targets WHERE campaign_id='$CID' AND to
 curl -s -o /dev/null "$BASE/t/c/$TOKEN2"
 check "Teams : carte adaptative, clic jamais nominatif" 'wait_more $n && body | grep -q "AdaptiveCard" && body | grep -q "Un collaborateur a cliqué" && ! body | grep -qi "bob\|alice"'
 
+echo "Micro-quiz"
+HASH=$(sql "SELECT password_hash FROM users WHERE email='admin@exemple.fr'")
+sql "UPDATE users SET password_hash='$HASH', role='learner', is_active=TRUE, totp_enabled=FALSE WHERE email='bob@exemple.fr'" >/dev/null
+B="$TMP/b"; curl -s -o /dev/null -b "$B" -c "$B" "$BASE/login" -d email=bob@exemple.fr -d password=une-phrase-de-passe-solide
+check "réglage du micro-quiz" 'a "$BASE/m/notifications/quiz-settings" -d day=2 -d hour=9 | grep -q "Micro-quiz chaque mercredi à 9 h."'
+n=$(count); a -o /dev/null -X POST "$BASE/m/notifications/quiz-now"
+check "question publiée dans le canal (Teams : un bouton par choix)" 'wait_more $n && body | grep -q "Micro-quiz de la semaine" && [ "$(body | grep -o "Action.OpenUrl" | wc -l)" = 4 ]'
+LINK=$(body | python3 -c "import json,sys; print(json.loads(sys.stdin.read())['attachments'][0]['content']['actions'][1]['url'])")
+QPATH="/${LINK#*://*/}"
+check "lien vers Vigie, choix présélectionné" '[[ "$QPATH" == /m/notifications/quiz/*"?c=1" ]]'
+page=$(curl -s -b "$B" "$BASE$QPATH")
+check "page de réponse pour un collaborateur, sans enregistrer au simple clic" 'grep -q "Valider ma réponse" <<<"$page" && grep -q "value=\"1\" required checked" <<<"$page" && curl -s -b "$B" "$BASE$QPATH" | grep -q "Valider ma réponse"'
+check "pas d'entrée de menu pour un collaborateur" '! curl -s -b "$B" "$BASE/" | grep -q "href=\"/m/notifications/\""'
+check "entrée de menu pour l'administrateur" 'a "$BASE/" | grep -q "href=\"/m/notifications/\""'
+QURL="$BASE${QPATH%%\?*}"
+check "réponse enregistrée, correction et statistiques" 'curl -s -b "$B" "$QURL" -d c=1 | grep -q "1 personne(s) ont répondu"'
+check "une seule réponse par personne" 'curl -s -b "$B" "$QURL" -d c=0 | grep -q "1 personne(s) ont répondu"'
+check "choix invalide refusé" '[ "$(code -b "$A" "$QURL" -d c=9)" = 400 ]'
+check "suivi anonyme pour l'administrateur" 'p=$(a "$BASE/m/notifications/"); grep -q "Dernières questions" <<<"$p" && ! grep -q "bob" <<<"$p"'
+check "question inconnue" '[ "$(code -b "$B" "$BASE/m/notifications/quiz/inconnue")" = 404 ]'
+check "accès réservé aux personnes connectées" '[ "$(code "$QURL")" = 303 ]'
+
 echo "Panne et droits"
 a -o /dev/null "$BASE/m/notifications/" -d kind=slack --data-urlencode "url=http://127.0.0.1:9151/fail" -d events=report.suspicious
 curl -s -o /dev/null -H 'Content-Type: application/json' -d '{"source":"gmail","subject":"Autre"}' "$BASE/addin/report/$KEY"
 sleep 3
 check "canal injoignable : Vigie retentera la livraison" '[ "$(sql "SELECT count(*) FROM webhook_deliveries WHERE extension='"'"'notifications'"'"' AND delivered_at IS NULL AND attempts >= 1")" -ge 1 ]'
-HASH=$(sql "SELECT password_hash FROM users WHERE email='admin@exemple.fr'")
-sql "UPDATE users SET password_hash='$HASH', role='learner', is_active=TRUE, totp_enabled=FALSE WHERE email='bob@exemple.fr'" >/dev/null
-B="$TMP/b"; curl -s -o /dev/null -b "$B" -c "$B" "$BASE/login" -d email=bob@exemple.fr -d password=une-phrase-de-passe-solide
 check "réservé aux administrateurs" '[ "$(code -b "$B" "$BASE/m/notifications/")" = 403 ]'
 a -o /dev/null -X POST "$BASE/m/notifications/delete"
 

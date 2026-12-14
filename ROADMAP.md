@@ -37,7 +37,7 @@ Le cœur reste un binaire unique avec PostgreSQL. Les fonctions optionnelles s'y
 - [x] **API REST** avec jetons par espace, **événements**, **webhooks** signés (et Splunk HEC), export **syslog** vers un SIEM.
 - [x] **Bouton « Signaler »** pour Outlook et Gmail (simulations reconnues, vrais messages suspects transmis à l'équipe de sécurité) et **délai moyen de signalement**.
 - [x] **Notifications Teams et Slack** (module satellite) : signalements, simulations, formation, campagnes.
-- [ ] Micro-quiz interactifs dans Teams ou Slack (application de bot).
+- [x] **Micro-quiz** hebdomadaire dans Teams ou Slack, réponses anonymes dans Vigie (sans application de bot à installer).
 - [x] **SSO SAML 2.0** : satellite fournisseur de service (signxml) et pont de connexion signé du cœur.
 - [x] Groupes SCIM, avec rôle et service associés par l'administrateur.
 - [x] Synchronisation LDAP planifiée (satellite, pont LDAP → SCIM).

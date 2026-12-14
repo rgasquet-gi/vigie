@@ -153,7 +153,7 @@ impl CurrentUser {
             dashboard: tenant.has_module("tableau_de_bord"),
             extensions: crate::extensions::registry()
                 .iter()
-                .filter(|e| tenant.has_module(&e.module) && e.allows(&self.role))
+                .filter(|e| tenant.has_module(&e.module) && e.shows_menu(&self.role))
                 .filter_map(|e| {
                     e.menu.as_ref().map(|label| crate::views::NavLink {
                         href: format!("/m/{}/", e.slug),

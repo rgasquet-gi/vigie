@@ -167,7 +167,7 @@ jobs:
           NOTIFY_ALLOWED_HOSTS=127.0.0.1 NOTIFY_ALLOW_HTTP=true PORT=9500 DATA_DIR=ndata \
             VIGIE_EXTENSION_SECRET=$EXTENSION_SECRET_NOTIFICATIONS python3 satellites/notifications/app.py > notif.log 2>&1 &
           pkill -f target/debug/vigie; sleep 1
-          JOBS_INTERVAL_SECONDS=1 EXTENSIONS='[{"slug":"notifications","name":"Notifications","url":"http://127.0.0.1:9500","menu":"Notifications","roles":["admin"]}]' \
+          JOBS_INTERVAL_SECONDS=1 EXTENSIONS='[{"slug":"notifications","name":"Notifications","url":"http://127.0.0.1:9500","menu":"Notifications","menu_roles":["admin"]}]' \
             ./target/debug/vigie >> vigie.log 2>&1 &
           for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
           BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" SINK=nsink scripts/notifications-test.sh
