@@ -27,6 +27,7 @@ static DURATION_BUCKETS: [AtomicU64; 10] = [const { AtomicU64::new(0) }; 10];
 static DURATION_COUNT: AtomicU64 = AtomicU64::new(0);
 static DURATION_SUM_MICROS: AtomicU64 = AtomicU64::new(0);
 static JOB_RUNS: AtomicU64 = AtomicU64::new(0);
+static MAIL_QUEUED: AtomicU64 = AtomicU64::new(0);
 static JOB_FAILURES: AtomicU64 = AtomicU64::new(0);
 static JOB_LAST_SUCCESS: AtomicU64 = AtomicU64::new(0);
 
@@ -48,6 +49,11 @@ pub async fn track(req: Request, next: Next) -> Response {
 }
 
 /// Résultat d'un tour des tâches de fond.
+/// Un e-mail a échoué au premier envoi et rejoint la file d'envoi.
+pub fn mail_queued() {
+    MAIL_QUEUED.fetch_add(1, Ordering::Relaxed);
+}
+
 pub fn job_run(ok: bool) {
     JOB_RUNS.fetch_add(1, Ordering::Relaxed);
     if ok {
@@ -122,6 +128,13 @@ pub async fn render(state: &AppState) -> anyhow::Result<String> {
             "vigie_http_request_duration_seconds{suffix} {v}\n"
         ));
     }
+    metric(
+        &mut out,
+        "vigie_mail_queued_total",
+        "counter",
+        "E-mails placés dans la file d'envoi après un premier échec.",
+        &[(String::new(), MAIL_QUEUED.load(Ordering::Relaxed) as f64)],
+    );
     metric(
         &mut out,
         "vigie_jobs_runs_total",

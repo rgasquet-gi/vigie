@@ -23,5 +23,10 @@
   {% else %}
   <p class="small muted">{{ crate::i18n::t1("mailset.platform", "mode", instance_mode) }}</p>
   {% endif %}
+  <section class="panel" aria-labelledby="h-queue">
+    <h2 id="h-queue">{{ crate::i18n::t("mailset.queue") }}</h2>
+    <p class="small muted">{{ crate::i18n::t("mailset.queue_help") }}</p>
+    <p>{{ crate::i18n::t2("mailset.queue_counts", "queued", queued, "abandoned", abandoned)|safe }}</p>
+  </section>
 </div>
 {% endblock %}

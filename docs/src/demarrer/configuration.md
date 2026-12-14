@@ -31,7 +31,8 @@ Vigie se configure par variables d'environnement. Sous Docker, elles sont dans l
 | `ALLOW_EXTERNAL_LOGOS` | `false` | Autorise des logos hébergés sur d'autres sites (ajoute `https:` à la directive CSP `img-src`) | `config.allowExternalLogos` |
 | `REMINDER_AFTER_HOURS`, `REMINDER_EVERY_HOURS` | `48`, `72` | Relances des modules assignés (voir [Parcours](../utiliser/parcours.md#relances)) | `config.reminders.afterHours`, `config.reminders.everyHours` |
 | `DEFAULT_TIMEZONE` | `Europe/Paris` | Fuseau des dates de planification des campagnes | `config.timezone` |
-| `JOBS_INTERVAL_SECONDS` | `60` | Fréquence de la tâche de fond (campagnes planifiées, envois étalés, relances) | |
+| `JOBS_INTERVAL_SECONDS` | `60` | Fréquence de la tâche de fond (campagnes planifiées, envois étalés, relances, file d'envoi) | |
+| `MAIL_RETRY_BASE_SECONDS` | `60` | Unité des délais de la file d'envoi : nouvelles tentatives après 1, 5, 30, 120 et 720 unités | |
 | `SYSLOG_TARGET` | vide | Export syslog du journal d'audit : `udp://hôte:514` ou `tcp://hôte:601` | `config.syslogTarget` |
 | `EXTENSIONS` | vide | Modules satellites déclarés, en JSON (voir [Modules satellites](../utiliser/satellites.md)) | `extensions` |
 | `EXTENSION_SECRET_<SLUG>` | | Secret partagé avec chaque satellite (32 caractères au moins) | généré par le chart |

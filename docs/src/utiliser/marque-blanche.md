@@ -38,4 +38,10 @@ Par défaut, les e-mails de Vigie (invitations, rappels, simulations, alertes) p
 - Un relais sur une adresse privée est refusé, sauf si l'opérateur l'autorise (`SMTP_ALLOW_PRIVATE_NETWORKS=true`) ; le contrôle est refait à chaque envoi.
 - « Envoyer un e-mail de test » vérifie la configuration ; « Supprimer votre relais » revient à celui de la plateforme.
 
+### File d'envoi
+
+Un e-mail dont le premier envoi échoue (relais injoignable, refus temporaire) entre dans une **file d'envoi** : il est retenté après 1 min, 5 min, 30 min, 2 h puis 12 h. Après six échecs, il est abandonné, son corps effacé, et l'abandon est journalisé (`mail.abandoned`). La page **Messagerie** affiche les messages en attente et abandonnés ; la métrique `vigie_mail_queued_total` compte les entrées dans la file.
+
+Le corps des messages en attente, qui contient des liens personnels, est chiffré au repos quand `SECRETS_KEY` est défini. L'effacement d'un compte supprime aussi ses messages en attente. Les simulations ont leurs propres tentatives (cinq, à chaque passage de la tâche de fond).
+
 Si le relais est indisponible pendant une campagne, l'envoi ne s'arrête pas : chaque destinataire est retenté à chaque tour des tâches de fond, cinq fois au plus, et l'erreur est conservée.

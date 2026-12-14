@@ -16,6 +16,7 @@ use lettre::{
 
 use crate::{config::Config, error::AppResult, AppError};
 
+#[derive(Clone, Copy)]
 pub struct OutgoingEmail<'a> {
     pub to: &'a str,
     pub to_name: &'a str,
@@ -322,9 +323,165 @@ fn reqwest_url(url: &str) -> Result<openidconnect::url::Url, String> {
     openidconnect::url::Url::parse(url).map_err(|_| "Adresse du relais invalide.".to_string())
 }
 
+/// Délais entre deux tentatives, en multiples de `MAIL_RETRY_BASE_SECONDS`.
+const RETRY_STEPS: [i64; 5] = [1, 5, 30, 120, 720];
+
 /// Envoie un e-mail au nom d'un espace : par son relais s'il en a un,
-/// sinon par celui de l'instance.
+/// sinon par celui de l'instance. Un premier échec place le message dans la
+/// file d'envoi, retentée par les tâches de fond (sauf les simulations, qui
+/// ont leurs propres tentatives) ; l'erreur est tout de même renvoyée.
 pub async fn send_for(
+    state: &crate::state::AppState,
+    tenant_id: uuid::Uuid,
+    mail: OutgoingEmail<'_>,
+) -> AppResult<()> {
+    let result = deliver(state, tenant_id, mail).await;
+    if let Err(e) = &result {
+        if mail.simulation.is_none() {
+            if let Err(q) = enqueue(state, tenant_id, mail, &format!("{e:?}")).await {
+                tracing::error!(error = ?q, "file d'envoi : message perdu");
+            }
+        }
+    }
+    result
+}
+
+async fn enqueue(
+    state: &crate::state::AppState,
+    tenant_id: uuid::Uuid,
+    mail: OutgoingEmail<'_>,
+    error: &str,
+) -> AppResult<()> {
+    let delay = state.config.mail_retry_base_seconds * RETRY_STEPS[0];
+    let html = crate::crypto::seal("mail_outbox.html", mail.html);
+    let error: String = error.chars().take(300).collect();
+    state
+        .pool
+        .get()
+        .await?
+        .execute(
+            "INSERT INTO mail_outbox (tenant_id, to_address, to_name, from_name, subject, html, \
+             next_attempt_at, last_error) \
+             VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(secs => $7), $8)",
+            &[
+                &tenant_id,
+                &mail.to,
+                &mail.to_name,
+                &mail.from_name,
+                &mail.subject,
+                &html,
+                &(delay as f64),
+                &error,
+            ],
+        )
+        .await?;
+    crate::metrics::mail_queued();
+    tracing::warn!(
+        to = mail.to,
+        "envoi échoué : message placé dans la file d'envoi"
+    );
+    Ok(())
+}
+
+/// Tâche de fond : retente les messages dus de la file d'envoi. Après six
+/// échecs, le message est abandonné (son corps effacé) et l'échec journalisé.
+pub async fn deliver_queued(state: &crate::state::AppState) -> anyhow::Result<()> {
+    let client = state.pool.get().await?;
+    // Les messages abandonnés ne gardent que leurs métadonnées, 30 jours.
+    client
+        .execute(
+            "DELETE FROM mail_outbox WHERE status = 'abandoned' AND created_at < now() - interval '30 days'",
+            &[],
+        )
+        .await?;
+    let rows = client
+        .query(
+            "SELECT id, tenant_id, to_address, to_name, from_name, subject, html, attempts \
+             FROM mail_outbox WHERE status = 'pending' AND next_attempt_at <= now() \
+             ORDER BY next_attempt_at LIMIT 50",
+            &[],
+        )
+        .await?;
+    for r in rows {
+        let id: uuid::Uuid = r.get("id");
+        let tenant_id: uuid::Uuid = r.get("tenant_id");
+        let attempts: i32 = r.get("attempts");
+        let html = crate::crypto::open("mail_outbox.html", r.get("html"))?;
+        let (to, to_name, from_name, subject): (String, String, String, String) = (
+            r.get("to_address"),
+            r.get("to_name"),
+            r.get("from_name"),
+            r.get("subject"),
+        );
+        let mail = OutgoingEmail {
+            to: &to,
+            to_name: &to_name,
+            from_name: &from_name,
+            subject: &subject,
+            html: &html,
+            simulation: None,
+        };
+        match deliver(state, tenant_id, mail).await {
+            Ok(()) => {
+                client
+                    .execute("DELETE FROM mail_outbox WHERE id = $1", &[&id])
+                    .await?;
+                tracing::info!(to = %to, attempts = attempts + 1, "file d'envoi : message remis");
+            }
+            Err(e) => {
+                let error: String = format!("{e:?}").chars().take(300).collect();
+                if let Some(step) = RETRY_STEPS.get(attempts as usize) {
+                    let delay = (state.config.mail_retry_base_seconds * step) as f64;
+                    client
+                        .execute(
+                            "UPDATE mail_outbox SET attempts = attempts + 1, last_error = $2, \
+                             next_attempt_at = now() + make_interval(secs => $3) WHERE id = $1",
+                            &[&id, &error, &delay],
+                        )
+                        .await?;
+                } else {
+                    client
+                        .execute(
+                            "UPDATE mail_outbox SET attempts = attempts + 1, last_error = $2, \
+                             status = 'abandoned', html = '' WHERE id = $1",
+                            &[&id, &error],
+                        )
+                        .await?;
+                    crate::db::audit(
+                        &state.pool,
+                        tenant_id,
+                        None,
+                        "mail.abandoned",
+                        serde_json::json!({ "to": to, "subject": subject, "error": error }),
+                    )
+                    .await;
+                    tracing::error!(to = %to, "file d'envoi : message abandonné après six tentatives");
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Messages en attente et abandonnés d'un espace (page Messagerie).
+pub async fn queue_counts(
+    state: &crate::state::AppState,
+    tenant_id: uuid::Uuid,
+) -> AppResult<(i64, i64)> {
+    let r = state
+        .pool
+        .get()
+        .await?
+        .query_one(
+            "SELECT count(*) FILTER (WHERE status = 'pending'), count(*) FILTER (WHERE status = 'abandoned') \
+             FROM mail_outbox WHERE tenant_id = $1",
+            &[&tenant_id],
+        )
+        .await?;
+    Ok((r.get(0), r.get(1)))
+}
+
+async fn deliver(
     state: &crate::state::AppState,
     tenant_id: uuid::Uuid,
     mail: OutgoingEmail<'_>,

@@ -38,6 +38,8 @@ struct MailTpl {
     from_address: String,
     has_relay: bool,
     instance_mode: &'static str,
+    queued: i64,
+    abandoned: i64,
     message: Option<String>,
     error: Option<String>,
 }
@@ -58,7 +60,10 @@ async fn mail_tpl(
             &[&tenant.id],
         )
         .await?;
+    let (queued, abandoned) = crate::mailer::queue_counts(state, tenant.id).await?;
     Ok(MailTpl {
+        queued,
+        abandoned,
         brand: tenant.brand(),
         user: Some(user.view(tenant)),
         has_relay: row.is_some(),
