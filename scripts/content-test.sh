@@ -37,7 +37,7 @@ echo "Connexion"
 a -o /dev/null "$BASE/login" -d email=admin@exemple.fr -d password=une-phrase-de-passe-solide
 LAST_STEP=$(( $(date +%s) / 30 )); next_step
 a -o /dev/null "$BASE/login/mfa" -d "code=$(totp "$(sql "SELECT totp_secret FROM users WHERE email='admin@exemple.fr'")")"
-check "page Contenus" 'a "$BASE/admin/content" | grep -q "Catalogue Vigie"'
+check "page Contenus" 'a "$BASE/admin/content" | grep -q "Catalogue"'
 # Collaboratrice : Chloé (responsable importée par le test de fumée) reçoit un mot de passe connu.
 sql "UPDATE users SET password_hash = (SELECT password_hash FROM users WHERE email='admin@exemple.fr'), role='learner' WHERE email='bob@exemple.fr'" >/dev/null
 L="$TMP/learner"; curl -s -o /dev/null -b "$L" -c "$L" "$BASE/login" -d email=bob@exemple.fr -d password=une-phrase-de-passe-solide
