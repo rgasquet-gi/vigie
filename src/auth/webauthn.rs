@@ -261,7 +261,7 @@ mod tests {
     const ORIGIN: &str = "https://vigie.exemple.fr";
 
     fn cose_es256(key: &SigningKey) -> Vec<u8> {
-        let point = key.verifying_key().to_encoded_point(false);
+        let point = key.verifying_key().to_sec1_point(false);
         let m = Cbor::Map(vec![
             (Cbor::from(1), Cbor::from(2)),
             (Cbor::from(3), Cbor::from(ALG_ES256)),
@@ -295,7 +295,7 @@ mod tests {
 
     #[test]
     fn registration_and_assertion() {
-        let key = SigningKey::random(&mut rand::rngs::OsRng);
+        let key = SigningKey::from_slice(&[0x42; 32]).unwrap();
         let cose = cose_es256(&key);
         let challenge = [7u8; 32];
         let ad = auth_data(FLAG_UP | FLAG_UV | FLAG_AT, 0, Some((b"cle-1", &cose)));
