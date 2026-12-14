@@ -61,6 +61,8 @@ config:
   logLevel: "vigie=info,tower_http=info"
   # "text" ou "json" (une ligne JSON par événement, pour Loki, Elastic…).
   logFormat: text
+  # Traces OpenTelemetry (OTLP/HTTP), par exemple http://otel-collector.observabilite:4318.
+  otelEndpoint: ""
   # Derrière un Ingress ou une Route, l'adresse du client est lue dans
   # X-Forwarded-For (limitation des tentatives de connexion par adresse).
   trustProxyHeaders: true

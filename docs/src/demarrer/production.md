@@ -95,6 +95,7 @@ docker buildx imagetools inspect ghcr.io/rgasquet-gi/vigie:0.1.0 --format '{{ js
 
 - Santé : `GET /health` renvoie `ok` (utilisé par les sondes du chart).
 - Journaux : sortie standard, filtrables avec `RUST_LOG` ; `LOG_FORMAT=json` produit une ligne JSON par événement (Loki, Elastic, Datadog).
+- Traces OpenTelemetry : avec `OTEL_EXPORTER_OTLP_ENDPOINT`, chaque requête devient une trace (méthode, chemin, statut, durée) envoyée au collecteur (Tempo, Jaeger, Datadog, Elastic…). Chart : `config.otelEndpoint`.
 - Métriques Prometheus : avec `METRICS_ADDR=0.0.0.0:9090`, `GET /metrics` sur ce port seulement, jamais sur celui de l'application (et `METRICS_TOKEN` pour exiger `Authorization: Bearer`). Chart : `metrics.enabled=true`, et `metrics.serviceMonitor.enabled=true` avec Prometheus Operator.
 
 | Métrique | Sens |

@@ -17,6 +17,7 @@ Vigie se configure par variables d'environnement. Sous Docker, elles sont dans l
 | `SESSION_TTL_HOURS` | `12` | Durée de vie d'une session | `config.sessionTtlHours` |
 | `METRICS_ADDR` | vide | Adresse du serveur des métriques Prometheus (`0.0.0.0:9090`) ; vide : désactivé | `metrics.enabled`, `metrics.port` |
 | `METRICS_TOKEN` | vide | Jeton exigé pour lire les métriques | `metrics.tokenSecret` |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | vide | Collecteur OpenTelemetry (OTLP/HTTP, `http://collecteur:4318`) ; vide : pas de traces. Les autres variables `OTEL_*` standard s'appliquent | `config.otelEndpoint` |
 | `LOG_FORMAT` | `text` | `json` : une ligne JSON par événement | `config.logFormat` |
 | `SECRETS_KEY` | vide | Clé de chiffrement des secrets en base (32 octets en base64 : `openssl rand -base64 32`). Vide : secrets en clair | générée et conservée par le chart, ou `config.secretsKey.existingSecret` |
 | `SMTP_ALLOW_PRIVATE_NETWORKS` | `false` | Autorise un espace à utiliser un relais SMTP sur une adresse privée | `extraEnv` |
