@@ -126,7 +126,7 @@ async fn index_tpl(
     for r in &courses {
         let row = CourseRow {
             id: r.get::<_, Uuid>("id").to_string(),
-            title: r.get("title"),
+            title: crate::i18n::content(r.get("title")),
             questions: r.get("questions"),
             published: r.get("published"),
             hidden: r.get("hidden"),
@@ -149,7 +149,7 @@ async fn index_tpl(
     for r in &templates {
         let row = TemplateRow {
             id: r.get::<_, Uuid>("id").to_string(),
-            name: r.get("name"),
+            name: crate::i18n::content(r.get("name")),
             difficulty: r.get("difficulty"),
             shared: r.get("shared"),
         };

@@ -67,7 +67,7 @@ pub async fn cards(
             let best: Option<i32> = r.get("best_score");
             ExerciseCard {
                 id: r.get::<_, Uuid>("id").to_string(),
-                title: r.get("title"),
+                title: crate::i18n::content(r.get("title")),
                 kind_label: kind_label(&r.get::<_, String>("kind")),
                 status: match best {
                     Some(100) => crate::i18n::t("ex.status_perfect").into(),
@@ -180,11 +180,11 @@ async fn load(
         .ok_or(AppError::NotFound)?;
     Ok(Exercise {
         course_id: course,
-        course_title: row.get("course_title"),
+        course_title: crate::i18n::content(row.get("course_title")),
         kind: row.get("kind"),
-        title: row.get("title"),
-        intro: row.get("intro"),
-        data: row.get("data"),
+        title: crate::i18n::content(row.get("title")),
+        intro: crate::i18n::content(row.get("intro")),
+        data: crate::i18n::content_json(row.get("data")),
     })
 }
 

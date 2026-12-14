@@ -91,8 +91,8 @@ async fn list(
         let category: String = r.get("category");
         let card = ResourceCard {
             id: r.get::<_, Uuid>("id").to_string(),
-            title: r.get("title"),
-            summary: r.get("summary"),
+            title: crate::i18n::content(r.get("title")),
+            summary: crate::i18n::content(r.get("summary")),
             external_url: r.get("external_url"),
         };
         match groups.last_mut() {
@@ -129,9 +129,9 @@ async fn resource(
         brand: tenant.brand(),
         user: Some(user.view(&tenant)),
         category: r.get("category"),
-        title: r.get("title"),
-        summary: r.get("summary"),
-        body_html: r.get("body_html"),
+        title: crate::i18n::content(r.get("title")),
+        summary: crate::i18n::content(r.get("summary")),
+        body_html: crate::i18n::content(r.get("body_html")),
         external_url: r.get("external_url"),
     })
 }

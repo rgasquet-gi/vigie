@@ -202,7 +202,7 @@ async fn list(
                 name: r.get("name"),
                 status_label: status_label(&status),
                 status_class: status_class(&status),
-                template_name: r.get("template_name"),
+                template_name: crate::i18n::content(r.get("template_name")),
                 targets: r.get("targets"),
                 sent,
                 click_pct: pct(r.get("clicked"), sent),
@@ -234,8 +234,8 @@ async fn new_tpl(
         .iter()
         .map(|r| TemplateOption {
             id: r.get::<_, Uuid>("id").to_string(),
-            name: r.get("name"),
-            subject: r.get("subject"),
+            name: crate::i18n::content(r.get("name")),
+            subject: crate::i18n::content(r.get("subject")),
             difficulty: r.get("difficulty"),
         })
         .collect();
@@ -389,7 +389,7 @@ async fn detail(
         })
         .collect();
     let status: String = c.get("status");
-    let body: String = c.get("body_html");
+    let body = crate::i18n::content(c.get("body_html"));
     Ok(DetailTpl {
         brand: tenant.brand(),
         user: Some(user.view(&tenant)),
@@ -398,9 +398,9 @@ async fn detail(
         status_label: status_label(&status),
         status_class: status_class(&status),
         status,
-        template_name: c.get("template_name"),
-        subject: c.get("subject"),
-        sender_name: c.get("sender_name"),
+        template_name: crate::i18n::content(c.get("template_name")),
+        subject: crate::i18n::content(c.get("subject")),
+        sender_name: crate::i18n::content(c.get("sender_name")),
         preview_html: render_body(&body, &user.name, "#"),
         sent: targets.iter().filter(|t| t.sent).count(),
         opened: targets.iter().filter(|t| t.opened).count(),
@@ -688,7 +688,7 @@ pub async fn send_due(state: &AppState, campaign: Option<Uuid>) -> AppResult<u32
     let client = state.pool.get().await?;
     let rows = client
         .query(
-            "SELECT pt.id, pt.token, u.email, u.name, c.tenant_id, \
+            "SELECT pt.id, pt.token, u.email, u.name, u.locale, te.locale AS tenant_locale, c.tenant_id, \
                     tpl.subject, tpl.sender_name, tpl.body_html \
              FROM phishing_targets pt \
              JOIN phishing_campaigns c ON c.id = pt.campaign_id AND c.status = 'running' \
@@ -719,9 +719,15 @@ pub async fn send_due(state: &AppState, campaign: Option<Uuid>) -> AppResult<u32
         let token: String = t.get("token");
         let email: String = t.get("email");
         let name: String = t.get("name");
-        let body: String = t.get("body_html");
-        let subject: String = t.get("subject");
-        let sender_name: String = t.get("sender_name");
+        // Modèle du catalogue : dans la langue de la personne visée.
+        let lang = crate::i18n::mail_lang(t.get("locale"), t.get("tenant_locale"));
+        let (body, subject, sender_name) = crate::i18n::with(lang, || {
+            (
+                crate::i18n::content(t.get("body_html")),
+                crate::i18n::content(t.get("subject")),
+                crate::i18n::content(t.get("sender_name")),
+            )
+        });
         let html = format!(
             "{}<img src=\"{base}/t/o/{token}.gif\" width=\"1\" height=\"1\" alt=\"\">",
             render_body(&body, &name, &format!("{base}/t/c/{token}"))
