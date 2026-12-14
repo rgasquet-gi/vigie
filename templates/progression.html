@@ -1,45 +1,45 @@
 {% extends "base.html" %}
-{% block title %}Ma progression{% endblock %}
+{% block title %}{{ crate::i18n::t("prog.title") }}{% endblock %}
 {% block nav_progression %}aria-current="page"{% endblock %}
 {% block content %}
 <div class="page">
-  <h1>Ma progression</h1>
+  <h1>{{ crate::i18n::t("prog.title") }}</h1>
 
   <div class="row stretch">
     <section class="panel accent grow-1 level-card" aria-labelledby="h-level">
-      <h2 id="h-level" class="eyebrow">Votre grade</h2>
+      <h2 id="h-level" class="eyebrow">{{ crate::i18n::t("prog.rank") }}</h2>
       <p class="level-name">{{ level.name }}</p>
-      <p><span class="big-number">{{ points }}</span> points</p>
+      <p><span class="big-number">{{ points }}</span> {{ crate::i18n::t("home.points") }}</p>
       {% if let Some(next) = level.next_name %}
-      <progress value="{{ level.percent }}" max="100" aria-label="Progression vers le grade suivant">{{ level.percent }} %</progress>
-      <p class="small muted">Encore {{ level.to_next }} points pour devenir {{ next }}.</p>
+      <progress value="{{ level.percent }}" max="100" aria-label="{{ crate::i18n::t("prog.to_next_label") }}">{{ level.percent }} %</progress>
+      <p class="small muted">{{ crate::i18n::t2("prog.to_next", "points", level.to_next, "rank", next) }}</p>
       {% else %}
-      <p class="small">Vous avez atteint le plus haut grade. L'équipage compte sur vous !</p>
+      <p class="small">{{ crate::i18n::t("prog.top") }}</p>
       {% endif %}
     </section>
 
     <section class="panel grow-2" aria-labelledby="h-how">
-      <h2 id="h-how" class="eyebrow">Comment gagner des points</h2>
+      <h2 id="h-how" class="eyebrow">{{ crate::i18n::t("prog.how") }}</h2>
       <ul class="earn">
-        <li><strong>+100</strong> Valider un module (80 % au quiz)</li>
-        <li><strong>+50</strong> Réussir un quiz sans faute</li>
-        <li><strong>+30</strong> Réussir parfaitement un exercice</li>
-        <li><strong>+150</strong> Signaler une simulation de phishing</li>
-        <li><strong>+25</strong> Chaque badge obtenu</li>
+        <li><strong>+100</strong> {{ crate::i18n::t("prog.earn_module") }}</li>
+        <li><strong>+50</strong> {{ crate::i18n::t("prog.earn_perfect_quiz") }}</li>
+        <li><strong>+30</strong> {{ crate::i18n::t("prog.earn_exercise") }}</li>
+        <li><strong>+150</strong> {{ crate::i18n::t("prog.earn_report") }}</li>
+        <li><strong>+25</strong> {{ crate::i18n::t("prog.earn_badge") }}</li>
       </ul>
-      <p class="small muted">Cliquer sur une simulation ne fait jamais perdre de points : l'important est d'apprendre.</p>
+      <p class="small muted">{{ crate::i18n::t("prog.no_loss") }}</p>
     </section>
   </div>
 
   <section class="section" aria-labelledby="h-badges">
-    <h2 id="h-badges">Badges ({{ earned }} sur {{ badges.len() }})</h2>
+    <h2 id="h-badges">{{ crate::i18n::t2("prog.badges", "earned", earned, "total", badges.len()) }}</h2>
     <ul class="badges">
       {% for b in badges %}
       <li class="badge-card{% if !b.earned %} locked{% endif %}">
         {% let shape = b.shape %}{% include "partials/badge.html" %}
         <strong>{{ b.name }}</strong>
         <span class="small muted">{{ b.description }}</span>
-        <span class="small">{% if b.earned %}Obtenu{% else %}À débloquer{% endif %}</span>
+        <span class="small">{% if b.earned %}{{ crate::i18n::t("prog.earned") }}{% else %}{{ crate::i18n::t("prog.locked") }}{% endif %}</span>
       </li>
       {% endfor %}
     </ul>
@@ -47,46 +47,46 @@
 
   {% if !external.is_empty() %}
   <section class="panel section" aria-labelledby="h-ext">
-    <h2 id="h-ext">Autres formations suivies</h2>
-    <ul>{% for (title, date, score) in external %}<li><strong>{{ title }}</strong>, le {{ date }}{% if let Some(s) = score %} ({{ s }}){% endif %}</li>{% endfor %}</ul>
+    <h2 id="h-ext">{{ crate::i18n::t("prog.external") }}</h2>
+    <ul>{% for (title, date, score) in external %}<li><strong>{{ title }}</strong>, {{ crate::i18n::t("prog.on") }} {{ date }}{% if let Some(s) = score %} ({{ s }}){% endif %}</li>{% endfor %}</ul>
   </section>
   {% endif %}
 
   <section class="panel section certificate" aria-labelledby="h-cert">
-    <h2 id="h-cert">Certificat</h2>
+    <h2 id="h-cert">{{ crate::i18n::t("prog.certificate") }}</h2>
     {% if certificate_ready %}
-    <p>Vous avez validé les {{ modules_total }} modules : votre certificat de sensibilisation est prêt. Il porte un code que toute personne peut vérifier.</p>
-    <a class="btn" href="/progression/certificate.pdf">Télécharger mon certificat (PDF)</a>
+    <p>{{ crate::i18n::t1("prog.cert_ready", "total", modules_total) }}</p>
+    <a class="btn" href="/progression/certificate.pdf">{{ crate::i18n::t("prog.cert_download") }}</a>
     {% else %}
-    <p class="muted">Validez les {{ modules_total }} modules pour obtenir votre certificat : {{ modules_done }} sur {{ modules_total }} pour l'instant.</p>
+    <p class="muted">{{ crate::i18n::t2("prog.cert_todo", "total", modules_total, "done", modules_done) }}</p>
     {% endif %}
   </section>
 
   <div class="row section">
     <section class="grow-1" aria-labelledby="h-team">
-      <h2 id="h-team">Défi des services</h2>
-      {% if let Some((name, end, days)) = season %}<p class="season"><strong>Saison « {{ name }} »</strong> : jusqu'au {{ end }}, encore {{ days }} jour(s). Seuls les points gagnés pendant la saison comptent.</p>{% endif %}
+      <h2 id="h-team">{{ crate::i18n::t("prog.challenge") }}</h2>
+      {% if let Some((name, end, days)) = season %}<p class="season"><strong>{{ crate::i18n::t1("prog.season", "name", name) }}</strong>{{ crate::i18n::t2("prog.season_end", "end", end, "days", days) }}</p>{% endif %}
       {% if teams.is_empty() %}
-      <div class="panel"><p class="muted">Le classement apparaît dès qu'un service compte au moins 3 participants.</p></div>
+      <div class="panel"><p class="muted">{{ crate::i18n::t("prog.ranking_soon") }}</p></div>
       {% else %}
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th scope="col" class="num">Rang</th><th scope="col">Service</th><th scope="col" class="num">Points par personne</th></tr></thead>
+          <thead><tr><th scope="col" class="num">{{ crate::i18n::t("prog.col_rank") }}</th><th scope="col">{{ crate::i18n::t("prog.col_dept") }}</th><th scope="col" class="num">{{ crate::i18n::t("prog.col_avg") }}</th></tr></thead>
           <tbody>
           {% for t in teams %}
-          <tr{% if t.mine %} class="mine"{% endif %}><td class="num">{{ t.rank }}</td><th scope="row">{{ t.department }}{% if t.mine %} <span class="badge info">votre service</span>{% endif %}</th><td class="num">{{ t.average }}</td></tr>
+          <tr{% if t.mine %} class="mine"{% endif %}><td class="num">{{ t.rank }}</td><th scope="row">{{ t.department }}{% if t.mine %} <span class="badge info">{{ crate::i18n::t("prog.your_dept") }}</span>{% endif %}</th><td class="num">{{ t.average }}</td></tr>
           {% endfor %}
           </tbody>
         </table>
       </div>
       {% endif %}
-      <p class="small muted">Moyenne par personne, sans aucun nom. Les services de moins de 3 personnes ne sont pas classés.</p>
+      <p class="small muted">{{ crate::i18n::t("prog.anonymous") }}</p>
     </section>
 
     <section class="grow-1" aria-labelledby="h-history">
-      <h2 id="h-history">Dernières récompenses</h2>
+      <h2 id="h-history">{{ crate::i18n::t("prog.history") }}</h2>
       {% if history.is_empty() %}
-      <div class="panel"><p class="muted">Aucune récompense pour l'instant. <a href="/training">Commencez un module</a>.</p></div>
+      <div class="panel"><p class="muted">{{ crate::i18n::t("prog.no_reward") }} <a href="/training">{{ crate::i18n::t("prog.start_module") }}</a>.</p></div>
       {% else %}
       <ul class="list">
         {% for h in history %}<li><span class="grow">{{ h.label }}<br><span class="small muted">{{ h.date }}</span></span><strong>+{{ h.points }}</strong></li>{% endfor %}

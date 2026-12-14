@@ -17,7 +17,7 @@ use crate::{config::Config, error::AppResult, state::AppState, views::Brand, App
 /// Colonnes d'un tenant, à utiliser avec l'alias `t`.
 pub const TENANT_COLS: &str = "t.id, t.parent_id, t.slug, t.name, t.logo_url, t.primary_color, \
                                t.accent_color, t.support_email, t.is_reseller, t.allow_self_bootstrap, \
-                               t.licensed_modules, t.disabled_modules";
+                               t.licensed_modules, t.disabled_modules, t.locale";
 
 /// Modules activables : (code, libellé, description, préfixes d'URL).
 pub const MODULES: [(&str, &str, &str, &[&str]); 4] = [
@@ -80,6 +80,8 @@ pub struct Tenant {
     pub licensed_modules: Option<Vec<String>>,
     /// Modules désactivés par l'espace lui-même.
     pub disabled_modules: Vec<String>,
+    /// Langue de l'interface : fr, en, es, de, ou auto (navigateur).
+    pub locale: String,
 }
 
 impl Tenant {
@@ -97,6 +99,7 @@ impl Tenant {
             allow_self_bootstrap: row.get("allow_self_bootstrap"),
             licensed_modules: row.get("licensed_modules"),
             disabled_modules: row.get("disabled_modules"),
+            locale: row.get("locale"),
         }
     }
 
@@ -180,6 +183,7 @@ pub async fn resolve_tenant(
             return Err(AppError::NotFound);
         }
     }
+    crate::i18n::adopt(req.headers(), &tenant.locale);
     req.extensions_mut().insert(tenant);
     Ok(next.run(req).await)
 }

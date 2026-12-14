@@ -125,9 +125,9 @@ pub async fn course_cards(
             let best: Option<i32> = r.get("best_score");
             let done = r.get::<_, Option<bool>>("done").unwrap_or(false);
             let (status_label, status_class) = match (done, best) {
-                (true, Some(s)) => (format!("Validé, {s} %"), "ok"),
-                (false, Some(s)) => (format!("À retenter, {s} %"), "warn"),
-                _ => ("À faire".to_string(), ""),
+                (true, Some(s)) => (crate::i18n::t1("course.status_done", "score", s), "ok"),
+                (false, Some(s)) => (crate::i18n::t1("course.status_retry", "score", s), "warn"),
+                _ => (crate::i18n::t("course.status_todo").to_string(), ""),
             };
             CourseCard {
                 id: r.get::<_, Uuid>("id").to_string(),
@@ -337,7 +337,7 @@ async fn submit_quiz(
         )
         .await;
         rewards.push(Reward {
-            label: "Module validé".into(),
+            label: crate::i18n::t("reward.module_valide").into(),
             points: points::MODULE_VALIDE,
         });
     }
@@ -353,7 +353,7 @@ async fn submit_quiz(
         .await?
     {
         rewards.push(Reward {
-            label: "Quiz sans faute".into(),
+            label: crate::i18n::t("reward.sans_faute").into(),
             points: points::SANS_FAUTE,
         });
     }

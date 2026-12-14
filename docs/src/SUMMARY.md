@@ -21,6 +21,7 @@
 - [Modules](utiliser/modules.md)
 - [Modules satellites](utiliser/satellites.md)
 - [Marque blanche et domaines](utiliser/marque-blanche.md)
+- [Langues](utiliser/langues.md)
 - [Espaces revendeurs](utiliser/revendeurs.md)
 - [Formation et quiz](utiliser/formation.md)
 - [Éditeur de contenus](utiliser/contenus.md)

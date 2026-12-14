@@ -1,14 +1,14 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><title>{{ title }}</title></head>
+<html lang="{{ crate::i18n::current() }}"><head><meta charset="utf-8"><title>{{ title }}</title></head>
 <body style="margin:0;padding:24px;background:#F4F3FA;font-family:Arial,Helvetica,sans-serif;color:#23215C">
 <div style="max-width:520px;margin:0 auto;background:#ffffff;padding:28px">
-<h1 style="font-size:22px;margin:0 0 16px">Bonjour {{ name }},</h1>
+<h1 style="font-size:22px;margin:0 0 16px">{{ crate::i18n::t1("mail.hello", "name", name) }}</h1>
 {% if reminder %}
-<p style="font-size:16px;line-height:1.5">Petit rappel : le module « <strong>{{ title }}</strong> » vous attend, à suivre avant le {{ due }}.</p>
+<p style="font-size:16px;line-height:1.5">{{ crate::i18n::t2("mail.assign.reminder", "title", title|e, "due", due|e)|safe }}</p>
 {% else %}
-<p style="font-size:16px;line-height:1.5">{{ brand.name }} vous propose le module « <strong>{{ title }}</strong> », à suivre avant le {{ due }}. Il dure quelques minutes et se termine par un court quiz.</p>
+<p style="font-size:16px;line-height:1.5">{{ crate::i18n::t3("mail.assign.new", "org", brand.name|e, "title", title|e, "due", due|e)|safe }}</p>
 {% endif %}
-<p style="margin:24px 0"><a href="{{ link }}" style="background:{{ brand.primary_color }};color:#ffffff;padding:12px 20px;text-decoration:none;font-weight:bold;display:inline-block">Suivre le module</a></p>
-{% if let Some(mail) = brand.support_email %}<p style="font-size:14px;color:#4D4B73">Une question : {{ mail }}</p>{% endif %}
+<p style="margin:24px 0"><a href="{{ link }}" style="background:{{ brand.primary_color }};color:#ffffff;padding:12px 20px;text-decoration:none;font-weight:bold;display:inline-block">{{ crate::i18n::t("mail.assign.cta") }}</a></p>
+{% if let Some(mail) = brand.support_email %}<p style="font-size:14px;color:#4D4B73">{{ crate::i18n::t1("mail.question", "mail", mail) }}</p>{% endif %}
 </div>
 </body></html>

@@ -448,7 +448,7 @@ async fn record(
         .await?
     {
         rewards.push(Reward {
-            label: "Exercice réussi".into(),
+            label: crate::i18n::t("reward.exercice").into(),
             points: points::EXERCICE,
         });
     }
@@ -464,7 +464,7 @@ async fn record(
         .await?
     {
         rewards.push(Reward {
-            label: "Exercice parfait".into(),
+            label: crate::i18n::t("reward.exercice_parfait").into(),
             points: points::EXERCICE_PARFAIT,
         });
     }
