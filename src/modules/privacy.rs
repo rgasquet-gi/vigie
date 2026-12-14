@@ -199,8 +199,9 @@ pub async fn erase_user(state: &AppState, tenant_id: Uuid, user_id: Uuid) -> App
     )
     .await?;
     tx.execute(
-        "UPDATE events SET payload = payload - 'email' - 'name' \
-         WHERE tenant_id = $1 AND (payload->>'user_id' = $2 OR payload->>'email' = $3)",
+        "UPDATE events SET payload = payload - 'email' - 'name' - 'reporter' \
+         WHERE tenant_id = $1 AND (payload->>'user_id' = $2 OR payload->>'email' = $3 \
+                                   OR payload->>'reporter' = $3)",
         &[&tenant_id, &uid, &email],
     )
     .await?;

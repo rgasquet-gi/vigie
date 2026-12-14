@@ -158,6 +158,19 @@ jobs:
           BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" scripts/privacy-test.sh
       - name: Métriques Prometheus et journaux JSON
         run: BASE=http://localhost:8080 VIGIE_BIN=./target/debug/vigie scripts/metrics-test.sh
+      - name: Satellite « Notifications Teams et Slack »
+        run: |
+          python3 -m py_compile satellites/notifications/app.py
+          export EXTENSION_SECRET_NOTIFICATIONS=$(openssl rand -hex 24)
+          mkdir -p nsink ndata
+          python3 scripts/webhook-sink.py nsink 9151 5515 > nsink.log 2>&1 &
+          NOTIFY_ALLOWED_HOSTS=127.0.0.1 NOTIFY_ALLOW_HTTP=true PORT=9500 DATA_DIR=ndata \
+            VIGIE_EXTENSION_SECRET=$EXTENSION_SECRET_NOTIFICATIONS python3 satellites/notifications/app.py > notif.log 2>&1 &
+          pkill -f target/debug/vigie; sleep 1
+          JOBS_INTERVAL_SECONDS=1 EXTENSIONS='[{"slug":"notifications","name":"Notifications","url":"http://127.0.0.1:9500","menu":"Notifications","roles":["admin"]}]' \
+            ./target/debug/vigie >> vigie.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
+          BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" SINK=nsink scripts/notifications-test.sh
       # En dernier : le test redémarre Vigie et laisse les secrets chiffrés.
       - name: Chiffrement des secrets (migration, rotation, mauvaise clé)
         run: BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" VIGIE_BIN=./target/debug/vigie scripts/crypto-test.sh
@@ -365,6 +378,13 @@ jobs:
           curl -sf localhost:9403/health
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:9402/)" = 401
           docker rm -f scorm
+      - name: Image du satellite Notifications
+        run: |
+          docker build -t vigie-notifications:ci satellites/notifications
+          docker run -d --name notif -e VIGIE_EXTENSION_SECRET=$(openssl rand -hex 24) -e DATA_DIR=/tmp -p 9404:8000 vigie-notifications:ci
+          for i in $(seq 1 20); do curl -sf localhost:9404/health && break; sleep 1; done
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:9404/)" = 401
+          docker rm -f notif
       - name: Vulnérabilités de l'image du satellite SMS (Trivy)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:

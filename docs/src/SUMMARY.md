@@ -27,6 +27,7 @@
 - [Simulations par SMS](utiliser/sms.md)
 - [Bouton « Signaler »](utiliser/signaler.md)
 - [Modules SCORM](utiliser/scorm.md)
+- [Notifications Teams et Slack](utiliser/notifications.md)
 - [Boîte à outils](utiliser/boite-a-outils.md)
 - [Tableau de bord RSSI](utiliser/tableau-de-bord.md)
 

@@ -17,7 +17,7 @@ use deadpool_postgres::Pool;
 use uuid::Uuid;
 
 /// Événements publiés : (type, description).
-pub const EVENT_TYPES: [(&str, &str); 9] = [
+pub const EVENT_TYPES: [(&str, &str); 10] = [
     ("user.created", "Compte créé (ajout, import, SSO ou SCIM)"),
     ("user.deactivated", "Compte désactivé"),
     ("course.completed", "Module validé (quiz réussi)"),
@@ -26,6 +26,10 @@ pub const EVENT_TYPES: [(&str, &str); 9] = [
     ("campaign.launched", "Campagne de simulation lancée"),
     ("assignment.created", "Module assigné"),
     ("certificate.issued", "Certificat délivré"),
+    (
+        "report.suspicious",
+        "Message suspect signalé (bouton « Signaler »)",
+    ),
     (
         "user.erased",
         "Compte effacé définitivement (RGPD) : effacez vos copies",
