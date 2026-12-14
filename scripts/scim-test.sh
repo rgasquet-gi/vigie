@@ -103,6 +103,39 @@ check "actions journalisées" '[ "$(sql "SELECT count(*) FROM audit_log WHERE ac
 
 echo "Révocation"
 PREFIX=$(sql "SELECT left(token_hash, 12) FROM scim_tokens WHERE label='Entra'")
+echo "Groupes"
+PATCH='"urn:ietf:params:scim:api:messages:2.0:PatchOp"'
+ALICE=$(sql "SELECT id FROM users WHERE email='alice@exemple.fr'")
+ADMINID=$(sql "SELECT id FROM users WHERE email='admin@exemple.fr'")
+FOREIGN=$(sql "INSERT INTO users (tenant_id, email, name, department) VALUES ('$OTHER', 'etranger@autre.fr', 'Étranger', 'X') RETURNING id" | head -1)
+sql "UPDATE users SET role='learner', department='Finance' WHERE id='$ALICE'" >/dev/null
+check "ressource Group annoncée" '[ "$(scim GET /ResourceTypes)" = 200 ] && grep -q "\"Group\"" "$TMP/body"'
+code=$(scim POST /Groups '{"schemas":["urn:ietf:params:scim:schemas:core:2.0:Group"],"displayName":"SSI","externalId":"g-ssi","members":[{"value":"'"$GID"'"},{"value":"'"$FOREIGN"'"}]}')
+SSI=$(field 'd["id"]')
+check "groupe créé, membre d'un autre espace ignoré" '[ "$code" = 201 ] && [ "$(field "len(d[\"members\"])")" = 1 ]'
+check "nom de groupe en double (409)" '[ "$(scim POST /Groups "{\"displayName\":\"SSI\"}")" = 409 ]'
+check "groupe proposé dans l'administration" 'curl -s -b "$ADMIN" "$BASE/admin/sso" | grep -q "/admin/scim/groups/$SSI"'
+curl -s -o /dev/null -b "$ADMIN" "$BASE/admin/scim/groups/$SSI" -d role=manager --data-urlencode "department=Sécurité"
+check "association appliquée aux membres" '[ "$(sql "SELECT role || '"'"'|'"'"' || department FROM users WHERE id='"'"'$GID'"'"'")" = "manager|Sécurité" ]'
+scim PATCH "/Groups/$SSI" '{"schemas":['"$PATCH"'],"Operations":[{"op":"add","path":"members","value":[{"value":"'"$ALICE"'"}]}]}' >/dev/null
+check "membre ajouté (PATCH) : rôle et service appliqués" '[ "$(sql "SELECT role || '"'"'|'"'"' || department FROM users WHERE id='"'"'$ALICE'"'"'")" = "manager|Sécurité" ]'
+scim PATCH "/Groups/$SSI" '{"schemas":['"$PATCH"'],"Operations":[{"op":"remove","path":"members[value eq \"'"$ALICE"'\"]"}]}' >/dev/null
+check "membre retiré (format Entra ID), sans autre groupe : inchangé" '[ "$(sql "SELECT count(*) FROM scim_group_members WHERE user_id='"'"'$ALICE'"'"'")" = 0 ] && [ "$(sql "SELECT role FROM users WHERE id='"'"'$ALICE'"'"'")" = manager ]'
+code=$(scim POST /Groups '{"displayName":"Administrateurs Vigie","members":[{"value":"'"$GID"'"}]}')
+ADM=$(field 'd["id"]')
+curl -s -o /dev/null -b "$ADMIN" "$BASE/admin/scim/groups/$ADM" -d role=admin
+check "le rôle le plus élevé l'emporte" '[ "$(sql "SELECT role FROM users WHERE id='"'"'$GID'"'"'")" = admin ]'
+check "filtre displayName et exclusion des membres" '[ "$(scim GET "/Groups?filter=displayName%20eq%20%22SSI%22&excludedAttributes=members")" = 200 ] && [ "$(field "d[\"totalResults\"]")" = 1 ] && [ "$(field "\"members\" in d[\"Resources\"][0]")" = False ]'
+check "suppression du groupe : rôle recalculé" '[ "$(scim DELETE "/Groups/$ADM")" = 204 ] && [ "$(sql "SELECT role FROM users WHERE id='"'"'$GID'"'"'")" = manager ]'
+sql "UPDATE users SET role='learner' WHERE id='$GID'" >/dev/null
+code=$(scim POST /Groups '{"displayName":"Tout le monde","members":[{"value":"'"$ADMINID"'"}]}')
+ALL=$(field 'd["id"]')
+curl -s -o /dev/null -b "$ADMIN" "$BASE/admin/scim/groups/$ALL" -d role=learner
+check "dernier administrateur jamais rétrogradé" '[ "$(sql "SELECT role FROM users WHERE id='"'"'$ADMINID'"'"'")" = admin ]'
+check "rôle invalide refusé" '[ "$(curl -s -o /dev/null -w "%{http_code}" -b "$ADMIN" "$BASE/admin/scim/groups/$ALL" -d role=superadmin)" = 400 ]'
+scim DELETE "/Groups/$ALL" >/dev/null; scim DELETE "/Groups/$SSI" >/dev/null
+sql "UPDATE users SET role='learner', department='Finance' WHERE id='$ALICE'" >/dev/null
+
 curl -s -o /dev/null -b "$ADMIN" "$BASE/admin/scim/tokens/revoke" -d "prefix=$PREFIX"
 check "jeton révoqué : 401" '[ "$(scim GET /Users)" = 401 ]'
 sql "DELETE FROM tenants WHERE id='$OTHER'" >/dev/null
