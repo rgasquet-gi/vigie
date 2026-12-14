@@ -80,6 +80,23 @@ Les comptes créés par SCIM se connectent par le SSO. Sans SSO, envoyez-leur un
 
 Recherche prise en charge : `userName eq "…"` et `externalId eq "…"`, avec pagination (`startIndex`, `count`).
 
+### Groupes
+
+Vigie accepte aussi la ressource **Groups** : activez la synchronisation des groupes dans votre annuaire (Entra ID : *Provisioning → Mappings → Provision Microsoft Entra ID Groups*). Les groupes reçus apparaissent dans **Administration → SSO → Groupes synchronisés**, où vous associez à chacun :
+
+- un **rôle** (collaborateur, responsable ou administrateur) ;
+- un **service**.
+
+Les règles s'appliquent à chaque changement de membres ou d'association :
+
+- le rôle le plus élevé parmi les groupes d'une personne l'emporte ;
+- le service est celui du premier groupe, par ordre alphabétique, qui en porte un ;
+- une personne qui n'appartient à aucun groupe associé garde son rôle et son service ;
+- le dernier administrateur actif n'est jamais rétrogradé ;
+- un changement de rôle ferme les sessions ouvertes de la personne.
+
+Opérations prises en charge : liste (filtres `displayName eq` et `externalId eq`, `excludedAttributes=members`), création, lecture, remplacement, PATCH des membres (formats Entra ID et Okta) et suppression.
+
 ## SAML
 
 Vigie ne parle pas encore SAML 2.0. Si votre annuaire n'expose que SAML (ADFS, par exemple), placez un fournisseur intermédiaire comme Keycloak : il accepte votre SAML et présente de l'OpenID Connect à Vigie.

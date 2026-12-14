@@ -17,5 +17,6 @@ pub mod qr;
 pub mod reports;
 pub mod reseller;
 pub mod scim;
+pub mod scim_groups;
 pub mod toolkit;
 pub mod training;

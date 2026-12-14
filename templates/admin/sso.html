@@ -42,7 +42,7 @@
 
   <section class="section" aria-labelledby="h-scim">
     <h2 id="h-scim">Provisionnement automatique (SCIM 2.0)</h2>
-    <p class="lead muted">Votre annuaire crée, met à jour et désactive les comptes de l'espace. Les comptes créés sont des collaborateurs : les rôles se gèrent dans Vigie.</p>
+    <p class="lead muted">Votre annuaire crée, met à jour et désactive les comptes de l'espace, et peut pousser ses groupes : associez-leur un rôle et un service ci-dessous.</p>
     {% if let Some(t) = new_scim_token %}
     <div class="alert warn">
       <p><strong>Nouveau jeton.</strong> Copiez-le maintenant dans votre annuaire : il ne sera plus affiché.</p>
@@ -53,7 +53,7 @@
       <div class="panel grow-1">
         <p>Adresse du service (tenant URL) :</p>
         <p><code class="break">{{ scim_url }}</code></p>
-        <p class="small muted">Authentification : jeton porteur (<em>Bearer</em>). Ressource prise en charge : utilisateurs (pas de groupes). Une suppression désactive le compte.</p>
+        <p class="small muted">Authentification : jeton porteur (<em>Bearer</em>). Ressources prises en charge : utilisateurs et groupes. Une suppression d'utilisateur désactive le compte.</p>
         <form method="post" action="/admin/scim/tokens" class="form">
           <label>Nom du jeton <input name="label" placeholder="Entra ID" maxlength="80"></label>
           <div class="actions"><button class="btn">Créer un jeton</button></div>
@@ -72,6 +72,35 @@
         {% endif %}
       </div>
     </div>
+  </section>
+
+  <section class="section" aria-labelledby="h-groups">
+    <h2 id="h-groups">Groupes synchronisés</h2>
+    <p class="muted">Le rôle le plus élevé parmi les groupes d'une personne l'emporte ; le service est celui du premier groupe qui en porte un. Sans groupe associé, une personne garde son rôle et son service. Le dernier administrateur n'est jamais rétrogradé.</p>
+    {% if scim_groups.is_empty() %}<div class="panel"><p class="muted">Aucun groupe reçu pour l'instant : activez la synchronisation des groupes dans votre annuaire.</p></div>{% else %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th scope="col">Groupe</th><th scope="col" class="num">Membres</th><th scope="col">Association</th></tr></thead>
+        <tbody>
+        {% for g in scim_groups %}
+          <tr><th scope="row">{{ g.name }}</th><td class="num">{{ g.members }}</td>
+            <td><form method="post" action="/admin/scim/groups/{{ g.id }}" class="form inline-form">
+              <label class="skip" for="role-{{ g.id }}">Rôle</label>
+              <select id="role-{{ g.id }}" name="role">
+                <option value=""{% if g.role.is_empty() %} selected{% endif %}>Rôle inchangé</option>
+                <option value="learner"{% if g.role == "learner" %} selected{% endif %}>Collaborateur</option>
+                <option value="manager"{% if g.role == "manager" %} selected{% endif %}>Responsable</option>
+                <option value="admin"{% if g.role == "admin" %} selected{% endif %}>Administrateur</option>
+              </select>
+              <label class="skip" for="dept-{{ g.id }}">Service</label>
+              <input id="dept-{{ g.id }}" name="department" value="{{ g.department }}" placeholder="Service inchangé" maxlength="100">
+              <button class="btn ghost">Appliquer</button>
+            </form></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
   </section>
 </div>
 {% endblock %}

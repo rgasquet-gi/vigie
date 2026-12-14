@@ -29,10 +29,10 @@ use crate::{
 
 const USER_SCHEMA: &str = "urn:ietf:params:scim:schemas:core:2.0:User";
 const ENTERPRISE_SCHEMA: &str = "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User";
-const LIST_SCHEMA: &str = "urn:ietf:params:scim:api:messages:2.0:ListResponse";
+pub(crate) const LIST_SCHEMA: &str = "urn:ietf:params:scim:api:messages:2.0:ListResponse";
 const ERROR_SCHEMA: &str = "urn:ietf:params:scim:api:messages:2.0:Error";
-const PATCH_SCHEMA: &str = "urn:ietf:params:scim:api:messages:2.0:PatchOp";
-const MAX_PAGE: i64 = 200;
+pub(crate) const PATCH_SCHEMA: &str = "urn:ietf:params:scim:api:messages:2.0:PatchOp";
+pub(crate) const MAX_PAGE: i64 = 200;
 const MAX_AUTH_FAILURES_PER_IP: i64 = 30;
 
 pub fn routes() -> Router<AppState> {
@@ -51,11 +51,12 @@ pub fn routes() -> Router<AppState> {
                 .patch(patch_user)
                 .delete(delete_user),
         )
+        .merge(super::scim_groups::routes())
 }
 
 // --- Réponses ---------------------------------------------------------------
 
-fn scim(status: StatusCode, body: Value) -> Response {
+pub(crate) fn scim(status: StatusCode, body: Value) -> Response {
     (
         status,
         [(header::CONTENT_TYPE, "application/scim+json")],
@@ -64,7 +65,7 @@ fn scim(status: StatusCode, body: Value) -> Response {
         .into_response()
 }
 
-fn error(status: StatusCode, scim_type: Option<&str>, detail: &str) -> Response {
+pub(crate) fn error(status: StatusCode, scim_type: Option<&str>, detail: &str) -> Response {
     let mut body = json!({
         "schemas": [ERROR_SCHEMA],
         "status": status.as_u16().to_string(),
@@ -79,7 +80,7 @@ fn error(status: StatusCode, scim_type: Option<&str>, detail: &str) -> Response 
 // --- Authentification ---------------------------------------------------------
 
 /// Contrôle le jeton porteur ; `Err` contient la réponse d'erreur à renvoyer.
-async fn authorize(
+pub(crate) async fn authorize(
     state: &AppState,
     tenant: &Tenant,
     headers: &HeaderMap,
@@ -175,8 +176,15 @@ async fn resource_types(
         StatusCode::OK,
         json!({
             "schemas": [LIST_SCHEMA],
-            "totalResults": 1,
+            "totalResults": 2,
             "Resources": [{
+                "schemas": ["urn:ietf:params:scim:schemas:core:2.0:ResourceType"],
+                "id": "Group",
+                "name": "Group",
+                "endpoint": "/Groups",
+                "schema": super::scim_groups::GROUP_SCHEMA,
+                "meta": { "resourceType": "ResourceType" }
+            }, {
                 "schemas": ["urn:ietf:params:scim:schemas:core:2.0:ResourceType"],
                 "id": "User",
                 "name": "User",
@@ -257,7 +265,7 @@ fn to_resource(r: &tokio_postgres::Row) -> Value {
 }
 
 /// Date au format RFC 3339 (UTC), sans dépendance supplémentaire.
-fn rfc3339(t: std::time::SystemTime) -> String {
+pub(crate) fn rfc3339(t: std::time::SystemTime) -> String {
     let secs = t
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
@@ -457,7 +465,7 @@ fn merge(into: &mut Fields, from: Fields) {
     }
 }
 
-fn parse_json(body: &Bytes) -> Result<Value, Response> {
+pub(crate) fn parse_json(body: &Bytes) -> Result<Value, Response> {
     serde_json::from_slice(body).map_err(|_| {
         error(
             StatusCode::BAD_REQUEST,
