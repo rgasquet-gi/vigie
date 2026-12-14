@@ -82,9 +82,9 @@ fn level(risk: i64) -> &'static str {
 
 fn level_label(risk: i64) -> &'static str {
     match level(risk) {
-        "faible" => "faible",
-        "modere" => "modéré",
-        _ => "élevé",
+        "faible" => crate::i18n::t("risk.low"),
+        "modere" => crate::i18n::t("risk.medium"),
+        _ => crate::i18n::t("risk.high"),
     }
 }
 

@@ -149,6 +149,30 @@ pub fn t3(
     )
 }
 
+/// Texte traduit avec quatre paramètres.
+#[allow(clippy::too_many_arguments)]
+pub fn t4(
+    key: &str,
+    n1: &str,
+    v1: impl std::fmt::Display,
+    n2: &str,
+    v2: impl std::fmt::Display,
+    n3: &str,
+    v3: impl std::fmt::Display,
+    n4: &str,
+    v4: impl std::fmt::Display,
+) -> String {
+    tf(
+        key,
+        &[
+            (n1, &v1.to_string()),
+            (n2, &v2.to_string()),
+            (n3, &v3.to_string()),
+            (n4, &v4.to_string()),
+        ],
+    )
+}
+
 /// Langue d'un e-mail : préférence du compte, sinon réglage de l'espace
 /// (« auto » : langue de la requête en cours, français hors requête).
 pub fn mail_lang(user_locale: Option<String>, tenant_locale: &str) -> &'static str {
@@ -382,6 +406,7 @@ mod tests {
                 "i18n::t1(\"",
                 "i18n::t2(\"",
                 "i18n::t3(\"",
+                "i18n::t4(\"",
             ] {
                 for part in text.split(marker).skip(1) {
                     let key = part.split('"').next().unwrap_or_default();

@@ -1,36 +1,36 @@
 {% extends "base.html" %}
-{% block title %}Affiches QR{% endblock %}
+{% block title %}{{ crate::i18n::t("phish.qr") }}{% endblock %}
 {% block nav_phishing %}aria-current="page"{% endblock %}
 {% block content %}
 <div class="page">
-  <a class="back" href="/phishing">Simulations par e-mail</a>
-  <h1>Affiches QR</h1>
-  <p class="lead muted">Un QR code affiché dans les locaux peut mener vers un faux site : c'est le « quishing ». Imprimez une affiche d'exercice, exposez-la, puis mesurez combien de personnes la scannent. Les scans sont comptés de façon anonyme ; ils mènent à une page pédagogique qui ne collecte rien.</p>
+  <a class="back" href="/phishing">{{ crate::i18n::t("qr.back") }}</a>
+  <h1>{{ crate::i18n::t("phish.qr") }}</h1>
+  <p class="lead muted">{{ crate::i18n::t("qr.admin_intro") }}</p>
   {% if let Some(m) = message %}<div class="alert success" role="status">{{ m }}</div>{% endif %}
   {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
 
   {% if let Some(u) = user %}{% if u.is_admin %}
   <form method="post" action="/phishing/qr" class="panel form">
-    <h2>Nouvelle affiche</h2>
+    <h2>{{ crate::i18n::t("qr.new") }}</h2>
     <div class="row">
-      <label class="grow-2">Nom <span class="hint">Pour vous repérer, invisible sur l'affiche.</span><input name="name" required maxlength="120" placeholder="Hall d'accueil, janvier"></label>
-      <label class="grow-1">Accroche
+      <label class="grow-2">{{ crate::i18n::t("qr.name") }} <span class="hint">{{ crate::i18n::t("qr.name_help") }}</span><input name="name" required maxlength="120" placeholder="{{ crate::i18n::t("qr.name_ph") }}"></label>
+      <label class="grow-1">{{ crate::i18n::t("qr.lure") }}
         <select name="lure">{% for l in lures %}<option value="{{ l.code }}">{{ l.label }}</option>{% endfor %}</select></label>
-      <label class="grow-1">Emplacement <input name="location" maxlength="120" placeholder="Cafétéria"></label>
+      <label class="grow-1">{{ crate::i18n::t("qr.location") }} <input name="location" maxlength="120" placeholder="{{ crate::i18n::t("qr.location_ph") }}"></label>
     </div>
-    <div class="actions"><button class="btn">Créer l'affiche</button></div>
+    <div class="actions"><button class="btn">{{ crate::i18n::t("qr.create") }}</button></div>
   </form>
   {% endif %}{% endif %}
 
   <section class="section" aria-labelledby="h-posters">
-    <h2 id="h-posters">Affiches</h2>
-    {% if posters.is_empty() %}<p class="muted">Aucune affiche pour l'instant.</p>{% else %}
+    <h2 id="h-posters">{{ crate::i18n::t("qr.posters") }}</h2>
+    {% if posters.is_empty() %}<p class="muted">{{ crate::i18n::t("qr.none") }}</p>{% else %}
     <div class="table-wrap"><table class="table">
-      <thead><tr><th scope="col">Affiche</th><th scope="col">Accroche</th><th scope="col">Emplacement</th><th scope="col" class="num">Scans</th><th scope="col">Dernier scan</th><th scope="col"><span class="skip">Actions</span></th></tr></thead>
+      <thead><tr><th scope="col">{{ crate::i18n::t("qr.col_poster") }}</th><th scope="col">{{ crate::i18n::t("qr.lure") }}</th><th scope="col">{{ crate::i18n::t("qr.location") }}</th><th scope="col" class="num">{{ crate::i18n::t("qr.col_scans") }}</th><th scope="col">{{ crate::i18n::t("qr.col_last") }}</th><th scope="col"><span class="skip">{{ crate::i18n::t("common.actions") }}</span></th></tr></thead>
       <tbody>{% for p in posters %}<tr{% if !p.active %} class="inactive"{% endif %}>
         <th scope="row">{{ p.name }}</th><td>{{ p.lure_label }}</td><td>{{ p.location }}</td><td class="num">{{ p.scans }}</td><td>{{ p.last_scan }}</td>
-        <td class="row-actions">{% if let Some(u) = user %}{% if u.is_admin %}<a href="/phishing/qr/{{ p.id }}/poster.pdf">Télécharger (PDF)</a>
-          {% if p.active %}<form method="post" action="/phishing/qr/{{ p.id }}/close"><button class="link">Clôturer</button></form>{% else %}<span class="small muted">clôturée</span>{% endif %}{% endif %}{% endif %}</td>
+        <td class="row-actions">{% if let Some(u) = user %}{% if u.is_admin %}<a href="/phishing/qr/{{ p.id }}/poster.pdf">{{ crate::i18n::t("qr.download") }}</a>
+          {% if p.active %}<form method="post" action="/phishing/qr/{{ p.id }}/close"><button class="link">{{ crate::i18n::t("qr.close") }}</button></form>{% else %}<span class="small muted">{{ crate::i18n::t("qr.closed") }}</span>{% endif %}{% endif %}{% endif %}</td>
       </tr>{% endfor %}</tbody>
     </table></div>
     {% endif %}

@@ -1,32 +1,32 @@
 {% extends "base.html" %}
-{% block title %}Signalements{% endblock %}
+{% block title %}{{ crate::i18n::t("phish.reports") }}{% endblock %}
 {% block nav_phishing %}aria-current="page"{% endblock %}
 {% block content %}
 <div class="page">
-  <p><a href="/phishing">← Simulations</a></p>
+  <p><a href="/phishing">← {{ crate::i18n::t("nav.simulations") }}</a></p>
   <div class="page-head">
     <div>
-      <h1>Signalements</h1>
-      <p class="muted">Messages signalés avec le bouton « Signaler » d'Outlook ou de Gmail. Les simulations reconnues sont comptées dans leur campagne ; les autres arrivent ici, pour l'équipe de sécurité.</p>
+      <h1>{{ crate::i18n::t("phish.reports") }}</h1>
+      <p class="muted">{{ crate::i18n::t("rep.intro") }}</p>
     </div>
-    {% if let Some(d) = report_delay %}<div class="kpi good"><strong>{{ d }}</strong>délai moyen de signalement des simulations</div>{% endif %}
+    {% if let Some(d) = report_delay %}<div class="kpi good"><strong>{{ d }}</strong>{{ crate::i18n::t("rep.delay") }}</div>{% endif %}
   </div>
   {% if let Some(m) = message %}<div class="alert success" role="status">{{ m }}</div>{% endif %}
 
   {% if reports.is_empty() %}
-  <div class="panel"><p><strong>Aucun message suspect signalé.</strong></p><p class="muted">Installez le bouton « Signaler » pour que chacun puisse remonter un message douteux en un clic.</p></div>
+  <div class="panel"><p><strong>{{ crate::i18n::t("rep.none") }}</strong></p><p class="muted">{{ crate::i18n::t("rep.install_tip") }}</p></div>
   {% else %}
   <div class="table-wrap">
     <table class="table">
-      <thead><tr><th scope="col">Reçu le</th><th scope="col">Signalé par</th><th scope="col">Expéditeur</th><th scope="col">Objet</th><th scope="col">Suivi</th></tr></thead>
+      <thead><tr><th scope="col">{{ crate::i18n::t("rep.col_received") }}</th><th scope="col">{{ crate::i18n::t("rep.col_by") }}</th><th scope="col">{{ crate::i18n::t("rep.col_sender") }}</th><th scope="col">{{ crate::i18n::t("rep.col_subject") }}</th><th scope="col">{{ crate::i18n::t("rep.col_follow") }}</th></tr></thead>
       <tbody>
       {% for r in reports %}
         <tr{% if r.handled.is_some() %} class="inactive"{% endif %}>
           <td>{{ r.created }}<br><span class="small muted">{{ r.source }}</span></td>
           <td>{{ r.reporter }}</td>
           <td>{{ r.sender }}</td>
-          <td>{{ r.subject }}{% if !r.headers.is_empty() %}<details><summary class="small">En-têtes</summary><pre class="headers">{{ r.headers }}</pre></details>{% endif %}</td>
-          <td>{% if let Some(h) = r.handled %}Traité le {{ h }}{% else %}<form method="post" action="/phishing/reports/{{ r.id }}/handled"><button class="link">Marquer comme traité</button></form>{% endif %}</td>
+          <td>{{ r.subject }}{% if !r.headers.is_empty() %}<details><summary class="small">{{ crate::i18n::t("rep.headers") }}</summary><pre class="headers">{{ r.headers }}</pre></details>{% endif %}</td>
+          <td>{% if let Some(h) = r.handled %}{{ crate::i18n::t1("rep.handled_on", "date", h) }}{% else %}<form method="post" action="/phishing/reports/{{ r.id }}/handled"><button class="link">{{ crate::i18n::t("rep.mark") }}</button></form>{% endif %}</td>
         </tr>
       {% endfor %}
       </tbody>
@@ -36,23 +36,23 @@
 
   {% if is_admin %}
   <section class="section panel" aria-labelledby="h-install">
-    <h2 id="h-install">Installer le bouton « Signaler »</h2>
+    <h2 id="h-install">{{ crate::i18n::t("rep.install") }}</h2>
     <h3>Outlook (Microsoft 365)</h3>
     <ol>
-      <li><a href="/addin/outlook/manifest.xml">Téléchargez le manifeste</a> de votre espace.</li>
-      <li>Dans le centre d'administration Microsoft 365 : <em>Paramètres → Applications intégrées → Charger des applications personnalisées</em>, choisissez « Complément Office » et déposez le fichier. Affectez-le aux utilisateurs concernés.</li>
-      <li>Le bouton <strong>Signaler</strong> apparaît dans la lecture des messages (Outlook web, Windows, Mac). Le déploiement peut prendre quelques heures.</li>
+      <li>{{ crate::i18n::t("rep.o1")|safe }}</li>
+      <li>{{ crate::i18n::t("rep.o2")|safe }}</li>
+      <li>{{ crate::i18n::t("rep.o3")|safe }}</li>
     </ol>
     <h3>Gmail (Google Workspace)</h3>
     <ol>
-      <li>Créez un projet Apps Script avec les fichiers du dossier <code>addins/gmail</code> du dépôt de Vigie.</li>
-      <li>Dans <em>Paramètres du projet → Propriétés du script</em>, ajoutez <code>VIGIE_URL</code> = <code>{{ base }}</code> et <code>VIGIE_REPORT_KEY</code> = la clé ci-dessous.</li>
-      <li>Déployez-le comme module complémentaire Google Workspace, puis installez-le pour votre domaine depuis la console d'administration.</li>
+      <li>{{ crate::i18n::t("rep.g1")|safe }}</li>
+      <li>{{ crate::i18n::t1("rep.g2", "base", base|e)|safe }}</li>
+      <li>{{ crate::i18n::t("rep.g3") }}</li>
     </ol>
-    <p>Clé de signalement : <code class="secret">{{ key }}</code></p>
+    <p>{{ crate::i18n::t("rep.key") }} <code class="secret">{{ key }}</code></p>
     <form method="post" action="/phishing/reports/key" class="form small">
-      <p class="small muted">Changer la clé désactive les boutons déjà installés jusqu'à leur mise à jour.</p>
-      <div class="actions"><button class="btn ghost">Changer la clé</button></div>
+      <p class="small muted">{{ crate::i18n::t("rep.key_help") }}</p>
+      <div class="actions"><button class="btn ghost">{{ crate::i18n::t("rep.change_key") }}</button></div>
     </form>
   </section>
   {% endif %}

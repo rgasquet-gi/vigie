@@ -1,11 +1,11 @@
-<nav class="subnav" aria-label="Administration">
-  <a href="/admin/users"{% if section == "users" %} aria-current="page"{% endif %}>Utilisateurs</a>
-  {% if let Some(u) = user %}{% if u.formation %}<a href="/admin/assignments"{% if section == "assignments" %} aria-current="page"{% endif %}>Parcours</a>{% endif %}{% endif %}
-  <a href="/admin/content"{% if section == "content" %} aria-current="page"{% endif %}>Contenus</a>
-  <a href="/admin/branding"{% if section == "branding" %} aria-current="page"{% endif %}>Personnalisation</a>
-  <a href="/admin/sso"{% if section == "sso" %} aria-current="page"{% endif %}>Authentification unique</a>
-  <a href="/admin/mail"{% if section == "mail" %} aria-current="page"{% endif %}>Messagerie</a>
-  <a href="/admin/privacy"{% if section == "privacy" %} aria-current="page"{% endif %}>Données personnelles</a>
-  <a href="/admin/integrations"{% if section == "integrations" %} aria-current="page"{% endif %}>Intégrations</a>
-  {% if let Some(u) = user %}{% if u.is_reseller_admin %}<a href="/admin/tenants"{% if section == "tenants" %} aria-current="page"{% endif %}>Espaces clients</a>{% endif %}{% endif %}
+<nav class="subnav" aria-label="{{ crate::i18n::t("nav.admin") }}">
+  <a href="/admin/users"{% if section == "users" %} aria-current="page"{% endif %}>{{ crate::i18n::t("admin.users") }}</a>
+  {% if let Some(u) = user %}{% if u.formation %}<a href="/admin/assignments"{% if section == "assignments" %} aria-current="page"{% endif %}>{{ crate::i18n::t("admin.assignments") }}</a>{% endif %}{% endif %}
+  <a href="/admin/content"{% if section == "content" %} aria-current="page"{% endif %}>{{ crate::i18n::t("admin.content") }}</a>
+  <a href="/admin/branding"{% if section == "branding" %} aria-current="page"{% endif %}>{{ crate::i18n::t("admin.branding") }}</a>
+  <a href="/admin/sso"{% if section == "sso" %} aria-current="page"{% endif %}>{{ crate::i18n::t("admin.sso") }}</a>
+  <a href="/admin/mail"{% if section == "mail" %} aria-current="page"{% endif %}>{{ crate::i18n::t("admin.mail") }}</a>
+  <a href="/admin/privacy"{% if section == "privacy" %} aria-current="page"{% endif %}>{{ crate::i18n::t("admin.privacy") }}</a>
+  <a href="/admin/integrations"{% if section == "integrations" %} aria-current="page"{% endif %}>{{ crate::i18n::t("admin.integrations") }}</a>
+  {% if let Some(u) = user %}{% if u.is_reseller_admin %}<a href="/admin/tenants"{% if section == "tenants" %} aria-current="page"{% endif %}>{{ crate::i18n::t("admin.tenants") }}</a>{% endif %}{% endif %}
 </nav>

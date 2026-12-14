@@ -1,53 +1,53 @@
 {% extends "base.html" %}
-{% block title %}Tableau de bord{% endblock %}
+{% block title %}{{ crate::i18n::t("nav.dashboard") }}{% endblock %}
 {% block nav_dashboard %}aria-current="page"{% endblock %}
 {% block content %}
 <div class="page">
   <div class="page-head">
     <div>
-      <h1>Tableau de bord</h1>
-      <p class="muted">{% if let Some(t) = total %}{{ t.users }} collaborateur(s) actif(s), {% endif %}{{ campaigns }} campagne(s) de simulation.</p>
+      <h1>{{ crate::i18n::t("nav.dashboard") }}</h1>
+      <p class="muted">{% if let Some(t) = total %}{{ crate::i18n::t1("dash.active_users", "n", t.users) }} {% endif %}{{ crate::i18n::t1("dash.campaigns", "n", campaigns) }}</p>
     </div>
     <div class="row-actions">
       <form method="get" action="/dashboard/report.pdf" class="inline-form">
-        <label class="inline">Période
-          <select name="months"><option value="3">3 mois</option><option value="6">6 mois</option><option value="12" selected>12 mois</option><option value="24">24 mois</option></select></label>
-        <button class="btn">Rapport de conformité (PDF)</button>
+        <label class="inline">{{ crate::i18n::t("dash.period") }}
+          <select name="months">{% for m in [3, 6, 12, 24] %}<option value="{{ m }}"{% if loop.index == 3 %} selected{% endif %}>{{ crate::i18n::t1("dash.months", "n", m) }}</option>{% endfor %}</select></label>
+        <button class="btn">{{ crate::i18n::t("dash.report") }}</button>
       </form>
-      <a class="btn ghost" href="/dashboard/export.csv">Exporter en CSV</a>
+      <a class="btn ghost" href="/dashboard/export.csv">{{ crate::i18n::t("dash.csv") }}</a>
     </div>
   </div>
 
   {% if let Some(t) = total %}
   <section class="row stretch" aria-labelledby="h-risk">
     <div class="hero-kpi grow-1">
-      <h2 id="h-risk">Score de risque global</h2>
-      <p class="value"><strong>{{ t.risk }}</strong><span>sur 100, {{ t.level_label }}</span></p>
-      <p>0 = faible, 100 = élevé. Combine clics, formation, quiz et signalements.</p>
+      <h2 id="h-risk">{{ crate::i18n::t("dash.risk") }}</h2>
+      <p class="value"><strong>{{ t.risk }}</strong><span>{{ crate::i18n::t1("dash.out_of", "level", t.level_label) }}</span></p>
+      <p>{{ crate::i18n::t("dash.risk_help") }}</p>
     </div>
     <div class="kpis grow-2">
-      <div class="kpi"><strong>{{ t.completion }}</strong>formation complétée</div>
-      <div class="kpi"><strong>{{ t.score }}</strong>score moyen aux quiz</div>
-      <div class="kpi"><strong>{{ t.click }}</strong>taux de clic</div>
-      <div class="kpi"><strong>{{ t.report }}</strong>taux de signalement</div>
-      {% if let Some(d) = report_delay %}<div class="kpi"><strong>{{ d }}</strong>délai moyen de signalement</div>{% endif %}
+      <div class="kpi"><strong>{{ t.completion }}</strong>{{ crate::i18n::t("dash.kpi_completion") }}</div>
+      <div class="kpi"><strong>{{ t.score }}</strong>{{ crate::i18n::t("dash.kpi_score") }}</div>
+      <div class="kpi"><strong>{{ t.click }}</strong>{{ crate::i18n::t("dash.kpi_click") }}</div>
+      <div class="kpi"><strong>{{ t.report }}</strong>{{ crate::i18n::t("dash.kpi_report") }}</div>
+      {% if let Some(d) = report_delay %}<div class="kpi"><strong>{{ d }}</strong>{{ crate::i18n::t("dash.kpi_delay") }}</div>{% endif %}
     </div>
   </section>
   {% if let Some(b) = benchmark %}
   <section class="panel section" aria-labelledby="h-bench">
-    <h2 id="h-bench">Repère anonyme</h2>
-    <p>Médiane de {{ b.peers }} autres organisations accompagnées par votre fournisseur : formation complétée <strong>{{ b.completion }}</strong>, taux de clic <strong>{{ b.click }}</strong>, risque <strong>{{ b.risk }}</strong> sur 100. Aucune organisation n'y est identifiable.</p>
+    <h2 id="h-bench">{{ crate::i18n::t("dash.bench") }}</h2>
+    <p>{{ crate::i18n::t4("dash.bench_text", "peers", b.peers, "completion", b.completion|e, "click", b.click|e, "risk", b.risk)|safe }}</p>
   </section>
   {% endif %}
   {% endif %}
 
   <section class="section" aria-labelledby="h-depts">
-    <h2 id="h-depts">Par service</h2>
+    <h2 id="h-depts">{{ crate::i18n::t("dash.by_dept") }}</h2>
     <div class="table-wrap">
       <table class="table">
         <thead><tr>
-          <th scope="col">Service</th><th scope="col" class="num">Effectif</th><th scope="col" class="num">Formation</th>
-          <th scope="col" class="num">Quiz</th><th scope="col" class="num">Clics</th><th scope="col" class="num">Signalements</th><th scope="col">Risque</th>
+          <th scope="col">{{ crate::i18n::t("dash.col_dept") }}</th><th scope="col" class="num">{{ crate::i18n::t("dash.col_users") }}</th><th scope="col" class="num">{{ crate::i18n::t("dash.col_training") }}</th>
+          <th scope="col" class="num">{{ crate::i18n::t("dash.col_quiz") }}</th><th scope="col" class="num">{{ crate::i18n::t("dash.col_clicks") }}</th><th scope="col" class="num">{{ crate::i18n::t("dash.col_reports") }}</th><th scope="col">{{ crate::i18n::t("dash.col_risk") }}</th>
         </tr></thead>
         <tbody>
         {% for d in departments %}
@@ -61,12 +61,12 @@
         </tbody>
         {% if let Some(t) = total %}
         <tfoot>
-          <tr><th scope="row">Total</th><td class="num">{{ t.users }}</td><td class="num">{{ t.completion }}</td><td class="num">{{ t.score }}</td><td class="num">{{ t.click }}</td><td class="num">{{ t.report }}</td><td>{{ t.risk }}, {{ t.level_label }}</td></tr>
+          <tr><th scope="row">{{ crate::i18n::t("dash.total") }}</th><td class="num">{{ t.users }}</td><td class="num">{{ t.completion }}</td><td class="num">{{ t.score }}</td><td class="num">{{ t.click }}</td><td class="num">{{ t.report }}</td><td>{{ t.risk }}, {{ t.level_label }}</td></tr>
         </tfoot>
         {% endif %}
       </table>
     </div>
-    <p class="small muted">« — » : aucune simulation envoyée à ce service. Son score ne repose alors que sur la formation et les quiz.</p>
+    <p class="small muted">{{ crate::i18n::t("dash.dash_help") }}</p>
   </section>
 </div>
 {% endblock %}

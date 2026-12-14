@@ -1,30 +1,30 @@
 {% extends "base.html" %}
-{% block title %}Simulations de phishing{% endblock %}
+{% block title %}{{ crate::i18n::t("phish.title") }}{% endblock %}
 {% block nav_phishing %}aria-current="page"{% endblock %}
 {% block content %}
 <div class="page">
   <div class="page-head">
     <div>
-      <h1>Simulations de phishing</h1>
-      <p class="muted">Des exercices adressés aux collaborateurs de votre organisation. Une personne qui clique apprend aussitôt que c'était un exercice.</p>
+      <h1>{{ crate::i18n::t("phish.title") }}</h1>
+      <p class="muted">{{ crate::i18n::t("phish.intro") }}</p>
     </div>
     <div class="row-actions">
-      <a class="btn ghost" href="/phishing/reports">Signalements</a>
-      <a class="btn ghost" href="/phishing/qr">Affiches QR</a>
-      {% if let Some(u) = user %}{% if u.is_admin %}<a class="btn" href="/phishing/new">Nouvelle campagne</a>{% endif %}{% endif %}
+      <a class="btn ghost" href="/phishing/reports">{{ crate::i18n::t("phish.reports") }}</a>
+      <a class="btn ghost" href="/phishing/qr">{{ crate::i18n::t("phish.qr") }}</a>
+      {% if let Some(u) = user %}{% if u.is_admin %}<a class="btn" href="/phishing/new">{{ crate::i18n::t("phish.new") }}</a>{% endif %}{% endif %}
     </div>
   </div>
   {% if campaigns.is_empty() %}
   <div class="panel">
-    <p><strong>Aucune campagne pour l'instant.</strong></p>
-    <p class="muted">Commencez par un modèle facile, adressé à un seul service, une fois que la formation a démarré.</p>
+    <p><strong>{{ crate::i18n::t("phish.none") }}</strong></p>
+    <p class="muted">{{ crate::i18n::t("phish.start_tip") }}</p>
   </div>
   {% else %}
   <div class="table-wrap">
     <table class="table">
       <thead><tr>
-        <th scope="col">Campagne</th><th scope="col">Modèle</th><th scope="col">Statut</th>
-        <th scope="col" class="num">Cibles</th><th scope="col" class="num">Envoyés</th><th scope="col" class="num">Clics</th><th scope="col" class="num">Signalements</th>
+        <th scope="col">{{ crate::i18n::t("phish.col_campaign") }}</th><th scope="col">{{ crate::i18n::t("phish.col_template") }}</th><th scope="col">{{ crate::i18n::t("phish.col_status") }}</th>
+        <th scope="col" class="num">{{ crate::i18n::t("phish.col_targets") }}</th><th scope="col" class="num">{{ crate::i18n::t("phish.col_sent") }}</th><th scope="col" class="num">{{ crate::i18n::t("dash.col_clicks") }}</th><th scope="col" class="num">{{ crate::i18n::t("dash.col_reports") }}</th>
       </tr></thead>
       <tbody>
       {% for c in campaigns %}

@@ -1,26 +1,26 @@
 {% extends "base.html" %}
-{% block title %}Nouvelle campagne{% endblock %}
+{% block title %}{{ crate::i18n::t("phish.new") }}{% endblock %}
 {% block nav_phishing %}aria-current="page"{% endblock %}
 {% block content %}
 <div class="page narrow">
-  <a class="back" href="/phishing">Toutes les campagnes</a>
-  <h1>Nouvelle campagne</h1>
+  <a class="back" href="/phishing">{{ crate::i18n::t("phish.all") }}</a>
+  <h1>{{ crate::i18n::t("phish.new") }}</h1>
   {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
   <form method="post" action="/phishing/new" class="panel form">
-    <label>Nom de la campagne <input name="name" required placeholder="Sensibilisation finance, décembre"></label>
-    <label>Modèle
+    <label>{{ crate::i18n::t("phish.name") }} <input name="name" required placeholder="{{ crate::i18n::t("phish.name_ph") }}"></label>
+    <label>{{ crate::i18n::t("phish.col_template") }}
       <select name="template_id" required>
-        {% for t in templates %}<option value="{{ t.id }}">{{ t.name }} ({{ t.difficulty }}) : {{ t.subject }}</option>{% endfor %}
+        {% for t in templates %}<option value="{{ t.id }}">{{ t.name }} ({{ crate::i18n::t_static(format!("difficulty.{}", t.difficulty).as_str()) }}) : {{ t.subject }}</option>{% endfor %}
       </select>
     </label>
-    <label>Destinataires
+    <label>{{ crate::i18n::t("phish.recipients") }}
       <select name="department">
-        <option value="">Tous les collaborateurs actifs</option>
-        {% for d in departments %}<option value="{{ d }}">Service : {{ d }}</option>{% endfor %}
+        <option value="">{{ crate::i18n::t("phish.all_active") }}</option>
+        {% for d in departments %}<option value="{{ d }}">{{ crate::i18n::t1("phish.dept", "name", d) }}</option>{% endfor %}
       </select>
     </label>
-    <p class="small muted">Seuls les collaborateurs actifs de votre espace peuvent être ciblés. La campagne est créée en brouillon : vous relirez le message avant de la lancer.</p>
-    <div class="actions"><button class="btn">Créer le brouillon</button></div>
+    <p class="small muted">{{ crate::i18n::t("phish.draft_help") }}</p>
+    <div class="actions"><button class="btn">{{ crate::i18n::t("phish.create") }}</button></div>
   </form>
 </div>
 {% endblock %}
