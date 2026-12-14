@@ -1,6 +1,6 @@
-# Notifications Teams et Slack
+# Notifications Teams, Slack et Google Chat
 
-Le satellite **Notifications** publie dans un canal Microsoft Teams ou Slack les événements choisis par chaque espace : votre équipe est prévenue là où elle travaille déjà.
+Le satellite **Notifications** publie dans un canal Microsoft Teams, Slack ou Google Chat les événements choisis par chaque espace : votre équipe est prévenue là où elle travaille déjà.
 
 | Événement | Message |
 |---|---|
@@ -31,8 +31,9 @@ Dans **Notifications** (administrateurs), choisissez l'outil, collez l'adresse d
 
 - **Teams** : dans le canal, *Workflows → Publier dans un canal lorsqu'une requête webhook est reçue* (ou un webhook entrant) ; Vigie envoie une carte adaptative.
 - **Slack** : une application avec *Incoming Webhooks* ; l'adresse commence par `https://hooks.slack.com/`.
+- **Google Chat** : dans l'espace, *Applications et intégrations → Webhooks* ; l'adresse commence par `https://chat.googleapis.com/v1/spaces/`. Le micro-quiz y arrive sous forme de carte, avec un bouton par réponse.
 
-Seules les adresses Slack et Microsoft (Teams, Power Automate) sont acceptées : le satellite ne peut pas servir de relais vers votre réseau interne. L'adresse enregistrée n'est plus affichée. « Envoyer un message de test » vérifie la configuration ; si le canal ne répond pas, Vigie retente la livraison (1 min, 5 min, 30 min, 2 h, 12 h).
+Seules les adresses Slack, Microsoft (Teams, Power Automate) et Google Chat sont acceptées : le satellite ne peut pas servir de relais vers votre réseau interne. L'adresse enregistrée n'est plus affichée. « Envoyer un message de test » vérifie la configuration ; si le canal ne répond pas, Vigie retente la livraison (1 min, 5 min, 30 min, 2 h, 12 h).
 
 ## Micro-quiz
 
