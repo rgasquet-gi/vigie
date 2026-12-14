@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.4.0](https://github.com/rgasquet-gi/vigie/compare/v0.3.0...v0.4.0) (2026-12-14)
+
+
+### ⚠ BREAKING CHANGES
+
+* **satellites:** l'en-tête devient Authorization: Extension <slug>:<horodatage>:<nonce>:<HMAC(<slug>:<espace>:<horodatage>:<nonce>)>. Les satellites du dépôt sont à jour ; un satellite tiers doit ajouter le nonce.
+
+### Fonctionnalités
+
+* bouton « Signaler » pour Outlook et Gmail et délai moyen de signalement ([d96c991](https://github.com/rgasquet-gi/vigie/commit/d96c991c0b4d46f5091e94d5ceab4aba13cb5874))
+* chiffrement au repos des secrets avec rotation de clé ([b5176a1](https://github.com/rgasquet-gi/vigie/commit/b5176a1e0b053674e83e552367b66123ae88ea35))
+* codes de secours, QR code d'enrôlement et réinitialisation de la double authentification ([41ed534](https://github.com/rgasquet-gi/vigie/commit/41ed53493fe178994e9cefca8a0feae2359819de))
+* données personnelles (RGPD) : conservation, effacement et export ([a243871](https://github.com/rgasquet-gi/vigie/commit/a243871528a05d016595e2128cd62a9150926a56))
+* groupes SCIM avec rôle et service associés ([5e3faee](https://github.com/rgasquet-gi/vigie/commit/5e3faee2703d94221796cbdec9db35158c8224e2))
+* **i18n:** espace des collaborateurs en anglais, espagnol et allemand ([4cd5499](https://github.com/rgasquet-gi/vigie/commit/4cd5499a5145148beb63015728a9106c2ec86ca5))
+* **i18n:** formation, exercices, boîte à outils, MFA, passkeys et pages d'erreur traduits ([f0e8536](https://github.com/rgasquet-gi/vigie/commit/f0e85361b35d55dc87200e27254bf167eda91f88))
+* métriques Prometheus, journaux JSON et guide de sauvegarde ([4803ba5](https://github.com/rgasquet-gi/vigie/commit/4803ba5b102146739919e9f9d197f72f6d6ad08c))
+* **notifications:** micro-quiz hebdomadaire dans Teams et Slack ([2913fc4](https://github.com/rgasquet-gi/vigie/commit/2913fc4b3786bd8f03da368e537b045790db82ea))
+* passkeys (WebAuthn) comme second facteur ([c4fdae6](https://github.com/rgasquet-gi/vigie/commit/c4fdae64625446d282b67461e8fc03f724fa3ebe))
+* relais SMTP et expéditeur propres à chaque espace ([1c5211b](https://github.com/rgasquet-gi/vigie/commit/1c5211b237cab17459e4611d5e50b0d1ff07bb47))
+* revendeurs : vue d'ensemble, sièges, repère anonyme et bibliothèque partagée ([5d8438d](https://github.com/rgasquet-gi/vigie/commit/5d8438d13bdb7e4df64f87f39e68fc5b21aaf0ed))
+* satellite « Modules SCORM » et formations externes ([f0bb567](https://github.com/rgasquet-gi/vigie/commit/f0bb5673a6ef2fde74e0fd5a7e8f2cb70693af31))
+* satellite « Notifications Teams et Slack » et événement report.suspicious ([f9f6dcd](https://github.com/rgasquet-gi/vigie/commit/f9f6dcdc9f223b30755c6da369082852c9b8f3b2))
+* satellite « Synchronisation LDAP » (pont LDAP → SCIM) ([125d812](https://github.com/rgasquet-gi/vigie/commit/125d812e92e3058ff8d32fbddd4851ff93bdc529))
+* **satellites:** nonce à usage unique dans la signature Extension ([41f2b7a](https://github.com/rgasquet-gi/vigie/commit/41f2b7a22c89903dcd70a6b51521fecd4d22de2e))
+* **sso:** connexion SAML 2.0 par un satellite et pont de connexion signé ([692fdfe](https://github.com/rgasquet-gi/vigie/commit/692fdfedf8c8374a3a37b6f6049c3ab8bf053ddb))
+* traces OpenTelemetry (OTLP/HTTP) ([aa2405c](https://github.com/rgasquet-gi/vigie/commit/aa2405cc9dd03edcc69fe50b8d7729ae3e4b07e4))
+
+
+### Corrections
+
+* **deps:** p256 0.14 (crypto-bigint 0.7.12, RUSTSEC-2026-0387) ([78ec39e](https://github.com/rgasquet-gi/vigie/commit/78ec39e744f87b6d92d7df1c01fc45148e0c33d0))
+* **docker:** copier les catalogues de traduction dans l'étape de compilation ([8c7f3f7](https://github.com/rgasquet-gi/vigie/commit/8c7f3f70233c4aacf2a104ec50dd60dfbc7b6662))
+* **satellites:** double authentification exigée des responsables et administrateurs ([677e7ff](https://github.com/rgasquet-gi/vigie/commit/677e7ff7f7e95be9bd33f5cae43652cbe6995ace))
+
 ## [0.3.0](https://github.com/rgasquet-gi/vigie/compare/v0.2.0...v0.3.0) (2026-12-13)
 
 
