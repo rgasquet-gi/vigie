@@ -27,6 +27,10 @@ data:
   WEBHOOK_ALLOW_PRIVATE_NETWORKS: {{ .Values.config.webhookAllowPrivateNetworks | quote }}
   RUST_LOG: {{ .Values.config.logLevel | quote }}
   LOG_FORMAT: {{ .Values.config.logFormat | quote }}
+  {{- with .Values.config.otelEndpoint }}
+  OTEL_EXPORTER_OTLP_ENDPOINT: {{ . | quote }}
+  OTEL_SERVICE_NAME: {{ include "vigie.fullname" $ | quote }}
+  {{- end }}
   {{- if .Values.metrics.enabled }}
   METRICS_ADDR: {{ printf "0.0.0.0:%v" .Values.metrics.port | quote }}
   {{- end }}

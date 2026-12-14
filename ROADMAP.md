@@ -56,7 +56,7 @@ Le cœur reste un binaire unique avec PostgreSQL. Les fonctions optionnelles s'y
 - [x] **Chiffrement au repos** des secrets (graines TOTP, secret OIDC, clés des webhooks) avec une clé dédiée et sa rotation.
 - [x] **Rétention et purge RGPD** paramétrables par espace, effacement définitif et export des données d'un compte.
 - [x] **Métriques Prometheus** (port dédié, ServiceMonitor), journaux JSON, guide de sauvegarde et de restauration.
-- [ ] Traces OpenTelemetry.
+- [x] Traces OpenTelemetry (OTLP/HTTP).
 
 ## Version 1.0
 

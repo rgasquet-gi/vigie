@@ -18,6 +18,7 @@ mod modules;
 mod report;
 mod security;
 mod state;
+mod telemetry;
 mod tenant;
 mod views;
 
@@ -25,7 +26,6 @@ use std::{net::SocketAddr, sync::Arc};
 
 use axum::{middleware, routing::get, Router};
 use tower_http::{services::ServeDir, trace::TraceLayer};
-use tracing_subscriber::EnvFilter;
 
 pub use error::AppError;
 use modules::{
@@ -48,18 +48,7 @@ async fn main() -> anyhow::Result<()> {
     }
 
     dotenvy::dotenv().ok();
-    let filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new("vigie=info,tower_http=info"));
-    // LOG_FORMAT=json : une ligne JSON par événement (Loki, Elastic, Datadog…).
-    if std::env::var("LOG_FORMAT").is_ok_and(|f| f == "json") {
-        tracing_subscriber::fmt()
-            .json()
-            .with_current_span(false)
-            .with_env_filter(filter)
-            .init();
-    } else {
-        tracing_subscriber::fmt().with_env_filter(filter).init();
-    }
+    let _telemetry = telemetry::init()?;
 
     let config = config::Config::from_env()?;
     extensions::init()?;
@@ -195,7 +184,12 @@ fn router(state: AppState) -> Router {
             state.clone(),
             security::security_headers,
         ))
-        .layer(TraceLayer::new_for_http())
+        // Un span INFO par requête (exporté en trace OpenTelemetry si activé).
+        .layer(
+            TraceLayer::new_for_http().make_span_with(
+                tower_http::trace::DefaultMakeSpan::new().level(tracing::Level::INFO),
+            ),
+        )
         .layer(middleware::from_fn(metrics::track))
         .with_state(state)
 }
