@@ -102,6 +102,7 @@ extensions: []
 #    name: Simulations SMS
 #    menu: SMS                      # entrée de menu (facultative)
 #    roles: [admin, manager]        # rôles autorisés (tous par défaut)
+#    menuRoles: [admin]             # rôles qui voient l'entrée de menu (par défaut : roles)
 #    events: [simulation.clicked]   # événements reçus (tous si vide)
 #    # Déployé par le chart :
 #    image:

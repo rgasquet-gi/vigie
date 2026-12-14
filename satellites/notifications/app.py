@@ -10,8 +10,12 @@ Les adresses de webhook ne peuvent viser que Slack (hooks.slack.com) ou
 Microsoft (webhook.office.com, flux Power Automate), ce qui interdit d'en
 faire un relais vers le réseau interne.
 
+Micro-quiz : une question courte publiée chaque semaine dans le canal, à
+laquelle chacun répond dans Vigie (voir quiz.py). Les réponses sont anonymes.
+
 Configuration :
   PORT, VIGIE_EXTENSION_SLUG (notifications), VIGIE_EXTENSION_SECRET, DATA_DIR
+  QUIZ_TZ                fuseau du jour et de l'heure de publication (Europe/Paris)
   NOTIFY_ALLOWED_HOSTS   hôtes autorisés en plus (tests), séparés par des virgules
   NOTIFY_ALLOW_HTTP      true : accepte http:// (tests uniquement)
 """
@@ -22,12 +26,23 @@ import html
 import json
 import os
 import sqlite3
+import secrets
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from quiz import DAYS, QUESTIONS
+
+try:
+    from zoneinfo import ZoneInfo
+    QUIZ_TZ = ZoneInfo(os.environ.get("QUIZ_TZ", "Europe/Paris"))
+except Exception:  # base de fuseaux absente : heure UTC
+    QUIZ_TZ = timezone.utc
 
 PORT = int(os.environ.get("PORT", "8000"))
 SLUG = os.environ.get("VIGIE_EXTENSION_SLUG", "notifications")
@@ -64,6 +79,17 @@ def migrate():
         c.execute("""CREATE TABLE IF NOT EXISTS settings (
             tenant TEXT PRIMARY KEY, kind TEXT NOT NULL, url TEXT NOT NULL, events TEXT NOT NULL,
             base_url TEXT NOT NULL, updated_at INTEGER NOT NULL)""")
+        for column in ("quiz_day INTEGER", "quiz_hour INTEGER NOT NULL DEFAULT 10"):
+            try:
+                c.execute("ALTER TABLE settings ADD COLUMN " + column)
+            except sqlite3.OperationalError:
+                pass  # colonne déjà présente
+        c.execute("""CREATE TABLE IF NOT EXISTS quiz_posts (
+            id TEXT PRIMARY KEY, tenant TEXT NOT NULL, question INTEGER NOT NULL, week TEXT NOT NULL,
+            posted_at INTEGER NOT NULL)""")
+        c.execute("""CREATE TABLE IF NOT EXISTS quiz_answers (
+            post TEXT NOT NULL, who TEXT NOT NULL, choice INTEGER NOT NULL, correct INTEGER NOT NULL,
+            PRIMARY KEY (post, who))""")
 
 
 def sign(message):
@@ -146,6 +172,104 @@ def payload(kind, text, link):
     }
 
 
+def quiz_payload(kind, question, link):
+    """Question et choix ; chaque choix ouvre la page de réponse, présélectionné."""
+    q = QUESTIONS[question]
+    if kind == "slack":
+        lines = ["*Micro-quiz de la semaine* : %s" % q["q"]]
+        lines += ["%s. <%s?c=%d|%s>" % (chr(65 + i), link, i, o) for i, o in enumerate(q["options"])]
+        return {"text": "\n".join(lines)}
+    return {
+        "type": "message",
+        "attachments": [{
+            "contentType": "application/vnd.microsoft.card.adaptive",
+            "content": {
+                "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+                "type": "AdaptiveCard", "version": "1.4",
+                "body": [{"type": "TextBlock", "text": "Micro-quiz de la semaine", "weight": "Bolder"},
+                         {"type": "TextBlock", "text": q["q"], "wrap": True}],
+                "actions": [{"type": "Action.OpenUrl", "title": "%s. %s" % (chr(65 + i), o),
+                             "url": "%s?c=%d" % (link, i)} for i, o in enumerate(q["options"])],
+            },
+        }],
+    }
+
+
+def week_of(now):
+    y, w, _ = now.isocalendar()
+    return "%d-W%02d" % (y, w)
+
+
+def send_quiz(s, force=False):
+    """Publie la question suivante de l'espace ; une seule par semaine hors envoi manuel."""
+    now = datetime.now(QUIZ_TZ)
+    week = week_of(now)
+    with db() as c:
+        if not force and c.execute("SELECT 1 FROM quiz_posts WHERE tenant = ? AND week = ?",
+                                   (s["tenant"], week)).fetchone():
+            return None
+        n = c.execute("SELECT count(*) FROM quiz_posts WHERE tenant = ?", (s["tenant"],)).fetchone()[0]
+    question = n % len(QUESTIONS)
+    pid = secrets.token_urlsafe(12)
+    link = "%s/m/%s/quiz/%s" % ((s["base_url"] or "").rstrip("/"), SLUG, pid)
+    post(s["url"], quiz_payload(s["kind"], question, link))
+    with db() as c:
+        c.execute("INSERT INTO quiz_posts (id, tenant, question, week, posted_at) VALUES (?,?,?,?,?)",
+                  (pid, s["tenant"], question, week, int(time.time())))
+    log("quiz_posted", tenant=s["tenant"], question=question)
+    return pid
+
+
+def scheduler():
+    """Chaque minute : publie le quiz des espaces dont le jour et l'heure sont venus."""
+    while True:
+        try:
+            now = datetime.now(QUIZ_TZ)
+            with db() as c:
+                due = c.execute("SELECT * FROM settings WHERE quiz_day = ? AND quiz_hour <= ?",
+                                (now.weekday(), now.hour)).fetchall()
+            for s in due:
+                if not check_url(s["url"]):
+                    send_quiz(s)
+        except Exception as err:  # le prochain passage réessaie
+            log("quiz_error", error=str(err)[:200])
+        time.sleep(60)
+
+
+def who_key(who):
+    """Identifiant anonyme et stable d'une personne (pas d'adresse en base)."""
+    return sign("quiz:%s:%s" % (who["tenant"]["slug"], who["user"]["id"]))[:32]
+
+
+def quiz_page(prefix, post_row, chosen=None, answer=None, stats=None):
+    q = QUESTIONS[post_row["question"]]
+    if answer is not None:
+        ok = answer["correct"]
+        verdict = ('<div class="alert success" role="status"><strong>Bonne réponse.</strong> %s</div>' if ok else
+                   '<div class="alert warn" role="status"><strong>Pas tout à fait.</strong> La bonne réponse : '
+                   '« %s ». %%s</div>' % e(q["options"][q["answer"]])) % e(q["why"])
+        share = ('<p class="small muted">%d personne(s) ont répondu, %d %% de bonnes réponses.</p>' % stats
+                 if stats else "")
+        return ('<div class="page narrow"><h1>Micro-quiz</h1><p class="lead">%s</p><p>Votre réponse : « %s ».</p>'
+                '%s%s<p><a href="/">Revenir à l\'accueil</a></p></div>'
+                % (e(q["q"]), e(q["options"][answer["choice"]]), verdict, share))
+    radios = "".join(
+        '<label class="check"><input type="radio" name="c" value="%d" required%s> %s</label>'
+        % (i, " checked" if chosen == i else "", e(o)) for i, o in enumerate(q["options"]))
+    return ('<div class="page narrow"><h1>Micro-quiz</h1><form method="post" action="%s/quiz/%s" class="panel form">'
+            '<fieldset><legend>%s</legend>%s</fieldset><div class="actions"><button class="btn">Valider ma réponse'
+            '</button></div></form><p class="small muted">Réponse anonyme : votre administrateur ne voit que la '
+            'participation et le taux de bonnes réponses.</p></div>'
+            % (e(prefix), e(post_row["id"]), e(q["q"]), radios))
+
+
+def quiz_stats(post_id):
+    with db() as c:
+        n, good = c.execute("SELECT count(*), coalesce(sum(correct), 0) FROM quiz_answers WHERE post = ?",
+                            (post_id,)).fetchone()
+    return (n, round(100 * good / n) if n else 0)
+
+
 def post(url, body):
     req = urllib.request.Request(url, data=json.dumps(body, ensure_ascii=False).encode(), method="POST",
                                  headers={"Content-Type": "application/json; charset=utf-8"})
@@ -170,6 +294,31 @@ def page(prefix, s, error="", message=""):
             '<button class="btn ghost">Envoyer un message de test</button></form>'
             '<form method="post" action="%s/delete" class="panel"><button class="btn ghost danger">'
             'Désactiver les notifications</button></form>' % (prefix, prefix)) if s else ""
+    quiz = ""
+    if s:
+        with db() as c:
+            recent = c.execute("SELECT * FROM quiz_posts WHERE tenant = ? ORDER BY posted_at DESC LIMIT 8",
+                               (s["tenant"],)).fetchall()
+        day = s["quiz_day"]
+        days = '<option value="">Désactivé</option>' + "".join(
+            '<option value="%d"%s>%s</option>' % (i, " selected" if day == i else "", d) for i, d in enumerate(DAYS))
+        hours = "".join('<option value="%d"%s>%d h</option>' % (h, " selected" if s["quiz_hour"] == h else "", h)
+                        for h in range(7, 20))
+        rows = "".join('<tr><td>%s</td><td>%s</td><td class="num">%d</td><td class="num">%d %%</td></tr>'
+                       % (e(datetime.fromtimestamp(r["posted_at"], QUIZ_TZ).strftime("%d/%m/%Y")),
+                          e(QUESTIONS[r["question"]]["q"]), *quiz_stats(r["id"])) for r in recent)
+        history = ('<div class="table-wrap"><table class="table"><thead><tr><th scope="col">Date</th>'
+                   '<th scope="col">Question</th><th scope="col" class="num">Réponses</th>'
+                   '<th scope="col" class="num">Bonnes réponses</th></tr></thead><tbody>%s</tbody></table></div>'
+                   % rows) if rows else '<p class="muted">Aucune question publiée pour l\'instant.</p>'
+        quiz = ('<form method="post" action="%s/quiz-settings" class="panel form"><h2>Micro-quiz</h2>'
+                '<p class="small muted">Une question courte chaque semaine dans le canal ; chacun répond dans Vigie, '
+                'de façon anonyme.</p><label>Jour <select name="day">%s</select></label>'
+                '<label>Heure <select name="hour">%s</select></label>'
+                '<div class="actions"><button class="btn">Enregistrer</button></div></form>'
+                '<form method="post" action="%s/quiz-now" class="panel"><button class="btn ghost">Publier une '
+                'question maintenant</button></form><section class="panel"><h2>Dernières questions</h2>%s</section>'
+                % (prefix, days, hours, prefix, history))
     return (
         '<div class="page"><h1>Notifications Teams et Slack</h1><p class="lead muted">Prévenez votre équipe '
         'dans son canal habituel. Un clic sur une simulation n\'est jamais nominatif.</p>%s%s'
@@ -179,10 +328,10 @@ def page(prefix, s, error="", message=""):
         'name="kind" value="slack"%s> Slack (webhook entrant)</label></fieldset>'
         '<label>Adresse du webhook <span class="hint">%s</span><input name="url" type="password" '
         'autocomplete="off"%s></label><fieldset><legend>Événements</legend>%s</fieldset>'
-        '<div class="actions"><button class="btn">Enregistrer</button></div></form>%s</div>'
+        '<div class="actions"><button class="btn">Enregistrer</button></div></form>%s%s</div>'
         % (alert, status, prefix, " checked" if kind == "teams" else "", " checked" if kind == "slack" else "",
            "Enregistrée : laissez vide pour la conserver." if s else "Fournie par Teams ou Slack.",
-           "" if s else " required", boxes, test))
+           "" if s else " required", boxes, quiz, test))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -233,7 +382,50 @@ class Handler(BaseHTTPRequestHandler):
             if who:
                 self.html(page(self.prefix, self.settings(who["tenant"]["slug"])))
             return None
+        if path.startswith("/quiz/"):
+            return self.quiz(path[len("/quiz/"):], None)
         return self.send(404, "Page introuvable.")
+
+    def member(self):
+        """Toute personne connectée de l'espace (micro-quiz)."""
+        who = verify_identity(self.headers.get("X-Vigie-Identity"))
+        if not who:
+            self.send(401, "Identité absente ou invalide.")
+        return who
+
+    def quiz(self, post_id, form):
+        who = self.member()
+        if not who:
+            return None
+        with db() as c:
+            row = c.execute("SELECT * FROM quiz_posts WHERE id = ? AND tenant = ?",
+                            (post_id, who["tenant"]["slug"])).fetchone()
+            if not row:
+                return self.html('<div class="page narrow"><h1>Micro-quiz</h1><p>Cette question n\'existe pas '
+                                 'ou n\'est plus disponible.</p></div>', 404)
+            key = who_key(who)
+            done = c.execute("SELECT choice, correct FROM quiz_answers WHERE post = ? AND who = ?",
+                             (post_id, key)).fetchone()
+            q = QUESTIONS[row["question"]]
+            if form is not None and not done:
+                try:
+                    choice = int((form.get("c") or ["-1"])[0])
+                except ValueError:
+                    choice = -1
+                if not 0 <= choice < len(q["options"]):
+                    return self.html(quiz_page(self.prefix, row), 400)
+                c.execute("INSERT INTO quiz_answers (post, who, choice, correct) VALUES (?,?,?,?)",
+                          (post_id, key, choice, int(choice == q["answer"])))
+                done = {"choice": choice, "correct": choice == q["answer"]}
+                log("quiz_answered", tenant=who["tenant"]["slug"])
+        if done:
+            return self.html(quiz_page(self.prefix, row, answer=done, stats=quiz_stats(post_id)))
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+        try:
+            chosen = int((query.get("c") or ["-1"])[0])
+        except ValueError:
+            chosen = None
+        return self.html(quiz_page(self.prefix, row, chosen=chosen))
 
     def do_POST(self):
         path = urllib.parse.urlsplit(self.path).path
@@ -245,6 +437,8 @@ class Handler(BaseHTTPRequestHandler):
             if not verify_event(self.headers, body):
                 return self.send(401, "Signature invalide.")
             return self.deliver(json.loads(body or "{}"))
+        if path.startswith("/quiz/"):
+            return self.quiz(path[len("/quiz/"):], urllib.parse.parse_qs(body))
         who = self.admin()
         if not who:
             return None
@@ -277,6 +471,25 @@ class Handler(BaseHTTPRequestHandler):
                 return self.html(page(self.prefix, current, message="Message de test envoyé."))
             except (urllib.error.URLError, ValueError) as err:
                 return self.html(page(self.prefix, current, "Échec de l'envoi : %s" % err), 502)
+        if path == "/quiz-settings":
+            if not current:
+                return self.send(303, "", headers=[("Location", self.prefix + "/")])
+            form = urllib.parse.parse_qs(body)
+            day, hour = (form.get("day") or [""])[0], (form.get("hour") or ["10"])[0]
+            day = int(day) if day.isdigit() and int(day) < 7 else None
+            hour = int(hour) if hour.isdigit() and 7 <= int(hour) <= 19 else 10
+            with db() as c:
+                c.execute("UPDATE settings SET quiz_day = ?, quiz_hour = ? WHERE tenant = ?", (day, hour, tenant))
+            msg = ("Micro-quiz chaque %s à %d h." % (DAYS[day], hour)) if day is not None else "Micro-quiz désactivé."
+            return self.html(page(self.prefix, self.settings(tenant), message=msg))
+        if path == "/quiz-now":
+            if not current:
+                return self.send(303, "", headers=[("Location", self.prefix + "/")])
+            try:
+                send_quiz(current, force=True)
+                return self.html(page(self.prefix, self.settings(tenant), message="Question publiée."))
+            except (urllib.error.URLError, ValueError) as err:
+                return self.html(page(self.prefix, current, "Échec de l'envoi : %s" % err), 502)
         if path == "/delete":
             with db() as c:
                 c.execute("DELETE FROM settings WHERE tenant = ?", (tenant,))
@@ -306,6 +519,7 @@ def main():
     if len(SECRET) < 32:
         sys.exit("VIGIE_EXTENSION_SECRET : 32 caractères au moins requis")
     migrate()
+    threading.Thread(target=scheduler, daemon=True).start()
     log("start", port=PORT)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
 
