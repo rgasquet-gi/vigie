@@ -100,12 +100,9 @@ pub(crate) async fn authorize(
         .and_then(|h| h.to_str().ok())
         .filter(|h| h.starts_with("Extension "))
     {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
-        if crate::extensions::verify_api_auth(h, &tenant.slug, now)
-            .is_some_and(|e| tenant.has_module(&e.module))
+        if crate::extensions::authenticate(&state.pool, h, tenant)
+            .await?
+            .is_some()
         {
             return Ok(Ok(()));
         }

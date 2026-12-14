@@ -181,7 +181,7 @@ CODES=""; for i in $(seq 1 61); do CODES="$CODES $(curl -s -o /dev/null -w '%{ht
 check "S2 force brute sur la clé du bouton « Signaler » : 429" '[[ "$CODES" == *429* ]] && [[ "$CODES" != *200* ]]'
 check "S3 relais SMTP vers l'adresse de métadonnées du cloud refusé" 'c "$ADMIN" "$BASE/admin/mail" -d from_address=a@b.fr --data-urlencode "smtp_url=smtps://169.254.169.254:465" | grep -q "adresse privée : refusé"'
 check "S3 relais SMTP vers une boucle locale refusé" 'c "$ADMIN" "$BASE/admin/mail" -d from_address=a@b.fr --data-urlencode "smtp_url=smtp://localhost:25" | grep -q "adresse privée : refusé"'
-check "S4 signature de satellite forgée refusée par SCIM et l'API" '[ "$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Extension sms:$(date +%s):$(printf 0%.0s $(seq 64))" "$BASE/scim/v2/Users")" = 401 ] && [ "$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Extension sms:$(date +%s):$(printf 0%.0s $(seq 64))" "$BASE/api/v1/users")" = 401 ]'
+check "S4 signature de satellite forgée refusée par SCIM et l'API" '[ "$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Extension sms:$(date +%s):abcdefghijklmnopqrst:$(printf 0%.0s $(seq 64))" "$BASE/scim/v2/Users")" = 401 ] && [ "$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Extension sms:$(date +%s):abcdefghijklmnopqrst:$(printf 0%.0s $(seq 64))" "$BASE/api/v1/users")" = 401 ]'
 check "S4 passerelle sans satellite déclaré : 404" '[ "$(code "$ADMIN" "$BASE/m/sms/")" = 404 ]'
 c "$ADMIN" "$BASE/admin/users" -d email=apprenant2@exemple.fr -d name=Apprenant2 -o /dev/null
 sql "UPDATE users SET password_hash = (SELECT password_hash FROM users WHERE email='apprenant@exemple.fr') WHERE email='apprenant2@exemple.fr'" >/dev/null

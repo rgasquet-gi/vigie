@@ -144,7 +144,7 @@ Méthode : revue de code, tests d'attaque automatisés (`scripts/security-test.s
 |---|---|---|---|
 | A2-1 | Élevée | La passerelle `/m/<slug>/` relayait les requêtes d'un responsable ou d'un administrateur sans second facteur, alors que le cœur l'exige. | Corrigé : la passerelle applique la même règle que le cœur. |
 | A2-2 | Moyenne | Dépendance `crypto-bigint` 0.5 (RUSTSEC-2026-0387, opérations à temps non constant), via `p256` 0.13. La vérification WebAuthn ne manipule que des données publiques. | Corrigé : `p256` 0.14 (`crypto-bigint` 0.7.12). |
-| A2-3 | Faible | La signature d'un satellite (`Extension slug:horodatage:hmac`) ne porte pas de nonce : interceptée sur le réseau interne, elle reste rejouable pendant sa fenêtre de 5 minutes. | Accepté : trafic interne au cluster, chiffrable par un maillage de services ; un nonce est prévu si la signature devait transiter hors du cluster. |
+| A2-3 | Faible | La signature d'un satellite (`Extension slug:horodatage:hmac`) ne porte pas de nonce : interceptée sur le réseau interne, elle reste rejouable pendant sa fenêtre de 5 minutes. | **Corrigé** : la signature porte un nonce à usage unique (`Extension slug:horodatage:nonce:hmac`), mémorisé dix minutes ; une signature rejouée est refusée. |
 | A2-4 | Info | Le contenu SCORM s'exécute avec `unsafe-inline` et `unsafe-eval`, comme l'exigent la plupart des paquets. | Par conception : il est servi sur une origine dédiée, sans cookie ni accès à Vigie, derrière un jeton de session personnel. |
 | A2-5 | Info | Les pages en fragment d'un satellite sont insérées sans filtrage dans la mise en page de Vigie. | Par conception : un satellite est un service de confiance, déclaré par l'opérateur (documenté). |
 

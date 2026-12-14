@@ -18,6 +18,7 @@ import base64
 import hashlib
 import hmac
 import json
+import secrets
 import sys
 import time
 import urllib.request
@@ -76,9 +77,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api":
             tenant = who["tenant"]["slug"] if who else "inconnu"
             ts = int(time.time())
+            nonce = secrets.token_urlsafe(18)
             req = urllib.request.Request(
                 VIGIE + "/api/v1/users",
-                headers={"Authorization": "Extension sms:%d:%s" % (ts, sign("sms:%s:%d" % (tenant, ts))),
+                headers={"Authorization": "Extension sms:%d:%s:%s" % (ts, nonce, sign("sms:%s:%d:%s" % (tenant, ts, nonce))),
                          "Host": self.headers.get("X-Forwarded-Host", "localhost")},
             )
             try:

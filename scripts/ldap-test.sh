@@ -81,7 +81,7 @@ sql "UPDATE users SET password_hash='$HASH', role='learner', is_active=TRUE, tot
 B="$TMP/b"; curl -s -o /dev/null -b "$B" -c "$B" "$BASE/login" -d email=bob@exemple.fr -d password=une-phrase-de-passe-solide
 check "réservé aux administrateurs" '[ "$(curl -s -o /dev/null -w "%{http_code}" -b "$B" "$BASE/m/ldap/")" = 403 ]'
 TENANT=$(sql "SELECT t.slug FROM tenants t JOIN users u ON u.tenant_id = t.id WHERE u.email='admin@exemple.fr'")
-ext_auth() { python3 -c "import hmac,hashlib,sys,time; t=int(time.time()); print('Extension ldap:%d:%s' % (t, hmac.new(sys.argv[1].encode(), ('ldap:%s:%d' % (sys.argv[2], t)).encode(), hashlib.sha256).hexdigest()))" "$EXTENSION_SECRET_LDAP" "$TENANT"; }
+ext_auth() { python3 -c "import hmac,hashlib,secrets,sys,time; t=int(time.time()); n=secrets.token_urlsafe(18); print('Extension ldap:%d:%s:%s' % (t, n, hmac.new(sys.argv[1].encode(), ('ldap:%s:%d:%s' % (sys.argv[2], t, n)).encode(), hashlib.sha256).hexdigest()))" "$EXTENSION_SECRET_LDAP" "$TENANT"; }
 scim_code() { curl -s -o /dev/null -w '%{http_code}' -H "Authorization: $(ext_auth)" "$BASE/scim/v2/Users?count=1"; }
 check "SCIM accepté pour le satellite actif" '[ "$(scim_code)" = 200 ]'
 a -o /dev/null "$BASE/admin/modules" -d module=formation -d module=simulations -d module=boite_a_outils -d module=tableau_de_bord

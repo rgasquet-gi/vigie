@@ -99,6 +99,10 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "0029_langues",
         include_str!("../migrations/0029_langues.sql"),
     ),
+    (
+        "0030_nonces_satellites",
+        include_str!("../migrations/0030_nonces_satellites.sql"),
+    ),
 ];
 
 pub fn connect(database_url: &str) -> anyhow::Result<Pool> {
