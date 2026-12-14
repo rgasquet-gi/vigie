@@ -883,26 +883,26 @@ async fn branding_submit(
     let logo = form.logo_url.as_deref().map(str::trim);
     let support = form.support_email.trim();
     let error = if name.is_empty() {
-        Some("Le nom est obligatoire.")
+        Some(crate::i18n::t("brand.err_name"))
     } else if !is_hex_color(&form.primary_color) || !is_hex_color(&form.accent_color) {
-        Some("Les couleurs doivent être au format #rrggbb.")
+        Some(crate::i18n::t("brand.err_colors"))
     } else if contrast_with_white(&form.primary_color) < 4.5 {
-        Some("La couleur principale est trop claire : le texte blanc des boutons serait illisible. Choisissez une teinte plus foncée.")
+        Some(crate::i18n::t("brand.err_contrast"))
     } else if logo
         .is_some_and(|l| !l.is_empty() && !(l.starts_with("https://") || l.starts_with('/')))
     {
-        Some("Le logo doit être une URL https:// ou un chemin commençant par /.")
+        Some(crate::i18n::t("brand.err_logo"))
     } else if logo.is_some_and(|l| l.starts_with("https://")) && !state.config.allow_external_logos
     {
-        Some("Les logos hébergés ailleurs sont désactivés : envoyez le fichier du logo.")
+        Some(crate::i18n::t("brand.err_external"))
     } else if !support.is_empty() && !support.contains('@') {
-        Some("Adresse de support invalide.")
+        Some(crate::i18n::t("brand.err_support"))
     } else if form
         .locale
         .as_deref()
         .is_some_and(|l| l != "auto" && crate::i18n::supported(l) != Some(l))
     {
-        Some("Langue inconnue.")
+        Some(crate::i18n::t("brand.err_lang"))
     } else {
         None
     };
@@ -942,7 +942,7 @@ async fn branding_submit(
         &state,
         &tenant,
         &user,
-        Some("Personnalisation enregistrée.".into()),
+        Some(crate::i18n::t("brand.saved").into()),
         None,
     )
     .await
@@ -970,7 +970,7 @@ async fn logo_upload(
                 &state,
                 &tenant,
                 &user,
-                Some("Logo enregistré.".into()),
+                Some(crate::i18n::t("brand.logo_saved").into()),
                 None,
             )
             .await
@@ -993,7 +993,14 @@ async fn logo_delete(
     {
         tenant.logo_url = None;
     }
-    branding_tpl(&state, &tenant, &user, Some("Logo retiré.".into()), None).await
+    branding_tpl(
+        &state,
+        &tenant,
+        &user,
+        Some(crate::i18n::t("brand.logo_removed").into()),
+        None,
+    )
+    .await
 }
 
 #[derive(Deserialize)]
@@ -1048,7 +1055,7 @@ async fn domain_add(
             &tenant,
             &user,
             None,
-            Some("Nom de domaine invalide.".into()),
+            Some(crate::i18n::t("brand.err_domain").into()),
         )
         .await;
     }
@@ -1060,7 +1067,7 @@ async fn domain_add(
             &tenant,
             &user,
             None,
-            Some("Ce domaine est déjà utilisé.".into()),
+            Some(crate::i18n::t("brand.err_domain_used").into()),
         )
         .await;
     }
@@ -1077,7 +1084,7 @@ async fn domain_add(
         &state,
         &tenant,
         &user,
-        Some(format!("Domaine {domain} ajouté. Publiez l'enregistrement TXT indiqué, puis lancez la vérification.")),
+        Some(crate::i18n::t1("brand.domain_added", "domain", &domain)),
         None,
     )
     .await
@@ -1133,17 +1140,16 @@ async fn domain_verify(
     }
     let (message, error) = if ok {
         (
-            Some(format!(
-                "Le domaine {domain} est vérifié et désormais actif."
-            )),
+            Some(crate::i18n::t1("brand.domain_ok", "domain", &domain)),
             None,
         )
     } else {
         (
             None,
-            Some(format!(
-                "Enregistrement TXT introuvable pour {}. La propagation DNS peut prendre quelques minutes.",
-                crate::dns::challenge_name(&domain)
+            Some(crate::i18n::t1(
+                "brand.domain_missing",
+                "name",
+                crate::dns::challenge_name(&domain),
             )),
         )
     };
@@ -1184,12 +1190,18 @@ pub struct ModuleToggle {
 pub fn all_modules() -> Vec<(&'static str, &'static str, &'static str)> {
     MODULES
         .iter()
-        .map(|(code, label, description, _)| (*code, *label, *description))
+        .map(|(code, _, _, _)| {
+            (
+                *code,
+                crate::i18n::t_static(&format!("module.{code}.label")),
+                crate::i18n::t_static(&format!("module.{code}.desc")),
+            )
+        })
         .chain(crate::extensions::registry().iter().map(|e| {
             (
                 e.module.as_str(),
                 e.name.as_str(),
-                "Module satellite déclaré par l'opérateur de l'instance.",
+                crate::i18n::t("module.satellite"),
             )
         }))
         .collect()
@@ -1276,7 +1288,7 @@ async fn modules_submit(
         &state,
         &tenant,
         &user,
-        Some("Modules mis à jour.".into()),
+        Some(crate::i18n::t("brand.modules_saved").into()),
         None,
     )
     .await
@@ -1478,7 +1490,7 @@ async fn tenant_create(
             &tenant,
             &user,
             None,
-            Some("Ce domaine est déjà utilisé.".into()),
+            Some(crate::i18n::t("brand.err_domain_used").into()),
             None,
         )
         .await;
