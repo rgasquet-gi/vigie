@@ -178,6 +178,7 @@ pub async fn audit(
         "admin.user_deactivated" => Some("user.deactivated"),
         "certificate.issued" => Some("certificate.issued"),
         "phishing.campaign_launched" => Some("campaign.launched"),
+        "report.suspicious" => Some("report.suspicious"),
         _ => None,
     };
     if let Some(event) = event {

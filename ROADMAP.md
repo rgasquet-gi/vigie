@@ -36,7 +36,8 @@ Le cœur reste un binaire unique avec PostgreSQL. Les fonctions optionnelles s'y
 
 - [x] **API REST** avec jetons par espace, **événements**, **webhooks** signés (et Splunk HEC), export **syslog** vers un SIEM.
 - [x] **Bouton « Signaler »** pour Outlook et Gmail (simulations reconnues, vrais messages suspects transmis à l'équipe de sécurité) et **délai moyen de signalement**.
-- [ ] Notifications et **micro-quiz dans Teams ou Slack** (module satellite).
+- [x] **Notifications Teams et Slack** (module satellite) : signalements, simulations, formation, campagnes.
+- [ ] Micro-quiz interactifs dans Teams ou Slack (application de bot).
 - [ ] **SSO SAML 2.0** (en attendant : Keycloak en intermédiaire).
 - [x] Groupes SCIM, avec rôle et service associés par l'administrateur.
 - [ ] Synchronisation LDAP planifiée.

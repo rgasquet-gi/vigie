@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Satellite « Notifications Teams et Slack » branché sur Vigie.
+#
+# Prérequis : instance où le test de fumée a tourné, lancée avec
+#   JOBS_INTERVAL_SECONDS=1
+#   EXTENSIONS='[{"slug":"notifications","name":"Notifications","url":"http://127.0.0.1:9500","menu":"Notifications","roles":["admin"]}]'
+#   EXTENSION_SECRET_NOTIFICATIONS=…
+# le satellite (NOTIFY_ALLOWED_HOSTS=127.0.0.1 NOTIFY_ALLOW_HTTP=true PORT=9500 …)
+# et le récepteur : python3 scripts/webhook-sink.py "$SINK" 9151 5515
+# Usage : BASE=… PSQL=… SINK=… scripts/notifications-test.sh
+set -u
+
+BASE="${BASE:-http://localhost:8080}"
+PSQL="${PSQL:-psql postgres://vigie:vigie@localhost:5432/vigie}"
+SINK="${SINK:?SINK doit désigner le dossier du récepteur}"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+FAILED=0
+pass() { printf '  \033[32m✓\033[0m %s\n' "$1"; }
+fail() { printf '  \033[31m✗\033[0m %s\n' "$1"; FAILED=1; }
+check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
+sql() { $PSQL -tA -c "$1"; }
+LAST_STEP=0
+next_step() {
+  while [ "$(( $(date +%s) / 30 ))" -le "$LAST_STEP" ]; do sleep 1; done
+  LAST_STEP=$(( $(date +%s) / 30 ))
+}
+totp() {
+  python3 - "$1" <<'PY'
+import base64, hmac, hashlib, struct, sys, time
+key = base64.b32decode(sys.argv[1] + "=" * (-len(sys.argv[1]) % 8))
+h = hmac.new(key, struct.pack(">Q", int(time.time()) // 30), hashlib.sha1).digest()
+o = h[-1] & 15
+print("%06d" % ((struct.unpack(">I", h[o:o + 4])[0] & 0x7fffffff) % 1000000))
+PY
+}
+A="$TMP/admin"; a() { curl -s -b "$A" -c "$A" "$@"; }
+a -o /dev/null "$BASE/login" -d email=admin@exemple.fr -d password=une-phrase-de-passe-solide
+LAST_STEP=$(( $(date +%s) / 30 )); next_step
+a -o /dev/null "$BASE/login/mfa" -d "code=$(totp "$(sql "SELECT totp_secret FROM users WHERE email='admin@exemple.fr'")")"
+code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+count() { ls "$SINK"/http-*.json 2>/dev/null | wc -l; }
+last() { ls "$SINK"/http-*.json | sort | tail -1; }
+wait_more() { for _ in $(seq 1 30); do [ "$(count)" -gt "$1" ] && return 0; sleep 0.5; done; return 1; }
+body() { python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['body'])" "$(last)"; }
+
+echo "Réglages"
+check "page des notifications dans l'espace" 'a "$BASE/m/notifications/" | grep -q "Notifications Teams et Slack"'
+check "adresse hors Slack et Microsoft refusée" 'a "$BASE/m/notifications/" -d kind=slack --data-urlencode "url=https://ailleurs.example/hook" | grep -q "Seuls les webhooks Slack"'
+a -o /dev/null "$BASE/m/notifications/" -d kind=slack --data-urlencode "url=http://127.0.0.1:9151/ok" -d events=report.suspicious -d events=campaign.launched
+check "canal enregistré, adresse masquée" 'p=$(a "$BASE/m/notifications/"); grep -q "Notifications actives vers <strong>Slack</strong>" <<<"$p" && ! grep -q "9151" <<<"$p"'
+n=$(count); a -o /dev/null -X POST "$BASE/m/notifications/test"
+check "message de test reçu (Slack)" 'wait_more $n && body | grep -q "\"text\": \"Test"'
+
+echo "Événements"
+TPL=$(sql "SELECT id FROM phishing_templates WHERE tenant_id IS NULL ORDER BY name LIMIT 1")
+a -o /dev/null "$BASE/phishing/new" -d name=Notifiee -d "template_id=$TPL" -d department=Finance
+CID=$(sql "SELECT id FROM phishing_campaigns WHERE name='Notifiee'")
+n=$(count); a -o /dev/null -X POST "$BASE/phishing/$CID/launch"
+check "campagne lancée publiée dans le canal" 'wait_more $n && body | grep -q "Campagne de simulation lancée"'
+a -o /dev/null "$BASE/phishing/reports"
+KEY=$(sql "SELECT report_key FROM tenants t JOIN users u ON u.tenant_id = t.id WHERE u.email='admin@exemple.fr'")
+n=$(count)
+curl -s -o /dev/null -H 'Content-Type: application/json' -d '{"source":"outlook","subject":"Facture","from":"x@pirate.example","reporter":"alice@exemple.fr"}' "$BASE/addin/report/$KEY"
+check "message suspect publié, avec lien vers les signalements" 'wait_more $n && body | grep -q "Message suspect signalé par alice@exemple.fr" && body | grep -q "/phishing/reports"'
+TOKEN=$(sql "SELECT token FROM phishing_targets WHERE campaign_id='$CID' LIMIT 1")
+n=$(count); curl -s -o /dev/null "$BASE/t/c/$TOKEN"; sleep 3
+check "événement non choisi (clic) : rien publié" '[ "$(count)" = "$n" ]'
+a -o /dev/null "$BASE/m/notifications/" -d kind=teams -d events=simulation.clicked
+n=$(count)
+TOKEN2=$(sql "SELECT token FROM phishing_targets WHERE campaign_id='$CID' AND token <> '$TOKEN' LIMIT 1")
+curl -s -o /dev/null "$BASE/t/c/$TOKEN2"
+check "Teams : carte adaptative, clic jamais nominatif" 'wait_more $n && body | grep -q "AdaptiveCard" && body | grep -q "Un collaborateur a cliqué" && ! body | grep -qi "bob\|alice"'
+
+echo "Panne et droits"
+a -o /dev/null "$BASE/m/notifications/" -d kind=slack --data-urlencode "url=http://127.0.0.1:9151/fail" -d events=report.suspicious
+curl -s -o /dev/null -H 'Content-Type: application/json' -d '{"source":"gmail","subject":"Autre"}' "$BASE/addin/report/$KEY"
+sleep 3
+check "canal injoignable : Vigie retentera la livraison" '[ "$(sql "SELECT count(*) FROM webhook_deliveries WHERE extension='"'"'notifications'"'"' AND delivered_at IS NULL AND attempts >= 1")" -ge 1 ]'
+HASH=$(sql "SELECT password_hash FROM users WHERE email='admin@exemple.fr'")
+sql "UPDATE users SET password_hash='$HASH', role='learner', is_active=TRUE, totp_enabled=FALSE WHERE email='bob@exemple.fr'" >/dev/null
+B="$TMP/b"; curl -s -o /dev/null -b "$B" -c "$B" "$BASE/login" -d email=bob@exemple.fr -d password=une-phrase-de-passe-solide
+check "réservé aux administrateurs" '[ "$(code -b "$B" "$BASE/m/notifications/")" = 403 ]'
+a -o /dev/null -X POST "$BASE/m/notifications/delete"
+
+exit $FAILED
