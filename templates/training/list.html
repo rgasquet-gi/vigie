@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Formation{% endblock %}
+{% block title %}{{ crate::i18n::t("nav.training") }}{% endblock %}
 {% block nav_training %}aria-current="page"{% endblock %}
 {% block content %}
 <div class="page">
   <div class="page-head">
     <div>
-      <h1>Formation</h1>
-      <p class="muted">{{ completed }} module(s) validé(s) sur {{ courses.len() }}.</p>
+      <h1>{{ crate::i18n::t("nav.training") }}</h1>
+      <p class="muted">{{ crate::i18n::t2("training.count", "done", completed, "total", courses.len()) }}</p>
     </div>
   </div>
   <ul class="list">

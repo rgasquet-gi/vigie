@@ -1,17 +1,17 @@
 {% extends "base.html" %}
-{% block title %}Boîte à outils{% endblock %}
+{% block title %}{{ crate::i18n::t("nav.toolkit") }}{% endblock %}
 {% block nav_toolkit %}aria-current="page"{% endblock %}
 {% block content %}
 <div class="page">
-  <h1>Boîte à outils</h1>
-  <p class="muted">Ce qu'il vous faut quand vous avez un doute.</p>
+  <h1>{{ crate::i18n::t("nav.toolkit") }}</h1>
+  <p class="muted">{{ crate::i18n::t("toolkit.intro") }}</p>
 
   <section class="section" aria-labelledby="h-tools">
-    <h2 id="h-tools">Vérifier par vous-même</h2>
-    <p class="small muted">Ces outils fonctionnent entièrement dans votre navigateur : rien n'est envoyé au serveur.</p>
+    <h2 id="h-tools">{{ crate::i18n::t("toolkit.check") }}</h2>
+    <p class="small muted">{{ crate::i18n::t("toolkit.local") }}</p>
     <div class="tiles">
-      <a class="tile" href="/toolkit/tools/url"><strong>Analyser un lien</strong>Repérez les signaux suspects d'une adresse avant de cliquer.</a>
-      <a class="tile" href="/toolkit/tools/password"><strong>Tester un mot de passe</strong>Estimez la robustesse d'un mot de passe ou d'une phrase de passe.</a>
+      <a class="tile" href="/toolkit/tools/url">{{ crate::i18n::t("toolkit.tile_url")|safe }}</a>
+      <a class="tile" href="/toolkit/tools/password">{{ crate::i18n::t("toolkit.tile_pw")|safe }}</a>
     </div>
   </section>
 
@@ -21,7 +21,7 @@
     <div class="tiles">
       {% for r in g.items %}
         {% if let Some(url) = r.external_url %}
-        <a class="tile" href="{{ url }}" target="_blank" rel="noopener noreferrer"><strong>{{ r.title }}</strong>{{ r.summary }} <span class="muted">(site externe)</span></a>
+        <a class="tile" href="{{ url }}" target="_blank" rel="noopener noreferrer"><strong>{{ r.title }}</strong>{{ r.summary }} <span class="muted">{{ crate::i18n::t("toolkit.external") }}</span></a>
         {% else %}
         <a class="tile" href="/toolkit/{{ r.id }}"><strong>{{ r.title }}</strong>{{ r.summary }}</a>
         {% endif %}

@@ -124,7 +124,7 @@ async fn register_options(
     if !user.totp_enabled {
         return Ok(json_error(
             StatusCode::BAD_REQUEST,
-            "Activez d'abord la double authentification par code.",
+            crate::i18n::t("passkey.mfa_first"),
         ));
     }
     let (rp_id, _) = relying_party(&state, &headers)?;
@@ -141,7 +141,7 @@ async fn register_options(
     if existing.len() as i64 >= MAX_PASSKEYS {
         return Ok(json_error(
             StatusCode::BAD_REQUEST,
-            "Dix passkeys au plus par compte.",
+            crate::i18n::t("passkey.max"),
         ));
     }
     let challenge = new_challenge(&state, user.id, "register").await?;
@@ -180,7 +180,7 @@ async fn register(
     if !user.totp_enabled {
         return Ok(json_error(
             StatusCode::BAD_REQUEST,
-            "Activez d'abord la double authentification par code.",
+            crate::i18n::t("passkey.mfa_first"),
         ));
     }
     let (rp_id, origin) = relying_party(&state, &headers)?;
@@ -188,12 +188,15 @@ async fn register(
         webauthn::unb64(&body.client_data),
         webauthn::unb64(&body.attestation),
     ) else {
-        return Ok(json_error(StatusCode::BAD_REQUEST, "Réponse illisible."));
+        return Ok(json_error(
+            StatusCode::BAD_REQUEST,
+            crate::i18n::t("passkey.unreadable"),
+        ));
     };
     let Some(challenge) = take_challenge(&state, &client_data, user.id, "register").await? else {
         return Ok(json_error(
             StatusCode::BAD_REQUEST,
-            "Défi expiré : recommencez.",
+            crate::i18n::t("passkey.expired"),
         ));
     };
     let reg = match webauthn::verify_registration(
@@ -208,7 +211,7 @@ async fn register(
             tracing::warn!(error = %e, "passkey refusée");
             return Ok(json_error(
                 StatusCode::BAD_REQUEST,
-                &format!("Passkey refusée : {e}."),
+                &crate::i18n::t1("passkey.refused_detail", "detail", &e),
             ));
         }
     };
@@ -244,7 +247,7 @@ async fn register(
     if inserted == 0 {
         return Ok(json_error(
             StatusCode::CONFLICT,
-            "Cette passkey est déjà enregistrée.",
+            crate::i18n::t("passkey.exists"),
         ));
     }
     db::audit(
@@ -352,7 +355,7 @@ async fn login_options(
     if ids.is_empty() {
         return Ok(json_error(
             StatusCode::NOT_FOUND,
-            "Aucune passkey pour ce compte sur ce domaine.",
+            crate::i18n::t("passkey.none"),
         ));
     }
     let challenge = new_challenge(&state, pending.user.id, "login").await?;
@@ -392,7 +395,7 @@ async fn login(
             jar,
             json_error(
                 StatusCode::TOO_MANY_REQUESTS,
-                "Trop de tentatives : reconnectez-vous.",
+                crate::i18n::t("passkey.throttled"),
             ),
         )
             .into_response());
@@ -405,13 +408,16 @@ async fn login(
         webauthn::unb64(&body.signature),
     );
     let (Ok(cred_id), Ok(client_data), Ok(auth_data), Ok(signature)) = decoded else {
-        return Ok(json_error(StatusCode::BAD_REQUEST, "Réponse illisible."));
+        return Ok(json_error(
+            StatusCode::BAD_REQUEST,
+            crate::i18n::t("passkey.unreadable"),
+        ));
     };
     let fail = |msg: &str| json_error(StatusCode::UNAUTHORIZED, msg);
     let Some(challenge) = take_challenge(&state, &client_data, pending.user.id, "login").await?
     else {
         throttle::record(&state.pool, &key).await?;
-        return Ok(fail("Défi expiré : recommencez."));
+        return Ok(fail(crate::i18n::t("passkey.expired")));
     };
     let client = state.pool.get().await?;
     let Some(row) = client
@@ -422,7 +428,7 @@ async fn login(
         .await?
     else {
         throttle::record(&state.pool, &key).await?;
-        return Ok(fail("Passkey inconnue pour ce compte."));
+        return Ok(fail(crate::i18n::t("passkey.unknown")));
     };
     let stored = row.get::<_, i64>("sign_count").clamp(0, u32::MAX as i64) as u32;
     let count = match webauthn::verify_assertion(
@@ -446,7 +452,7 @@ async fn login(
                 json!({ "via": "passkey", "reason": e.to_string() }),
             )
             .await;
-            return Ok(fail("Passkey refusée."));
+            return Ok(fail(crate::i18n::t("passkey.refused")));
         }
     };
     client

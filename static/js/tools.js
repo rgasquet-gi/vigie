@@ -2,6 +2,11 @@
 // Aucune donnée saisie n'est envoyée au serveur.
 (function () {
   "use strict";
+  // Textes traduits, fournis par la page (bloc JSON, sans script en ligne).
+  let TEXTS = {};
+  try { TEXTS = JSON.parse(document.getElementById("tools-i18n")?.textContent || "{}"); } catch { TEXTS = {}; }
+  const t = (key, args = {}) =>
+    (TEXTS[key] || key).replace(/\{(\w+)\}/g, (m, name) => (name in args ? String(args[name]) : m));
 
   // Bouton « Imprimer » des fiches (pas de gestionnaire en ligne : compatible CSP).
   document.querySelectorAll("[data-print]").forEach((b) => b.addEventListener("click", () => window.print()));
@@ -24,18 +29,18 @@
       let bits = v.length * Math.log2(Math.max(pool, 1));
       const advice = [];
       const lower = v.toLowerCase();
-      if (COMMON.some((w) => lower.includes(w))) { bits = Math.min(bits, 20); advice.push("Contient un mot de passe très courant."); }
-      if (/(.)\1{2,}/.test(v)) { bits *= 0.8; advice.push("Évitez les caractères répétés."); }
-      if (/(19|20)\d{2}/.test(v)) { bits *= 0.85; advice.push("Une année est facile à deviner."); }
-      if (v.length < 12) advice.push("Visez au moins 12 caractères, idéalement une phrase de passe de 4 mots ou plus.");
+      if (COMMON.some((w) => lower.includes(w))) { bits = Math.min(bits, 20); advice.push(t("pw_common")); }
+      if (/(.)\1{2,}/.test(v)) { bits *= 0.8; advice.push(t("pw_repeat")); }
+      if (/(19|20)\d{2}/.test(v)) { bits *= 0.85; advice.push(t("pw_year")); }
+      if (v.length < 12) advice.push(t("pw_length"));
       const levels = [
-        [28, "Très faible", "#c53030"], [45, "Faible", "#dd6b20"],
-        [60, "Moyen", "#b7791f"], [80, "Robuste", "#0e9f6e"], [Infinity, "Très robuste", "#0e9f6e"],
+        [28, t("pw_very_weak"), "#c53030"], [45, t("pw_weak"), "#dd6b20"],
+        [60, t("pw_medium"), "#b7791f"], [80, t("pw_strong"), "#0e9f6e"], [Infinity, t("pw_very_strong"), "#0e9f6e"],
       ];
       const [, label, color] = levels.find(([max]) => bits < max);
       bar.style.width = v ? Math.min(100, bits / 1.0) + "%" : "0";
       bar.style.background = color;
-      verdict.textContent = v ? `${label} (≈ ${Math.round(bits)} bits d'entropie estimée)` : "";
+      verdict.textContent = v ? t("pw_verdict", { label, bits: Math.round(bits) }) : "";
       tips.replaceChildren(...advice.map((t) => Object.assign(document.createElement("li"), { textContent: t })));
     });
   }
@@ -55,27 +60,27 @@
       if (!raw) { verdict.textContent = ""; list.replaceChildren(); return; }
       let u;
       try { u = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : "http://" + raw); }
-      catch { verdict.textContent = "Adresse illisible."; list.replaceChildren(); return; }
+      catch { verdict.textContent = t("url_unreadable"); list.replaceChildren(); return; }
 
       const host = u.hostname.toLowerCase();
       const labels = host.split(".");
       const tld = labels[labels.length - 1];
-      if (u.protocol !== "https:") findings.push("Connexion non chiffrée (pas de https).");
-      if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.startsWith("[")) findings.push("Adresse IP à la place d'un nom de domaine.");
-      if (host.includes("xn--")) findings.push("Nom de domaine en punycode (xn--) : il peut imiter visuellement un autre site.");
-      if (raw.includes("@") && raw.indexOf("@") < (raw.indexOf("/", 8) === -1 ? raw.length : raw.indexOf("/", 8))) findings.push("Présence de « @ » avant le domaine : le vrai site est ce qui suit le @.");
-      if (labels.length > 4) findings.push("Nombreux sous-domaines : le vrai domaine est la fin de l'adresse (" + labels.slice(-2).join(".") + ").");
-      if (SHORTENERS.includes(host)) findings.push("Lien raccourci : la destination réelle est masquée.");
-      if (RISKY_TLDS.includes(tld)) findings.push("Extension de domaine (." + tld + ") fréquemment utilisée dans des campagnes malveillantes.");
-      if (/-{2,}|\d{4,}/.test(host)) findings.push("Nom de domaine inhabituel (tirets multiples ou longue suite de chiffres).");
+      if (u.protocol !== "https:") findings.push(t("url_http"));
+      if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.startsWith("[")) findings.push(t("url_ip"));
+      if (host.includes("xn--")) findings.push(t("url_punycode"));
+      if (raw.includes("@") && raw.indexOf("@") < (raw.indexOf("/", 8) === -1 ? raw.length : raw.indexOf("/", 8))) findings.push(t("url_at"));
+      if (labels.length > 4) findings.push(t("url_subdomains", { domain: labels.slice(-2).join(".") }));
+      if (SHORTENERS.includes(host)) findings.push(t("url_shortener"));
+      if (RISKY_TLDS.includes(tld)) findings.push(t("url_tld", { tld }));
+      if (/-{2,}|\d{4,}/.test(host)) findings.push(t("url_odd"));
       const path = (u.pathname + u.search).toLowerCase();
       const lures = LURES.filter((w) => path.includes(w) || labels.slice(0, -2).some((l) => l.includes(w)));
-      if (lures.length) findings.push("Mots incitatifs dans l'adresse : " + lures.join(", ") + ".");
-      if (raw.length > 120) findings.push("Adresse très longue, ce qui peut servir à masquer la destination.");
+      if (lures.length) findings.push(t("url_lures", { words: lures.join(", ") }));
+      if (raw.length > 120) findings.push(t("url_long"));
 
       verdict.textContent = findings.length === 0
-        ? "Aucun signal d'alerte évident. Vérifiez quand même que le domaine (" + labels.slice(-2).join(".") + ") est bien celui attendu."
-        : findings.length + " signal(aux) d'alerte : en cas de doute, ne cliquez pas et signalez.";
+        ? t("url_clean", { domain: labels.slice(-2).join(".") })
+        : t("url_count", { n: findings.length });
       list.replaceChildren(...findings.map((t) => Object.assign(document.createElement("li"), { textContent: t })));
     });
   }

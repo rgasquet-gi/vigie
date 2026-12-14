@@ -161,6 +161,20 @@ pub fn mail_lang(user_locale: Option<String>, tenant_locale: &str) -> &'static s
     supported(tenant_locale).unwrap_or("fr")
 }
 
+/// Textes d'un préfixe (`tools.`) en JSON, pour les scripts de la page ;
+/// `<` est échappé pour ne jamais fermer le bloc `<script>` qui les porte.
+pub fn json_subset(prefix: &str) -> String {
+    let lang = current();
+    let fr = &CATALOGS["fr"];
+    let map: std::collections::BTreeMap<&str, &str> = fr
+        .keys()
+        .filter_map(|k| k.strip_prefix(prefix).map(|short| (short, lookup(lang, k))))
+        .collect();
+    serde_json::to_string(&map)
+        .unwrap_or_else(|_| "{}".into())
+        .replace('<', "\\u003c")
+}
+
 /// Intergiciel : ouvre le contexte de langue de la requête (cookie, sinon
 /// français) ; l'espace, une fois connu, l'affine avec [`adopt`].
 pub async fn middleware(req: axum::extract::Request, next: axum::middleware::Next) -> Response {
@@ -301,6 +315,16 @@ mod tests {
         assert_eq!(negotiate(&h, "de"), "de");
         h.insert(header::COOKIE, "vigie_lang=en".parse().unwrap());
         assert_eq!(negotiate(&h, "de"), "en");
+    }
+
+    #[test]
+    fn script_texts() {
+        let json = json_subset("tools.");
+        let map: HashMap<String, String> = serde_json::from_str(&json).unwrap();
+        assert_eq!(map["pw_weak"], "Faible");
+        assert!(!json.contains('<'));
+        let en = with("en", || json_subset("tools."));
+        assert!(en.contains("Very weak"));
     }
 
     fn placeholders(s: &str) -> BTreeSet<String> {

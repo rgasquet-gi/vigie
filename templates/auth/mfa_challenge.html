@@ -20,4 +20,4 @@
   </section>
 </div>
 {% endblock %}
-{% block scripts %}{% if passkeys %}<script src="/static/js/passkeys.js" defer></script>{% endif %}{% endblock %}
+{% block scripts %}{% if passkeys %}<script type="application/json" id="passkey-i18n">{{ crate::i18n::json_subset("passkey.")|safe }}</script><script src="/static/js/passkeys.js" defer></script>{% endif %}{% endblock %}

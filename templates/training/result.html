@@ -1,14 +1,14 @@
 {% extends "base.html" %}
-{% block title %}Résultat · {{ title }}{% endblock %}
+{% block title %}{{ crate::i18n::t("training.result") }} · {{ title }}{% endblock %}
 {% block nav_training %}aria-current="page"{% endblock %}
 {% block content %}
 <div class="page narrow">
-  <a class="back" href="/training">Retour aux modules</a>
+  <a class="back" href="/training">{{ crate::i18n::t("training.back") }}</a>
   <h1>{{ title }}</h1>
   {% if passed %}
-  <div class="alert success" role="status">Bravo, module validé avec {{ score }} % de bonnes réponses.</div>
+  <div class="alert success" role="status">{{ crate::i18n::t1("training.passed", "score", score) }}</div>
   {% else %}
-  <div class="alert warn" role="status">{{ score }} % de bonnes réponses : il en faut {{ threshold }} % pour valider. Relisez le module et réessayez.</div>
+  <div class="alert warn" role="status">{{ crate::i18n::t2("training.failed", "score", score, "threshold", threshold) }}</div>
   {% endif %}
 
   {% include "partials/rewards.html" %}
@@ -27,9 +27,9 @@
     {% endfor %}
     <div class="actions">
       {% if passed %}
-      <a class="btn" href="/training">Voir les autres modules</a>
+      <a class="btn" href="/training">{{ crate::i18n::t("training.others") }}</a>
       {% else %}
-      <a class="btn" href="/training/{{ id }}">Relire et réessayer</a>
+      <a class="btn" href="/training/{{ id }}">{{ crate::i18n::t("training.retry") }}</a>
       {% endif %}
     </div>
   </div>

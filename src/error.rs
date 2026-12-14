@@ -33,11 +33,17 @@ impl IntoResponse for AppError {
             AppError::Unauthorized => return Redirect::to("/login").into_response(),
             AppError::MfaChallenge => return Redirect::to("/login/mfa").into_response(),
             AppError::MfaRequired => return Redirect::to("/account/mfa").into_response(),
-            AppError::Forbidden => (StatusCode::FORBIDDEN, "Accès refusé.".to_string()),
-            AppError::NotFound => (StatusCode::NOT_FOUND, "Page introuvable.".to_string()),
+            AppError::Forbidden => (
+                StatusCode::FORBIDDEN,
+                crate::i18n::t("error.forbidden").to_string(),
+            ),
+            AppError::NotFound => (
+                StatusCode::NOT_FOUND,
+                crate::i18n::t("error.not_found").to_string(),
+            ),
             AppError::TenantNotFound => (
                 StatusCode::NOT_FOUND,
-                "Aucun espace n'est configuré pour ce domaine.".to_string(),
+                crate::i18n::t("error.no_tenant").to_string(),
             ),
             AppError::BadRequest(msg) => (StatusCode::BAD_REQUEST, msg),
             AppError::Internal(ref err) if seat_limit_of(err).is_some() => (
@@ -52,17 +58,19 @@ impl IntoResponse for AppError {
                 tracing::error!(error = ?err, "erreur interne");
                 (
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    "Une erreur interne est survenue.".to_string(),
+                    crate::i18n::t("error.internal").to_string(),
                 )
             }
         };
         let body = format!(
-            "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>{code}</title>\
+            "<!doctype html><html lang=\"{lang}\"><head><meta charset=\"utf-8\"><title>{code}</title>\
              <link rel=\"stylesheet\" href=\"/static/css/app.css\"></head>\
              <body><main class=\"page narrow\"><div class=\"panel\"><h1>{code}</h1><p>{msg}</p>\
-             <p><a href=\"/\">Retour à l'accueil</a></p></div></main></body></html>",
+             <p><a href=\"/\">{home}</a></p></div></main></body></html>",
             code = status.as_u16(),
             msg = html_escape(&message),
+            lang = crate::i18n::current(),
+            home = html_escape(crate::i18n::t("nav.back_home")),
         );
         (status, Html(body)).into_response()
     }

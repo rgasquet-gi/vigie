@@ -1,54 +1,54 @@
 {% extends "base.html" %}
-{% block title %}Double authentification{% endblock %}
+{% block title %}{{ crate::i18n::t("mfa.title") }}{% endblock %}
 {% block content %}
 <div class="auth">
   <section class="panel" aria-labelledby="h-setup">
-    <h1 id="h-setup">Double authentification</h1>
+    <h1 id="h-setup">{{ crate::i18n::t("mfa.title") }}</h1>
     {% if let Some(m) = message %}<div class="alert success" role="status">{{ m }}</div>{% endif %}
     {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
     {% if !recovery_codes.is_empty() %}
       <div class="recovery" aria-labelledby="h-recovery">
-        <h2 id="h-recovery">Vos codes de secours</h2>
-        <p>Ils remplacent le code de l'application si vous perdez votre téléphone. Chacun ne sert qu'une fois. <strong>Notez-les maintenant</strong> et rangez-les en lieu sûr (gestionnaire de mots de passe, coffre) : ils ne seront plus affichés.</p>
+        <h2 id="h-recovery">{{ crate::i18n::t("mfa.recovery_title") }}</h2>
+        <p>{{ crate::i18n::t("mfa.recovery_intro")|safe }}</p>
         <ul class="recovery-codes">{% for c in recovery_codes %}<li><code>{{ c }}</code></li>{% endfor %}</ul>
       </div>
     {% endif %}
     {% if enabled %}
-      <p>La double authentification est <strong>active</strong> sur votre compte.</p>
-      <p class="{% if recovery_left <= 2 %}alert warn{% else %}muted{% endif %}">Codes de secours restants : <strong>{{ recovery_left }}</strong>.{% if recovery_left <= 2 %} Générez-en de nouveaux.{% endif %}</p>
+      <p>{{ crate::i18n::t("mfa.active")|safe }}</p>
+      <p class="{% if recovery_left <= 2 %}alert warn{% else %}muted{% endif %}">{{ crate::i18n::t("mfa.left") }} <strong>{{ recovery_left }}</strong>.{% if recovery_left <= 2 %} {{ crate::i18n::t("mfa.renew") }}{% endif %}</p>
       <form method="post" action="/account/mfa/recovery" class="form">
-        <label>Code de votre application <input class="code" name="code" inputmode="numeric" pattern="[0-9 ]{6,7}" autocomplete="one-time-code" required></label>
-        <div class="actions"><button class="btn ghost">Générer de nouveaux codes de secours</button></div>
+        <label>{{ crate::i18n::t("mfa.app_code") }} <input class="code" name="code" inputmode="numeric" pattern="[0-9 ]{6,7}" autocomplete="one-time-code" required></label>
+        <div class="actions"><button class="btn ghost">{{ crate::i18n::t("mfa.regenerate") }}</button></div>
       </form>
-      <h2>Passkeys</h2>
-      <p class="small muted">Une passkey (empreinte, visage, code de l'appareil ou clé de sécurité) remplace le code à la connexion et ne peut pas être dérobée par un faux site.</p>
+      <h2>{{ crate::i18n::t("mfa.passkeys") }}</h2>
+      <p class="small muted">{{ crate::i18n::t("mfa.passkeys_intro") }}</p>
       {% if !passkeys.is_empty() %}
       <div class="table-wrap"><table class="table">
-        <thead><tr><th scope="col">Nom</th><th scope="col">Ajoutée le</th><th scope="col">Dernier usage</th><th scope="col"><span class="skip">Action</span></th></tr></thead>
+        <thead><tr><th scope="col">{{ crate::i18n::t("mfa.col_name") }}</th><th scope="col">{{ crate::i18n::t("mfa.col_added") }}</th><th scope="col">{{ crate::i18n::t("mfa.col_used") }}</th><th scope="col"><span class="skip">{{ crate::i18n::t("mfa.col_action") }}</span></th></tr></thead>
         <tbody>{% for p in passkeys %}<tr><th scope="row">{{ p.name }}</th><td>{{ p.created }}</td><td>{{ p.last_used }}</td>
-          <td><form method="post" action="/account/passkeys/{{ p.id }}/delete"><button class="link danger">Retirer</button></form></td></tr>{% endfor %}</tbody>
+          <td><form method="post" action="/account/passkeys/{{ p.id }}/delete"><button class="link danger">{{ crate::i18n::t("mfa.remove") }}</button></form></td></tr>{% endfor %}</tbody>
       </table></div>
       {% endif %}
       <form id="passkey-add" class="form" hidden>
-        <label>Nom de la passkey <input name="name" maxlength="60" placeholder="Ordinateur portable"></label>
+        <label>{{ crate::i18n::t("mfa.passkey_name") }} <input name="name" maxlength="60" placeholder="{{ crate::i18n::t("mfa.passkey_placeholder") }}"></label>
         <p class="alert error" id="passkey-error" role="alert" hidden></p>
-        <div class="actions"><button class="btn ghost">Ajouter une passkey</button></div>
+        <div class="actions"><button class="btn ghost">{{ crate::i18n::t("mfa.passkey_add") }}</button></div>
       </form>
-      <p><a class="btn" href="/">Retour à l'accueil</a></p>
+      <p><a class="btn" href="/">{{ crate::i18n::t("nav.back_home") }}</a></p>
     {% else %}
       <ol>
-        <li>Ouvrez votre application d'authentification (Microsoft Authenticator, Google Authenticator, FreeOTP, Bitwarden…).</li>
-        <li>Scannez ce QR code{% if !otpauth_url.is_empty() %}, ou sur mobile <a href="{{ otpauth_url }}">touchez ce lien</a>{% endif %}.
+        <li>{{ crate::i18n::t("mfa.step1") }}</li>
+        <li>{{ crate::i18n::t("mfa.scan") }}{% if !otpauth_url.is_empty() %}{{ crate::i18n::t("mfa.or_mobile") }} <a href="{{ otpauth_url }}">{{ crate::i18n::t("mfa.tap_link") }}</a>{% endif %}.
           <div class="qr-box">{{ qr|safe }}</div>
-          Sinon, ajoutez un compte avec cette clé :<br><code class="secret">{{ secret }}</code></li>
-        <li>Saisissez le code à 6 chiffres affiché pour confirmer.</li>
+          {{ crate::i18n::t("mfa.manual") }}<br><code class="secret">{{ secret }}</code></li>
+        <li>{{ crate::i18n::t("mfa.step3") }}</li>
       </ol>
       <form method="post" action="/account/mfa" class="form">
-        <label>Code <input class="code" name="code" inputmode="numeric" pattern="[0-9 ]{6,7}" autocomplete="one-time-code" required></label>
-        <div class="actions"><button class="btn">Activer</button></div>
+        <label>{{ crate::i18n::t("mfa.code") }} <input class="code" name="code" inputmode="numeric" pattern="[0-9 ]{6,7}" autocomplete="one-time-code" required></label>
+        <div class="actions"><button class="btn">{{ crate::i18n::t("mfa.activate") }}</button></div>
       </form>
     {% endif %}
   </section>
 </div>
 {% endblock %}
-{% block scripts %}{% if enabled %}<script src="/static/js/passkeys.js" defer></script>{% endif %}{% endblock %}
+{% block scripts %}{% if enabled %}<script type="application/json" id="passkey-i18n">{{ crate::i18n::json_subset("passkey.")|safe }}</script><script src="/static/js/passkeys.js" defer></script>{% endif %}{% endblock %}
