@@ -1,66 +1,66 @@
 {% extends "base.html" %}
-{% block title %}Utilisateurs{% endblock %}
+{% block title %}{{ crate::i18n::t("admin.users") }}{% endblock %}
 {% block nav_admin %}aria-current="page"{% endblock %}
 {% block content %}
 <div class="page">
   {% let section = "users" %}{% include "partials/admin_nav.html" %}
-  <h1>Utilisateurs</h1>
+  <h1>{{ crate::i18n::t("admin.users") }}</h1>
 
   {% if let Some(m) = message %}<div class="alert success" role="status">{{ m }}</div>{% endif %}
   {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
 
   {% if !created.is_empty() && !delivers %}
   <div class="alert warn">
-    <p><strong>Liens d'activation à transmettre.</strong> Les e-mails ne partent pas sur cette instance (<code>MAIL_MODE=log</code>) : envoyez ces liens personnels par un canal sûr. Chacun reste valable 7 jours.</p>
+    <p><strong>{{ crate::i18n::t("users.links_title") }}</strong> {{ crate::i18n::t("users.links_help")|safe }}</p>
     <div class="table-wrap">
       <table class="table">
-        <thead><tr><th scope="col">Adresse e-mail</th><th scope="col">Lien d'activation</th></tr></thead>
+        <thead><tr><th scope="col">{{ crate::i18n::t("form.email") }}</th><th scope="col">{{ crate::i18n::t("users.activation_link") }}</th></tr></thead>
         <tbody>{% for c in created %}<tr><th scope="row">{{ c.email }}</th><td>{% if let Some(l) = c.link %}<code class="break">{{ l }}</code>{% endif %}</td></tr>{% endfor %}</tbody>
       </table>
     </div>
   </div>
   {% else if !created.is_empty() && created.len() > 1 %}
-  <div class="alert success" role="status">{{ created.len() }} invitations envoyées.</div>
+  <div class="alert success" role="status">{{ crate::i18n::t1("users.invites_sent", "n", created.len()) }}</div>
   {% endif %}
 
   <div class="row">
     <form method="post" action="/admin/users" class="panel form grow-1">
-      <h2>Ajouter une personne</h2>
-      <label>Adresse e-mail <input type="email" name="email" required></label>
-      <label>Nom <input name="name" required></label>
-      <label>Service <input name="department" placeholder="Général"></label>
-      <label>Téléphone mobile <span class="small muted">(facultatif, format international)</span> <input type="tel" name="phone" placeholder="+33612345678" autocomplete="off"></label>
-      <label>Rôle
+      <h2>{{ crate::i18n::t("users.add") }}</h2>
+      <label>{{ crate::i18n::t("form.email") }} <input type="email" name="email" required></label>
+      <label>{{ crate::i18n::t("qr.name") }} <input name="name" required></label>
+      <label>{{ crate::i18n::t("dash.col_dept") }} <input name="department" placeholder="{{ crate::i18n::t("users.general") }}"></label>
+      <label>{{ crate::i18n::t("users.phone") }} <span class="small muted">{{ crate::i18n::t("users.phone_hint") }}</span> <input type="tel" name="phone" placeholder="+33612345678" autocomplete="off"></label>
+      <label>{{ crate::i18n::t("users.role") }}
         <select name="role">
-          <option value="learner">Collaborateur</option>
-          <option value="manager">Responsable (consulte les indicateurs)</option>
-          <option value="admin">Administrateur</option>
+          <option value="learner">{{ crate::i18n::t("role.learner") }}</option>
+          <option value="manager">{{ crate::i18n::t("users.role_manager_help") }}</option>
+          <option value="admin">{{ crate::i18n::t("role.admin") }}</option>
         </select>
       </label>
-      <div class="actions"><button class="btn">Ajouter</button></div>
+      <div class="actions"><button class="btn">{{ crate::i18n::t("common.add") }}</button></div>
     </form>
     <form method="post" action="/admin/users/import" class="panel form grow-1">
-      <h2>Importer un fichier CSV</h2>
-      <p class="small muted">Chaque nouvelle personne reçoit une invitation par e-mail pour choisir son mot de passe. Une ligne par personne : <code>email;nom;service;rôle;téléphone</code> (téléphone facultatif, au format <code>+33612345678</code>). Rôle : <code>learner</code> (par défaut), <code>manager</code> ou <code>admin</code>. Les comptes existants sont mis à jour.</p>
-      <label>Contenu du fichier
+      <h2>{{ crate::i18n::t("users.import") }}</h2>
+      <p class="small muted">{{ crate::i18n::t("users.import_help")|safe }}</p>
+      <label>{{ crate::i18n::t("users.csv") }}
         <textarea name="csv" placeholder="email;nom;service;role&#10;alice.martin@exemple.fr;Alice Martin;Finance;learner"></textarea>
       </label>
-      <div class="actions"><button class="btn">Importer</button></div>
+      <div class="actions"><button class="btn">{{ crate::i18n::t("users.do_import") }}</button></div>
     </form>
   </div>
 
   <section class="section" aria-labelledby="h-list">
-    <h2 id="h-list">{{ users.len() }} compte(s)</h2>
+    <h2 id="h-list">{{ crate::i18n::t1("users.count", "n", users.len()) }}</h2>
     <div class="table-wrap">
       <table class="table">
-        <thead><tr><th scope="col">Nom</th><th scope="col">Adresse e-mail</th><th scope="col">Service</th><th scope="col">Rôle</th><th scope="col">Double authentification</th><th scope="col">Statut</th><th scope="col"><span class="skip">Action</span></th></tr></thead>
+        <thead><tr><th scope="col">{{ crate::i18n::t("qr.name") }}</th><th scope="col">{{ crate::i18n::t("form.email") }}</th><th scope="col">{{ crate::i18n::t("dash.col_dept") }}</th><th scope="col">{{ crate::i18n::t("users.role") }}</th><th scope="col">{{ crate::i18n::t("mfa.title") }}</th><th scope="col">{{ crate::i18n::t("users.col_status") }}</th><th scope="col"><span class="skip">{{ crate::i18n::t("mfa.col_action") }}</span></th></tr></thead>
         <tbody>
         {% for u in users %}
         <tr{% if !u.active %} class="inactive"{% endif %}>
-          <th scope="row">{{ u.name }}</th><td>{{ u.email }}</td><td>{{ u.department }}</td><td>{{ u.role }}</td>
-          <td>{% if u.mfa %}<span class="badge ok">active</span>{% else %}<span class="badge">non</span>{% endif %}</td>
-          <td>{% if !u.active %}Désactivé{% else if u.pending %}<span class="badge warn">invité</span>{% else %}Actif{% endif %}</td>
-          <td class="row-actions">{% if !u.active && u.id != current_id %}<a class="link" href="/admin/users/{{ u.id }}/export.json">Exporter</a> <details class="inline-confirm"><summary class="link danger">Effacer</summary><form method="post" action="/admin/users/{{ u.id }}/erase"><label class="check small"><input type="checkbox" name="confirm" required> Effacer définitivement ce compte et ses données</label><button class="btn danger small">Effacer</button></form></details>{% endif %}{% if u.active %}{% if u.pending %}<form method="post" action="/admin/users/{{ u.id }}/invite"><button class="link">Renvoyer l'invitation</button></form>{% endif %}{% if u.mfa && u.id != current_id %}<form method="post" action="/admin/users/{{ u.id }}/mfa-reset"><button class="link">Réinitialiser la double authentification</button></form>{% endif %}<form method="post" action="/admin/users/{{ u.id }}/deactivate"><button class="link danger">Désactiver</button></form>{% endif %}</td>
+          <th scope="row">{{ u.name }}</th><td>{{ u.email }}</td><td>{{ u.department }}</td><td>{{ crate::i18n::t_static(format!("role.{}", u.role).as_str()) }}</td>
+          <td>{% if u.mfa %}<span class="badge ok">{{ crate::i18n::t("users.mfa_on") }}</span>{% else %}<span class="badge">{{ crate::i18n::t("users.mfa_off") }}</span>{% endif %}</td>
+          <td>{% if !u.active %}{{ crate::i18n::t("users.disabled") }}{% else if u.pending %}<span class="badge warn">{{ crate::i18n::t("users.invited") }}</span>{% else %}{{ crate::i18n::t("users.active") }}{% endif %}</td>
+          <td class="row-actions">{% if !u.active && u.id != current_id %}<a class="link" href="/admin/users/{{ u.id }}/export.json">{{ crate::i18n::t("users.export") }}</a> <details class="inline-confirm"><summary class="link danger">{{ crate::i18n::t("users.erase") }}</summary><form method="post" action="/admin/users/{{ u.id }}/erase"><label class="check small"><input type="checkbox" name="confirm" required> {{ crate::i18n::t("users.erase_confirm") }}</label><button class="btn danger small">{{ crate::i18n::t("users.erase") }}</button></form></details>{% endif %}{% if u.active %}{% if u.pending %}<form method="post" action="/admin/users/{{ u.id }}/invite"><button class="link">{{ crate::i18n::t("users.resend") }}</button></form>{% endif %}{% if u.mfa && u.id != current_id %}<form method="post" action="/admin/users/{{ u.id }}/mfa-reset"><button class="link">{{ crate::i18n::t("users.mfa_reset") }}</button></form>{% endif %}<form method="post" action="/admin/users/{{ u.id }}/deactivate"><button class="link danger">{{ crate::i18n::t("users.deactivate") }}</button></form>{% endif %}</td>
         </tr>
         {% endfor %}
         </tbody>

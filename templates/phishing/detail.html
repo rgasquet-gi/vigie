@@ -3,85 +3,85 @@
 {% block nav_phishing %}aria-current="page"{% endblock %}
 {% block content %}
 <div class="page">
-  <a class="back" href="/phishing">Toutes les campagnes</a>
+  <a class="back" href="/phishing">{{ crate::i18n::t("phish.all") }}</a>
   <div class="page-head">
     <div>
       <h1>{{ name }}</h1>
-      <p class="muted">Modèle « {{ template_name }} ». {{ targets.len() }} destinataire(s).</p>
+      <p class="muted">{{ crate::i18n::t2("phish.summary", "template", template_name, "n", targets.len()) }}</p>
     </div>
     <span class="badge {{ status_class }}">{{ status_label }}</span>
   </div>
 
   {% if mail_mode == "log" %}
-  <div class="alert warn">Mode d'envoi « log » : les e-mails sont journalisés par le serveur, pas réellement envoyés.</div>
+  <div class="alert warn">{{ crate::i18n::t("phish.log_mode") }}</div>
   {% endif %}
 
   {% if let Some(u) = user %}{% if u.is_admin %}
     {% if status == "draft" || status == "scheduled" %}
     {% if let Some(at) = scheduled %}
     <div class="alert info" role="status">
-      <p><strong>Lancement planifié le {{ at }}</strong> ({{ timezone }}){% if spread_hours > 0 %}, envois répartis sur {{ spread_hours }} heure(s){% endif %}.{% if let Some(r) = recurrence %} Récurrence : {{ r }}.{% endif %}</p>
-      <form method="post" action="/phishing/{{ id }}/unschedule"><button class="link">Annuler la planification</button></form>
+      <p><strong>{{ crate::i18n::t1("phish.scheduled_on", "at", at) }}</strong> ({{ timezone }}){% if spread_hours > 0 %}{{ crate::i18n::t1("phish.spread_over", "n", spread_hours) }}{% endif %}.{% if let Some(r) = recurrence %} {{ crate::i18n::t1("phish.recurrence", "r", r) }}{% endif %}</p>
+      <form method="post" action="/phishing/{{ id }}/unschedule"><button class="link">{{ crate::i18n::t("phish.unschedule") }}</button></form>
     </div>
     {% endif %}
     <div class="row">
     <section class="panel section-tight grow-1" aria-labelledby="h-launch">
-      <h2 id="h-launch">Lancer maintenant</h2>
-      <p>{{ targets.len() }} e-mail(s). Chaque clic mène à la page pédagogique, qui ne contient aucun formulaire.</p>
+      <h2 id="h-launch">{{ crate::i18n::t("phish.launch_now") }}</h2>
+      <p>{{ crate::i18n::t1("phish.launch_help", "n", targets.len()) }}</p>
       <details class="confirm">
-        <summary class="btn">Lancer la campagne</summary>
+        <summary class="btn">{{ crate::i18n::t("phish.launch") }}</summary>
         <div class="confirm-box">
           <form method="post" action="/phishing/{{ id }}/launch" class="form">
-            <label>Étaler les envois sur <span class="hint">0 : tout part immédiatement. Un envoi étalé évite que les collègues se préviennent entre eux.</span>
-              <select name="spread_hours"><option value="0">0 heure</option><option value="4">4 heures</option><option value="8">8 heures</option><option value="24">24 heures</option><option value="72">3 jours</option></select></label>
-            <div class="actions"><button class="btn">Confirmer le lancement</button></div>
+            <label>{{ crate::i18n::t("phish.spread") }} <span class="hint">{{ crate::i18n::t("phish.spread_help") }}</span>
+              <select name="spread_hours"><option value="0">{{ crate::i18n::t1("phish.hours", "n", 0) }}</option><option value="4">{{ crate::i18n::t1("phish.hours", "n", 4) }}</option><option value="8">{{ crate::i18n::t1("phish.hours", "n", 8) }}</option><option value="24">{{ crate::i18n::t1("phish.hours", "n", 24) }}</option><option value="72">{{ crate::i18n::t("phish.days3") }}</option></select></label>
+            <div class="actions"><button class="btn">{{ crate::i18n::t("phish.confirm") }}</button></div>
           </form>
         </div>
       </details>
     </section>
     <section class="panel section-tight grow-1" aria-labelledby="h-schedule">
-      <h2 id="h-schedule">Planifier</h2>
+      <h2 id="h-schedule">{{ crate::i18n::t("phish.schedule") }}</h2>
       <form method="post" action="/phishing/{{ id }}/schedule" class="form">
-        <label>Date et heure <span class="hint">Fuseau {{ timezone }}.</span><input type="datetime-local" name="at" required></label>
-        <label>Étaler les envois sur
-          <select name="spread_hours"><option value="0">0 heure</option><option value="4">4 heures</option><option value="8" selected>8 heures</option><option value="24">24 heures</option><option value="72">3 jours</option></select></label>
-        <label>Répéter
-          <select name="recurrence_months"><option value="">Non</option><option value="1">Tous les mois</option><option value="3">Tous les 3 mois</option><option value="6">Tous les 6 mois</option><option value="12">Tous les ans</option></select></label>
-        <label class="check"><input type="checkbox" name="rotate_templates" value="on"> Changer de modèle (même difficulté) à chaque occurrence</label>
-        <div class="actions"><button class="btn ghost">Planifier</button></div>
+        <label>{{ crate::i18n::t("phish.datetime") }} <span class="hint">{{ crate::i18n::t1("phish.tz", "tz", timezone) }}</span><input type="datetime-local" name="at" required></label>
+        <label>{{ crate::i18n::t("phish.spread") }}
+          <select name="spread_hours"><option value="0">{{ crate::i18n::t1("phish.hours", "n", 0) }}</option><option value="4">{{ crate::i18n::t1("phish.hours", "n", 4) }}</option><option value="8" selected>{{ crate::i18n::t1("phish.hours", "n", 8) }}</option><option value="24">{{ crate::i18n::t1("phish.hours", "n", 24) }}</option><option value="72">{{ crate::i18n::t("phish.days3") }}</option></select></label>
+        <label>{{ crate::i18n::t("phish.repeat") }}
+          <select name="recurrence_months"><option value="">{{ crate::i18n::t("common.no") }}</option><option value="1">{{ crate::i18n::t("phish.monthly") }}</option><option value="3">{{ crate::i18n::t1("phish.every_n", "n", 3) }}</option><option value="6">{{ crate::i18n::t1("phish.every_n", "n", 6) }}</option><option value="12">{{ crate::i18n::t("phish.yearly") }}</option></select></label>
+        <label class="check"><input type="checkbox" name="rotate_templates" value="on"> {{ crate::i18n::t("phish.rotate") }}</label>
+        <div class="actions"><button class="btn ghost">{{ crate::i18n::t("phish.schedule") }}</button></div>
       </form>
     </section>
     </div>
     {% else if status == "running" %}
     <form method="post" action="/phishing/{{ id }}/complete" class="actions">
-      <button class="btn ghost">Clôturer la campagne</button>
-      <span class="small muted">Plus aucun événement ne sera enregistré après la clôture.</span>
+      <button class="btn ghost">{{ crate::i18n::t("phish.close") }}</button>
+      <span class="small muted">{{ crate::i18n::t("phish.close_help") }}</span>
     </form>
     {% endif %}
   {% endif %}{% endif %}
 
   <div class="kpis section">
-    <div class="kpi"><strong>{{ sent }}</strong>envoyés</div>
-    <div class="kpi"><strong>{{ opened }}</strong>ouvertures</div>
-    <div class="kpi bad"><strong>{{ clicked }}</strong>clics</div>
-    <div class="kpi good"><strong>{{ reported }}</strong>signalements</div>
-    {% if let Some(d) = report_delay %}<div class="kpi good"><strong>{{ d }}</strong>délai moyen de signalement</div>{% endif %}
+    <div class="kpi"><strong>{{ sent }}</strong>{{ crate::i18n::t("phish.k_sent") }}</div>
+    <div class="kpi"><strong>{{ opened }}</strong>{{ crate::i18n::t("phish.k_opened") }}</div>
+    <div class="kpi bad"><strong>{{ clicked }}</strong>{{ crate::i18n::t("phish.k_clicked") }}</div>
+    <div class="kpi good"><strong>{{ reported }}</strong>{{ crate::i18n::t("phish.k_reported") }}</div>
+    {% if let Some(d) = report_delay %}<div class="kpi good"><strong>{{ d }}</strong>{{ crate::i18n::t("dash.kpi_delay") }}</div>{% endif %}
   </div>
 
   <div class="row">
     <section class="grow-2" aria-labelledby="h-targets">
-      <h2 id="h-targets">Résultats par personne</h2>
+      <h2 id="h-targets">{{ crate::i18n::t("phish.by_person") }}</h2>
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th scope="col">Collaborateur</th><th scope="col">Service</th><th scope="col">Envoyé</th><th scope="col">Ouvert</th><th scope="col">Cliqué</th><th scope="col">Signalé</th></tr></thead>
+          <thead><tr><th scope="col">{{ crate::i18n::t("phish.col_person") }}</th><th scope="col">{{ crate::i18n::t("dash.col_dept") }}</th><th scope="col">{{ crate::i18n::t("phish.col_s") }}</th><th scope="col">{{ crate::i18n::t("phish.col_o") }}</th><th scope="col">{{ crate::i18n::t("phish.col_c") }}</th><th scope="col">{{ crate::i18n::t("phish.col_r") }}</th></tr></thead>
           <tbody>
           {% for t in targets %}
           <tr>
             <th scope="row">{{ t.name }}</th><td>{{ t.department }}</td>
-            <td>{% if t.sent %}Oui{% else %}Non{% endif %}</td>
-            <td>{% if t.opened %}Oui{% endif %}</td>
-            <td>{% if t.clicked %}<span class="badge ko">cliqué</span>{% endif %}</td>
-            <td>{% if t.reported %}<span class="badge ok">signalé</span>{% endif %}</td>
+            <td>{% if t.sent %}{{ crate::i18n::t("common.yes") }}{% else %}{{ crate::i18n::t("common.no") }}{% endif %}</td>
+            <td>{% if t.opened %}{{ crate::i18n::t("common.yes") }}{% endif %}</td>
+            <td>{% if t.clicked %}<span class="badge ko">{{ crate::i18n::t("phish.b_clicked") }}</span>{% endif %}</td>
+            <td>{% if t.reported %}<span class="badge ok">{{ crate::i18n::t("phish.b_reported") }}</span>{% endif %}</td>
           </tr>
           {% endfor %}
           </tbody>
@@ -89,9 +89,9 @@
       </div>
     </section>
     <section class="grow-1" aria-labelledby="h-preview">
-      <h2 id="h-preview">Message</h2>
+      <h2 id="h-preview">{{ crate::i18n::t("phish.message") }}</h2>
       <div class="mail-preview">
-        <header>De : {{ sender_name }}<br>Objet : {{ subject }}</header>
+        <header>{{ crate::i18n::t("phish.from") }} {{ sender_name }}<br>{{ crate::i18n::t("phish.subject") }} {{ subject }}</header>
         <div class="body">{{ preview_html|safe }}</div>
       </div>
     </section>

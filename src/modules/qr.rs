@@ -135,7 +135,10 @@ async fn page_tpl(
             PosterRow {
                 id: r.get::<_, Uuid>("id").to_string(),
                 name: r.get("name"),
-                lure_label: lure(&code).map(|l| l.1).unwrap_or("").to_string(),
+                lure_label: lure(&code)
+                    .map(|l| crate::i18n::t_static(&format!("lure.{}.label", l.0)))
+                    .unwrap_or("")
+                    .to_string(),
                 location: r.get("location"),
                 active: r.get("active"),
                 scans: r.get("scans"),
@@ -151,7 +154,7 @@ async fn page_tpl(
             .iter()
             .map(|l| LureOption {
                 code: l.0,
-                label: l.1,
+                label: crate::i18n::t_static(&format!("lure.{}.label", l.0)),
             })
             .collect(),
         message,
@@ -191,7 +194,7 @@ async fn create(
             &tenant,
             &user,
             None,
-            Some("Nom et accroche requis.".into()),
+            Some(crate::i18n::t("qr.err_required").into()),
         )
         .await;
     }
@@ -223,9 +226,7 @@ async fn create(
         &state,
         &tenant,
         &user,
-        Some(format!(
-            "Affiche « {name} » créée : téléchargez-la et imprimez-la."
-        )),
+        Some(crate::i18n::t1("qr.created", "name", name)),
         None,
     )
     .await
@@ -260,7 +261,7 @@ async fn close(
         &state,
         &tenant,
         &user,
-        Some("Affiche clôturée : les scans ne sont plus comptés.".into()),
+        Some(crate::i18n::t("qr.closed_msg").into()),
         None,
     )
     .await
@@ -284,7 +285,10 @@ async fn poster(
         .ok_or(AppError::NotFound)?;
     let code: String = row.get("lure");
     let token: String = row.get("token");
-    let (_, _, title, text, signature) = *lure(&code).ok_or(AppError::NotFound)?;
+    let (code, ..) = *lure(&code).ok_or(AppError::NotFound)?;
+    let title = crate::i18n::t_static(&format!("lure.{code}.title"));
+    let text = crate::i18n::t_static(&format!("lure.{code}.text"));
+    let signature = crate::i18n::t_static(&format!("lure.{code}.from"));
     let base = tenant::public_base_url(&state.pool, &state.config, tenant.id).await?;
     let url = format!("{base}/q/{token}");
     let qr = qrcode::QrCode::with_error_correction_level(url.as_bytes(), qrcode::EcLevel::M)

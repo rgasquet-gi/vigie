@@ -160,9 +160,7 @@ pub fn normalize_phone(raw: &str) -> Result<Option<String>, String> {
     if ok {
         Ok(Some(compact))
     } else {
-        Err(format!(
-            "Numéro de téléphone invalide « {raw} » (format international attendu : +33612345678)"
-        ))
+        Err(crate::i18n::t1("users.err_phone", "raw", raw))
     }
 }
 
@@ -176,7 +174,7 @@ fn parse_user(
     let phone = normalize_phone(phone)?;
     let email = email.trim().to_lowercase();
     if !email.contains('@') || email.len() > 254 {
-        return Err(format!("Adresse e-mail invalide : « {email} »"));
+        return Err(crate::i18n::t1("users.err_email", "email", &email));
     }
     let name = name.trim();
     let department = department.trim();
@@ -187,9 +185,7 @@ fn parse_user(
         role
     };
     if !ROLES.contains(&role.as_str()) {
-        return Err(format!(
-            "Rôle inconnu « {role} » (admin, manager ou learner)"
-        ));
+        return Err(crate::i18n::t1("users.err_role", "role", &role));
     }
     Ok(NewUser {
         name: if name.is_empty() {
@@ -270,10 +266,7 @@ async fn invite_new(
         }),
         Err(AppError::Internal(e)) => {
             tracing::warn!(error = ?e, email = %u.email, "invitation non envoyée");
-            errors.push(format!(
-                "Invitation non envoyée à {} : vérifiez la configuration SMTP, puis utilisez « Renvoyer l'invitation ».",
-                u.email
-            ));
+            errors.push(crate::i18n::t1("users.err_invite", "email", &u.email));
         }
         Err(e) => return Err(e),
     }
@@ -314,10 +307,7 @@ async fn user_create(
     let is_new = match upsert_user(&state, tenant.id, &new).await {
         Ok(v) => v,
         Err(e) if e.seat_limit().is_some() => {
-            let msg = format!(
-                "Nombre maximal de comptes actifs atteint pour votre offre ({}).",
-                e.seat_limit().unwrap_or_default()
-            );
+            let msg = crate::i18n::t1("users.err_seats", "max", e.seat_limit().unwrap_or_default());
             return users_tpl(&state, &tenant, &user, vec![], None, Some(msg)).await;
         }
         Err(e) => return Err(e),
@@ -334,8 +324,8 @@ async fn user_create(
     )
     .await;
     let message = match (is_new, state.mailer.delivers() && !created.is_empty()) {
-        (None, _) => Some(format!("{} mis à jour.", new.email)),
-        (Some(_), true) => Some(format!("Invitation envoyée à {}.", new.email)),
+        (None, _) => Some(crate::i18n::t1("users.updated", "email", &new.email)),
+        (Some(_), true) => Some(crate::i18n::t1("users.invited_msg", "email", &new.email)),
         (Some(_), false) => None,
     };
     let error = (!errors.is_empty()).then(|| errors.join(" "));
@@ -385,19 +375,21 @@ async fn users_import(
                 }
                 Ok(None) => updated += 1,
                 Err(e) if e.seat_limit().is_some() => {
-                    errors.push(format!(
-                        "Ligne {} : nombre maximal de comptes actifs atteint ({}) ; import arrêté.",
+                    errors.push(crate::i18n::t2(
+                        "users.err_line_seats",
+                        "line",
                         n + 1,
-                        e.seat_limit().unwrap_or_default()
+                        "max",
+                        e.seat_limit().unwrap_or_default(),
                     ));
                     break;
                 }
                 Err(e) => return Err(e),
             },
-            Err(msg) => errors.push(format!("Ligne {} : {msg}", n + 1)),
+            Err(msg) => errors.push(crate::i18n::t2("users.err_line", "line", n + 1, "msg", msg)),
         }
         if created.len() + updated > 5000 {
-            errors.push("Import limité à 5 000 lignes par envoi.".into());
+            errors.push(crate::i18n::t("users.err_limit").into());
             break;
         }
     }
@@ -409,9 +401,12 @@ async fn users_import(
         serde_json::json!({ "created": created.len(), "updated": updated, "errors": errors.len() }),
     )
     .await;
-    let message = Some(format!(
-        "Import terminé : {} créé(s), {updated} mis à jour.",
-        created.len()
+    let message = Some(crate::i18n::t2(
+        "users.imported",
+        "created",
+        created.len(),
+        "updated",
+        updated,
     ));
     let error = if errors.is_empty() {
         None
@@ -458,7 +453,7 @@ async fn user_reinvite(
     )
     .await;
     let message = (state.mailer.delivers() && !created.is_empty())
-        .then(|| format!("Invitation renvoyée à {}.", u.email));
+        .then(|| crate::i18n::t1("users.reinvited", "email", &u.email));
     let error = (!errors.is_empty()).then(|| errors.join(" "));
     users_tpl(&state, &tenant, &user, created, message, error).await
 }
@@ -472,7 +467,7 @@ async fn user_deactivate(
     require_admin(&user, &state)?;
     if id == user.id {
         return Err(AppError::BadRequest(
-            "Vous ne pouvez pas désactiver votre propre compte.".into(),
+            crate::i18n::t("users.err_self").into(),
         ));
     }
     let client = state.pool.get().await?;
@@ -507,7 +502,7 @@ async fn user_mfa_reset(
     require_admin(&user, &state)?;
     if id == user.id {
         return Err(AppError::BadRequest(
-            "Utilisez vos codes de secours, ou demandez à un autre administrateur.".into(),
+            crate::i18n::t("users.err_self_mfa").into(),
         ));
     }
     let client = state.pool.get().await?;

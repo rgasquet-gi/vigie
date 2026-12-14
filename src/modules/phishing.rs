@@ -142,10 +142,10 @@ struct LandingTpl {
 
 fn status_label(status: &str) -> String {
     match status {
-        "draft" => "Brouillon",
-        "scheduled" => "Planifiée",
-        "running" => "En cours",
-        "completed" => "Terminée",
+        "draft" => crate::i18n::t("campaign.draft"),
+        "scheduled" => crate::i18n::t("campaign.scheduled"),
+        "running" => crate::i18n::t("campaign.running"),
+        "completed" => crate::i18n::t("campaign.completed"),
         _ => status,
     }
     .to_string()
@@ -287,7 +287,7 @@ async fn new_submit(
             &state,
             &tenant,
             &user,
-            Some("Donnez un nom à la campagne.".into()),
+            Some(crate::i18n::t("phish.err_name").into()),
         )
         .await?
         .into_response());
@@ -305,7 +305,9 @@ async fn new_submit(
         .await?
         .is_some();
     if !visible {
-        return Err(AppError::BadRequest("Modèle inconnu.".into()));
+        return Err(AppError::BadRequest(
+            crate::i18n::t("phish.err_template").into(),
+        ));
     }
     let campaign_id: Uuid = tx
         .query_one(
@@ -331,7 +333,7 @@ async fn new_submit(
             &state,
             &tenant,
             &user,
-            Some("Aucun utilisateur actif ne correspond à cette sélection.".into()),
+            Some(crate::i18n::t("phish.err_nobody").into()),
         )
         .await?
         .into_response());
@@ -410,12 +412,12 @@ async fn detail(
         spread_hours: c.get("spread_hours"),
         recurrence: c.get::<_, Option<i32>>("recurrence_months").map(|m| {
             let every = if m == 1 {
-                "tous les mois".to_string()
+                crate::i18n::t("phish.rec_monthly").to_string()
             } else {
-                format!("tous les {m} mois")
+                crate::i18n::t1("phish.rec_every", "n", m)
             };
             if c.get::<_, bool>("rotate_templates") {
-                format!("{every}, avec un autre modèle de même difficulté à chaque fois")
+                crate::i18n::t1("phish.rec_rotate", "every", every)
             } else {
                 every
             }
@@ -520,7 +522,11 @@ async fn schedule(
         "" | "0" => None,
         v => match v.parse::<i32>() {
             Ok(n) if [1, 2, 3, 6, 12].contains(&n) => Some(n),
-            _ => return Err(AppError::BadRequest("Récurrence inconnue.".into())),
+            _ => {
+                return Err(AppError::BadRequest(
+                    crate::i18n::t("phish.err_recurrence").into(),
+                ))
+            }
         },
     };
     let at = form.at.trim();
@@ -530,7 +536,9 @@ async fn schedule(
         && at.as_bytes()[10] == b'T'
         && at.chars().filter(|c| c.is_ascii_digit()).count() == 12;
     if !valid {
-        return Err(AppError::BadRequest("Date de lancement invalide.".into()));
+        return Err(AppError::BadRequest(
+            crate::i18n::t("phish.err_date").into(),
+        ));
     }
     let client = state.pool.get().await?;
     let row = client
@@ -552,7 +560,7 @@ async fn schedule(
             ],
         )
         .await
-        .map_err(|_| AppError::BadRequest("Date de lancement invalide.".into()))?;
+        .map_err(|_| AppError::BadRequest(crate::i18n::t("phish.err_date").into()))?;
     if row.is_none() {
         return Err(AppError::BadRequest(
             "Planification impossible : campagne déjà lancée, ou date passée.".into(),
@@ -1022,7 +1030,7 @@ pub fn format_delay(secs: f64) -> String {
     match m {
         m if m < 60 => format!("{m} min"),
         m if m < 48 * 60 => format!("{} h {:02}", m / 60, m % 60),
-        m => format!("{} j", (m + 720) / 1440),
+        m => crate::i18n::t1("unit.days", "n", (m + 720) / 1440),
     }
 }
 
