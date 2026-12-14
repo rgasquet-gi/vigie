@@ -1,16 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Analyser un lien{% endblock %}
+{% block title %}{{ crate::i18n::t("url.title") }}{% endblock %}
 {% block nav_toolkit %}aria-current="page"{% endblock %}
 {% block content %}
 <div class="page narrow">
-  <a class="back" href="/toolkit">Boîte à outils</a>
+  <a class="back" href="/toolkit">{{ crate::i18n::t("nav.toolkit") }}</a>
   <section class="panel">
-    <h1>Analyser un lien</h1>
-    <p class="muted">Copiez l'adresse (clic droit, « Copier le lien »), sans l'ouvrir, puis collez-la ici. L'analyse ne visite jamais le lien. Elle repère des signaux d'alerte courants, mais ne garantit pas qu'un lien est sûr.</p>
-    <label>Adresse à analyser <input type="text" id="url" autocomplete="off" spellcheck="false" placeholder="https://…"></label>
+    <h1>{{ crate::i18n::t("url.title") }}</h1>
+    <p class="muted">{{ crate::i18n::t("url.intro") }}</p>
+    <label>{{ crate::i18n::t("url.label") }} <input type="text" id="url" autocomplete="off" spellcheck="false" placeholder="https://…"></label>
     <p id="url-verdict" class="verdict section" aria-live="polite"></p>
     <ul id="url-findings"></ul>
   </section>
 </div>
 {% endblock %}
-{% block scripts %}<script src="/static/js/tools.js" defer></script>{% endblock %}
+{% block scripts %}<script type="application/json" id="tools-i18n">{{ crate::i18n::json_subset("tools.")|safe }}</script><script src="/static/js/tools.js" defer></script>{% endblock %}

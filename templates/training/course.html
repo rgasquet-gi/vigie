@@ -3,16 +3,16 @@
 {% block nav_training %}aria-current="page"{% endblock %}
 {% block content %}
 <div class="page narrow">
-  <a class="back" href="/training">Retour aux modules</a>
+  <a class="back" href="/training">{{ crate::i18n::t("training.back") }}</a>
   <article class="prose">
-    <p class="small muted">{{ duration }} minutes</p>
+    <p class="small muted">{{ crate::i18n::t1("training.minutes", "n", duration) }}</p>
     <h1>{{ title }}</h1>
     {{ content_html|safe }}
   </article>
 
   {% if !exercises.is_empty() %}
   <section class="section" aria-labelledby="h-exercises">
-    <h2 id="h-exercises">Entraînez-vous</h2>
+    <h2 id="h-exercises">{{ crate::i18n::t("training.practice") }}</h2>
     <ul class="list">
       {% for e in exercises %}
       <li>
@@ -26,8 +26,8 @@
 
   {% if !questions.is_empty() %}
   <form method="post" action="/training/{{ id }}/quiz" class="panel quiz section" aria-labelledby="h-quiz">
-    <h2 id="h-quiz">Quiz</h2>
-    <p class="small muted">Il faut 80 % de bonnes réponses pour valider le module.</p>
+    <h2 id="h-quiz">{{ crate::i18n::t("training.quiz") }}</h2>
+    <p class="small muted">{{ crate::i18n::t("training.threshold") }}</p>
     {% for q in questions %}
     <fieldset>
       <legend>{{ loop.index }}. {{ q.prompt }}</legend>
@@ -38,7 +38,7 @@
       </div>
     </fieldset>
     {% endfor %}
-    <div class="actions"><button class="btn">Valider mes réponses</button></div>
+    <div class="actions"><button class="btn">{{ crate::i18n::t("training.submit") }}</button></div>
   </form>
   {% endif %}
 </div>

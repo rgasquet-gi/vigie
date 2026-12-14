@@ -3,6 +3,10 @@
 // connexion depuis la page de vérification.
 (function () {
   "use strict";
+  // Textes traduits, fournis par la page (bloc JSON, sans script en ligne).
+  var TEXTS = {};
+  try { TEXTS = JSON.parse((document.getElementById("passkey-i18n") || {}).textContent || "{}"); } catch (e) { TEXTS = {}; }
+  function t(key) { return TEXTS[key] || key; }
   if (!window.PublicKeyCredential) { return; }
 
   function fromB64(s) {
@@ -25,7 +29,7 @@
       body: JSON.stringify(body || {})
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) {
-        if (!r.ok) { throw new Error(d.error || "Opération refusée."); }
+        if (!r.ok) { throw new Error(d.error || t("js_refused")); }
         return d;
       });
     });
@@ -34,9 +38,9 @@
     if (el) { el.textContent = msg; el.hidden = !msg; }
   }
   function reason(err) {
-    if (err && err.name === "NotAllowedError") { return "Opération annulée ou expirée."; }
-    if (err && err.name === "InvalidStateError") { return "Cette passkey est déjà enregistrée."; }
-    return (err && err.message) || "Opération impossible.";
+    if (err && err.name === "NotAllowedError") { return t("js_cancelled"); }
+    if (err && err.name === "InvalidStateError") { return t("exists"); }
+    return (err && err.message) || t("js_impossible");
   }
 
   var add = document.getElementById("passkey-add");

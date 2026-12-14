@@ -648,7 +648,7 @@ async fn mfa_setup_submit(
             &state,
             &tenant,
             &user,
-            Some("Code invalide, réessayez.".into()),
+            Some(crate::i18n::t("mfa.err_retry").into()),
             None,
             None,
         )
@@ -676,7 +676,7 @@ async fn mfa_setup_submit(
         &tenant,
         &user,
         None,
-        Some("La double authentification est activée sur votre compte.".into()),
+        Some(crate::i18n::t("mfa.enabled").into()),
         Some(codes),
     )
     .await
@@ -697,7 +697,7 @@ async fn mfa_recovery_submit(
             &state,
             &tenant,
             &user,
-            Some("Code invalide ou déjà utilisé : attendez le code suivant.".into()),
+            Some(crate::i18n::t("mfa.err_used").into()),
             None,
             None,
         )
@@ -717,7 +717,7 @@ async fn mfa_recovery_submit(
         &tenant,
         &user,
         None,
-        Some("Nouveaux codes de secours générés ; les précédents ne fonctionnent plus.".into()),
+        Some(crate::i18n::t("mfa.regenerated").into()),
         Some(codes),
     )
     .await

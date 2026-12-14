@@ -42,9 +42,9 @@ pub struct ExerciseCard {
 
 pub fn kind_label(kind: &str) -> &'static str {
     match kind {
-        "spot" => "Repérez les indices",
-        "truefalse" => "Vrai ou faux",
-        _ => "Mise en situation",
+        "spot" => crate::i18n::t("ex.kind_spot"),
+        "truefalse" => crate::i18n::t("ex.kind_truefalse"),
+        _ => crate::i18n::t("ex.kind_scenario"),
     }
 }
 
@@ -70,11 +70,12 @@ pub async fn cards(
                 title: r.get("title"),
                 kind_label: kind_label(&r.get::<_, String>("kind")),
                 status: match best {
-                    Some(100) => "Parfait".into(),
-                    Some(s) => format!("Meilleur score : {s} %"),
-                    None => format!(
-                        "À faire, jusqu'à {} points",
-                        points::EXERCICE + points::EXERCICE_PARFAIT
+                    Some(100) => crate::i18n::t("ex.status_perfect").into(),
+                    Some(s) => crate::i18n::t1("ex.status_best", "score", s),
+                    None => crate::i18n::t1(
+                        "ex.status_todo",
+                        "points",
+                        points::EXERCICE + points::EXERCICE_PARFAIT,
                     ),
                 },
                 done: best == Some(100),
@@ -307,7 +308,11 @@ fn truefalse(data: &Value, answers: Option<&HashMap<String, String>>) -> (Vec<Tr
                         chose_true: chosen == Some(true),
                         chose_false: chosen == Some(false),
                         ok: chosen == Some(answer),
-                        answer_label: if answer { "Vrai" } else { "Faux" },
+                        answer_label: if answer {
+                            crate::i18n::t("ex.True")
+                        } else {
+                            crate::i18n::t("ex.False")
+                        },
                         why: if answers.is_some() {
                             text(it, "why")
                         } else {

@@ -69,6 +69,8 @@ curl -s -b "$L" -c "$L" -o /dev/null "$BASE/lang" -d lang=es -d back=/
 check "préférence du compte enregistrée" '[ "$(sql "SELECT locale FROM users WHERE email = '"'"'alice@exemple.fr'"'"'")" = es ]'
 page=$(curl -s -b "$L" "$BASE/progression")
 check "progression en espagnol (grades, badges, points)" 'grep -q "Mi progreso" <<<"$page" && grep -q "Grumete" <<<"$page" && grep -q "Primer paso" <<<"$page"'
+check "formation et boîte à outils en espagnol" 'curl -s -b "$L" "$BASE/training" | grep -q "módulo(s) validado(s)" && curl -s -b "$L" "$BASE/toolkit/tools/url" | grep -q "\"url_clean\":\"Ninguna señal"'
+check "page d'erreur traduite" 'curl -s -b "$L" "$BASE/training/00000000-0000-0000-0000-000000000000" | grep -q "Página no encontrada."'
 check "accueil en espagnol" 'curl -s -b "$L" "$BASE/" | grep -q "Hola"'
 before=$(wc -l < "$LOG")
 curl -s -o /dev/null "$BASE/password/forgot" -d email=alice@exemple.fr

@@ -272,13 +272,13 @@ async fn submit_quiz(
                         (
                             "correct",
                             if chosen == Some(oi) {
-                                "Votre réponse, correcte"
+                                crate::i18n::t("quiz.yours_correct")
                             } else {
-                                "Bonne réponse"
+                                crate::i18n::t("quiz.correct")
                             },
                         )
                     } else if chosen == Some(oi) {
-                        ("wrong", "Votre réponse")
+                        ("wrong", crate::i18n::t("quiz.yours"))
                     } else {
                         ("", "")
                     };
