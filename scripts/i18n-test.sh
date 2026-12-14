@@ -51,6 +51,7 @@ a -o /dev/null "$BASE/login" -d email=admin@exemple.fr -d password=une-phrase-de
 LAST_STEP=$(( $(date +%s) / 30 )); next_step
 a -o /dev/null "$BASE/login/mfa" -d "code=$(totp "$(sql "SELECT totp_secret FROM users WHERE email='admin@exemple.fr'")")"
 brand() { a "$BASE/admin/branding" -d name=Vigie -d primary_color=%234b3fd1 -d accent_color=%23e8a33d "$@"; }
+check "administration traduite" 'a -H "Cookie: vigie_lang=de" "$BASE/admin/users" | grep -q "Person hinzufügen" && a -H "Cookie: vigie_lang=en" "$BASE/dashboard" | grep -q "Overall risk score"'
 check "langue inconnue refusée" 'brand -d locale=pt | grep -q "Langue inconnue"'
 brand -d locale=auto -o /dev/null
 check "réglage enregistré" '[ "$(sql "SELECT locale FROM tenants WHERE slug = '"'"'default'"'"'")" = auto ]'

@@ -55,9 +55,7 @@ pub async fn verify_async(password: String, stored: Option<String>) -> bool {
 
 pub fn validate_strength(password: &str) -> Result<(), String> {
     if password.chars().count() < MIN_LENGTH {
-        return Err(format!(
-            "Le mot de passe doit contenir au moins {MIN_LENGTH} caractères."
-        ));
+        return Err(crate::i18n::t1("setpw.err_short", "n", MIN_LENGTH));
     }
     Ok(())
 }

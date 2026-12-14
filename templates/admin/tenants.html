@@ -1,38 +1,38 @@
 {% extends "base.html" %}
-{% block title %}Espaces clients{% endblock %}
+{% block title %}{{ crate::i18n::t("admin.tenants") }}{% endblock %}
 {% block nav_admin %}aria-current="page"{% endblock %}
 {% block content %}
 <div class="page">
   {% let section = "tenants" %}{% include "partials/admin_nav.html" %}
-  <div class="page-head"><h1>Espaces clients</h1><div class="row-actions"><a class="btn ghost" href="/admin/tenants/overview">Vue d'ensemble</a></div></div>
+  <div class="page-head"><h1>{{ crate::i18n::t("admin.tenants") }}</h1><div class="row-actions"><a class="btn ghost" href="/admin/tenants/overview">{{ crate::i18n::t("tenants.overview") }}</a></div></div>
   {% if let Some(m) = message %}<div class="alert success" role="status">{{ m }}</div>{% endif %}
   {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
   {% if let Some(c) = created %}{% if let Some(l) = c.link %}
   <div class="alert warn">
-    <p><strong>Lien d'activation de l'administrateur du client.</strong> Les e-mails ne partent pas sur cette instance (<code>MAIL_MODE=log</code>) : transmettez ce lien personnel à <code>{{ c.email }}</code> par un canal sûr. La double authentification lui sera demandée à la première connexion.</p>
+    <p><strong>{{ crate::i18n::t("tenants.link_title") }}</strong> {{ crate::i18n::t1("tenants.link_help", "email", c.email|e)|safe }}</p>
     <p><code class="break">{{ l }}</code></p>
   </div>
   {% endif %}{% endif %}
 
   <div class="row">
     <form method="post" action="/admin/tenants" class="panel form grow-1">
-      <h2>Nouvel espace client</h2>
-      <label>Nom du client <input name="name" required></label>
-      <label>Identifiant <span class="hint">Minuscules, chiffres et tirets.</span><input name="slug" pattern="[a-z0-9][a-z0-9\-]{1,62}" placeholder="acme" required></label>
-      <label>Domaine <input name="domain" placeholder="securite.acme.fr" required></label>
-      <label>Nom de l'administrateur du client <input name="admin_name" required></label>
-      <label>Son adresse e-mail <input type="email" name="admin_email" required></label>
-      <p class="small muted">L'espace hérite de vos couleurs et de votre logo ; le client les personnalise ensuite. Son domaine devient actif une fois vérifié.</p>
-      <div class="actions"><button class="btn">Créer l'espace</button></div>
+      <h2>{{ crate::i18n::t("tenants.new") }}</h2>
+      <label>{{ crate::i18n::t("tenants.name") }} <input name="name" required></label>
+      <label>{{ crate::i18n::t("tenants.slug") }} <span class="hint">{{ crate::i18n::t("tenants.slug_hint") }}</span><input name="slug" pattern="[a-z0-9][a-z0-9\-]{1,62}" placeholder="acme" required></label>
+      <label>{{ crate::i18n::t("tenants.domain") }} <input name="domain" placeholder="securite.acme.fr" required></label>
+      <label>{{ crate::i18n::t("tenants.admin_name") }} <input name="admin_name" required></label>
+      <label>{{ crate::i18n::t("tenants.admin_email") }} <input type="email" name="admin_email" required></label>
+      <p class="small muted">{{ crate::i18n::t("tenants.inherit") }}</p>
+      <div class="actions"><button class="btn">{{ crate::i18n::t("tenants.create") }}</button></div>
     </form>
     <section class="grow-2" aria-labelledby="h-clients">
-      <h2 id="h-clients">Vos clients</h2>
+      <h2 id="h-clients">{{ crate::i18n::t("tenants.yours") }}</h2>
       {% if children.is_empty() %}
-      <div class="panel"><p>Aucun espace client pour l'instant.</p></div>
+      <div class="panel"><p>{{ crate::i18n::t("tenants.none") }}</p></div>
       {% else %}
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th scope="col">Client</th><th scope="col">Domaine</th><th scope="col" class="num">Comptes actifs</th><th scope="col">Offre</th></tr></thead>
+          <thead><tr><th scope="col">{{ crate::i18n::t("tenants.client") }}</th><th scope="col">{{ crate::i18n::t("tenants.domain") }}</th><th scope="col" class="num">{{ crate::i18n::t("tenants.active") }}</th><th scope="col">{{ crate::i18n::t("tenants.offer") }}</th></tr></thead>
           <tbody>
           {% for c in children %}
           <tr>
@@ -40,22 +40,22 @@
             <td>
               {% if let Some(d) = c.domain %}
                 <code>{{ d.domain }}</code>
-                {% if d.verified %} <span class="badge ok">Vérifié</span>{% else %}
+                {% if d.verified %} <span class="badge ok">{{ crate::i18n::t("brand.verified") }}</span>{% else %}
                 <br><span class="small">TXT <code>{{ d.challenge }}</code> = <code>{{ d.token }}</code></span>
-                <form method="post" action="/admin/domains/verify"><input type="hidden" name="domain" value="{{ d.domain }}"><input type="hidden" name="back" value="tenants"><button class="link">Vérifier</button></form>
+                <form method="post" action="/admin/domains/verify"><input type="hidden" name="domain" value="{{ d.domain }}"><input type="hidden" name="back" value="tenants"><button class="link">{{ crate::i18n::t("brand.verify") }}</button></form>
                 {% endif %}
               {% endif %}
             </td>
             <td class="num">{{ c.users }}{% if let Some(s) = c.seats %} / {{ s }}{% endif %}</td>
             <td>
-              <details><summary class="link">Offre</summary>
+              <details><summary class="link">{{ crate::i18n::t("tenants.offer") }}</summary>
                 <form method="post" action="/admin/tenants/{{ c.slug }}/modules" class="form small">
                   {% for m in c.modules %}<label class="check"><input type="checkbox" name="module" value="{{ m.code }}"{% if m.licensed %} checked{% endif %}> {{ m.label }}</label>{% endfor %}
-                  <button class="btn ghost">Enregistrer</button>
+                  <button class="btn ghost">{{ crate::i18n::t("form.save") }}</button>
                 </form>
                 <form method="post" action="/admin/tenants/{{ c.slug }}/seats" class="form small">
-                  <label>Sièges (comptes actifs au plus) <input name="seats" inputmode="numeric" value="{% if let Some(s) = c.seats %}{{ s }}{% endif %}" placeholder="illimité"></label>
-                  <button class="btn ghost">Enregistrer</button>
+                  <label>{{ crate::i18n::t("tenants.seats") }} <input name="seats" inputmode="numeric" value="{% if let Some(s) = c.seats %}{{ s }}{% endif %}" placeholder="{{ crate::i18n::t("tenants.unlimited") }}"></label>
+                  <button class="btn ghost">{{ crate::i18n::t("form.save") }}</button>
                 </form>
               </details>
             </td>

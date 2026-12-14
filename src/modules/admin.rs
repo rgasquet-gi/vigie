@@ -1324,7 +1324,7 @@ async fn child_modules_submit(
         &state,
         &tenant,
         &user,
-        Some(format!("Offre de « {slug} » mise à jour.")),
+        Some(crate::i18n::t1("tenants.offer_saved", "slug", &slug)),
         None,
         None,
     )
@@ -1445,9 +1445,7 @@ async fn tenant_create(
             &tenant,
             &user,
             None,
-            Some(
-                "Nom, identifiant (minuscules, chiffres, tirets) et domaine valides requis.".into(),
-            ),
+            Some(crate::i18n::t("tenants.err_fields").into()),
             None,
         )
         .await;
@@ -1474,7 +1472,7 @@ async fn tenant_create(
             &tenant,
             &user,
             None,
-            Some("Cet identifiant est déjà pris.".into()),
+            Some(crate::i18n::t("tenants.err_slug").into()),
             None,
         )
         .await;
@@ -1531,9 +1529,12 @@ async fn tenant_create(
         &state,
         &tenant,
         &user,
-        Some(format!(
-            "Espace « {name} » créé. Vérifiez son domaine ; son administrateur ({}) a reçu une invitation.",
-            admin.email
+        Some(crate::i18n::t2(
+            "tenants.created",
+            "name",
+            name,
+            "email",
+            &admin.email,
         )),
         (!errors.is_empty()).then(|| errors.join(" ")),
         created.into_iter().next(),

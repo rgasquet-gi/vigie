@@ -318,10 +318,7 @@ fn invalid_link(tenant: &Tenant) -> Response {
         invite: false,
         email: String::new(),
         action: String::new(),
-        error: Some(
-            "Ce lien n'est plus valable : il a déjà servi ou il a expiré. Demandez-en un nouveau."
-                .into(),
-        ),
+        error: Some(crate::i18n::t("setpw.err_expired").into()),
         done_login_url: None,
     };
     (axum::http::StatusCode::NOT_FOUND, tpl).into_response()
@@ -372,10 +369,10 @@ async fn token_submit(
         done_login_url: None,
     };
     if form.password.len() > MAX_PASSWORD_BYTES {
-        return Ok(retry("Mot de passe trop long.".into()).into_response());
+        return Ok(retry(crate::i18n::t("setpw.err_long").into()).into_response());
     }
     if form.password != form.confirm {
-        return Ok(retry("Les deux saisies ne correspondent pas.".into()).into_response());
+        return Ok(retry(crate::i18n::t("setpw.err_mismatch").into()).into_response());
     }
     if let Err(msg) = password::validate_strength(&form.password) {
         return Ok(retry(msg).into_response());

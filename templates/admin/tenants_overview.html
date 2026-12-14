@@ -1,24 +1,24 @@
 {% extends "base.html" %}
-{% block title %}Vue d'ensemble des clients{% endblock %}
+{% block title %}{{ crate::i18n::t("tenants.ov_title") }}{% endblock %}
 {% block nav_admin %}aria-current="page"{% endblock %}
 {% block content %}
 <div class="page">
   {% let section = "tenants" %}{% include "partials/admin_nav.html" %}
-  <p><a href="/admin/tenants">← Espaces clients</a></p>
-  <h1>Vue d'ensemble des clients</h1>
+  <p><a href="/admin/tenants">← {{ crate::i18n::t("admin.tenants") }}</a></p>
+  <h1>{{ crate::i18n::t("tenants.ov_title") }}</h1>
   <div class="kpis section">
-    <div class="kpi"><strong>{{ clients.len() }}</strong>clients</div>
-    <div class="kpi"><strong>{{ seats_used }}</strong>comptes actifs sur {{ seats_total }} sièges</div>
-    <div class="kpi"><strong>{{ median_completion }}</strong>formation (médiane)</div>
-    <div class="kpi"><strong>{{ median_click }}</strong>taux de clic (médiane)</div>
-    <div class="kpi"><strong>{{ median_risk }}</strong>risque (médiane, sur 100)</div>
+    <div class="kpi"><strong>{{ clients.len() }}</strong>{{ crate::i18n::t("tenants.k_clients") }}</div>
+    <div class="kpi"><strong>{{ seats_used }}</strong>{{ crate::i18n::t1("tenants.k_seats", "total", seats_total) }}</div>
+    <div class="kpi"><strong>{{ median_completion }}</strong>{{ crate::i18n::t("tenants.k_training") }}</div>
+    <div class="kpi"><strong>{{ median_click }}</strong>{{ crate::i18n::t("tenants.k_click") }}</div>
+    <div class="kpi"><strong>{{ median_risk }}</strong>{{ crate::i18n::t("tenants.k_risk") }}</div>
   </div>
   {% if clients.is_empty() %}
-  <div class="panel"><p>Aucun espace client pour l'instant.</p></div>
+  <div class="panel"><p>{{ crate::i18n::t("tenants.none") }}</p></div>
   {% else %}
   <div class="table-wrap">
     <table class="table">
-      <thead><tr><th scope="col">Client</th><th scope="col" class="num">Comptes actifs</th><th scope="col" class="num">Sièges</th><th scope="col" class="num">Formation</th><th scope="col" class="num">Clic</th><th scope="col" class="num">Signalement</th><th scope="col" class="num">Risque</th></tr></thead>
+      <thead><tr><th scope="col">{{ crate::i18n::t("tenants.client") }}</th><th scope="col" class="num">{{ crate::i18n::t("tenants.active") }}</th><th scope="col" class="num">{{ crate::i18n::t("tenants.col_seats") }}</th><th scope="col" class="num">{{ crate::i18n::t("dash.col_training") }}</th><th scope="col" class="num">{{ crate::i18n::t("tenants.col_click") }}</th><th scope="col" class="num">{{ crate::i18n::t("tenants.col_report") }}</th><th scope="col" class="num">{{ crate::i18n::t("dash.col_risk") }}</th></tr></thead>
       <tbody>
       {% for c in clients %}
         <tr>
@@ -31,7 +31,7 @@
       </tbody>
     </table>
   </div>
-  <p class="small muted">Chaque client voit dans son tableau de bord un repère anonyme : la médiane des autres clients, sans leur nom, dès qu'ils sont au moins trois.</p>
+  <p class="small muted">{{ crate::i18n::t("tenants.bench_help") }}</p>
   {% endif %}
 </div>
 {% endblock %}
