@@ -94,6 +94,22 @@ pub(crate) async fn authorize(
             "Trop d'échecs d'authentification.",
         )));
     }
+    // Satellite actif pour l'espace (pont LDAP → SCIM) : signature HMAC.
+    if let Some(h) = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|h| h.to_str().ok())
+        .filter(|h| h.starts_with("Extension "))
+    {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        if crate::extensions::verify_api_auth(h, &tenant.slug, now)
+            .is_some_and(|e| tenant.has_module(&e.module))
+        {
+            return Ok(Ok(()));
+        }
+    }
     let token = headers
         .get(header::AUTHORIZATION)
         .and_then(|h| h.to_str().ok())

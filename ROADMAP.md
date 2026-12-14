@@ -40,7 +40,7 @@ Le cœur reste un binaire unique avec PostgreSQL. Les fonctions optionnelles s'y
 - [ ] Micro-quiz interactifs dans Teams ou Slack (application de bot).
 - [ ] **SSO SAML 2.0** (en attendant : Keycloak en intermédiaire).
 - [x] Groupes SCIM, avec rôle et service associés par l'administrateur.
-- [ ] Synchronisation LDAP planifiée.
+- [x] Synchronisation LDAP planifiée (satellite, pont LDAP → SCIM).
 - [x] Expéditeur et relais SMTP propres à chaque espace (chiffré), nouvelles tentatives d'envoi des simulations.
 
 ## Revendeurs et MSP

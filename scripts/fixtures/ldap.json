@@ -1,0 +1,7 @@
+{"entries": [
+  {"dn": "cn=vigie,ou=services,dc=exemple,dc=fr", "attributes": {"objectClass": ["person"], "cn": "vigie", "userPassword": "mot-de-passe-de-liaison"}},
+  {"dn": "uid=lea,ou=people,dc=exemple,dc=fr", "attributes": {"objectClass": ["person"], "uid": "lea", "entryUUID": "u-lea", "mail": "Lea.Martin@exemple.fr", "displayName": "Léa Martin", "department": "Sécurité", "mobile": "+33611111111", "memberOf": ["cn=GG-Securite,ou=groups,dc=exemple,dc=fr", "cn=GG-Tous,ou=groups,dc=exemple,dc=fr"]}},
+  {"dn": "uid=noe,ou=people,dc=exemple,dc=fr", "attributes": {"objectClass": ["person"], "uid": "noe", "entryUUID": "u-noe", "mail": "noe.durand@exemple.fr", "displayName": "Noé Durand", "department": "Ventes", "memberOf": ["cn=GG-Tous,ou=groups,dc=exemple,dc=fr"]}},
+  {"dn": "uid=ines,ou=people,dc=exemple,dc=fr", "attributes": {"objectClass": ["person"], "uid": "ines", "entryUUID": "u-ines", "mail": "ines.petit@exemple.fr", "displayName": "Inès Petit", "department": "Ventes", "memberOf": ["cn=GG-Tous,ou=groups,dc=exemple,dc=fr"]}},
+  {"dn": "uid=sansmail,ou=people,dc=exemple,dc=fr", "attributes": {"objectClass": ["person"], "uid": "sansmail", "entryUUID": "u-x", "displayName": "Sans adresse"}}
+]}

@@ -171,6 +171,18 @@ jobs:
             ./target/debug/vigie >> vigie.log 2>&1 &
           for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
           BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" SINK=nsink scripts/notifications-test.sh
+      - name: Satellite « Synchronisation LDAP » (annuaire simulé)
+        run: |
+          pip install ldap3==2.9.1 >/dev/null
+          export EXTENSION_SECRET_LDAP=$(openssl rand -hex 24)
+          mkdir -p ldapdata && cp scripts/fixtures/ldap.json ldapdata/mock.json
+          LDAP_MOCK_FILE=ldapdata/mock.json LDAP_ALLOWED_HOSTS=exemple.fr PORT=9600 DATA_DIR=ldapdata VIGIE_URL=http://localhost:8080 \
+            VIGIE_EXTENSION_SECRET=$EXTENSION_SECRET_LDAP python3 satellites/ldap/app.py > ldap.log 2>&1 &
+          pkill -f target/debug/vigie; sleep 1
+          EXTENSIONS='[{"slug":"ldap","name":"Synchronisation LDAP","url":"http://127.0.0.1:9600","menu":"Annuaire","roles":["admin"]}]' \
+            ./target/debug/vigie >> vigie.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
+          BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" MOCK=ldapdata/mock.json LDAPDB=ldapdata/ldap.db scripts/ldap-test.sh
       # En dernier : le test redémarre Vigie et laisse les secrets chiffrés.
       - name: Chiffrement des secrets (migration, rotation, mauvaise clé)
         run: BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" VIGIE_BIN=./target/debug/vigie scripts/crypto-test.sh
@@ -385,6 +397,20 @@ jobs:
           for i in $(seq 1 20); do curl -sf localhost:9404/health && break; sleep 1; done
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:9404/)" = 401
           docker rm -f notif
+      - name: Image du satellite LDAP
+        run: |
+          docker build -t vigie-ldap:ci satellites/ldap
+          docker run -d --name ldap -e VIGIE_EXTENSION_SECRET=$(openssl rand -hex 24) -e DATA_DIR=/tmp -p 9405:8000 vigie-ldap:ci
+          for i in $(seq 1 20); do curl -sf localhost:9405/health && break; sleep 1; done
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:9405/)" = 401
+          docker rm -f ldap
+      - name: Vulnérabilités de l'image du satellite LDAP (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: vigie-ldap:ci
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
       - name: Vulnérabilités de l'image du satellite SMS (Trivy)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
