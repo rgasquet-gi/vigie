@@ -13,6 +13,7 @@ COPY Cargo.toml Cargo.lock ./
 COPY src src
 COPY templates templates
 COPY migrations migrations
+COPY locales locales
 COPY assets assets
 RUN cargo build --release --locked --target "$(uname -m)-unknown-linux-musl" \
  && cp "target/$(uname -m)-unknown-linux-musl/release/vigie" /vigie
