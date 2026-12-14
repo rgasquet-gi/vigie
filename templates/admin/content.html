@@ -1,60 +1,60 @@
 {% extends "base.html" %}
-{% block title %}Contenus{% endblock %}
+{% block title %}{{ crate::i18n::t("admin.content") }}{% endblock %}
 {% block nav_admin %}aria-current="page"{% endblock %}
 {% block content %}
 <div class="page">
   {% let section = "content" %}{% include "partials/admin_nav.html" %}
-  <h1>Contenus</h1>
-  <p class="lead muted">Rédigez vos propres modules et modèles de simulation, adaptez ceux du catalogue ou masquez ceux qui ne vous concernent pas.</p>
+  <h1>{{ crate::i18n::t("admin.content") }}</h1>
+  <p class="lead muted">{{ crate::i18n::t("content.intro") }}</p>
   {% if let Some(m) = message %}<div class="alert success" role="status">{{ m }}</div>{% endif %}
 
   <section class="section" aria-labelledby="h-own">
-    <div class="section-head"><h2 id="h-own">Vos modules de formation</h2><div class="row-actions"><a class="btn ghost" href="/admin/content/media">Vidéos et sous-titres</a><a class="btn" href="/admin/content/courses/new">Nouveau module</a></div></div>
-    {% if own_courses.is_empty() %}<p class="muted">Aucun module propre à votre espace pour l'instant.</p>{% else %}
+    <div class="section-head"><h2 id="h-own">{{ crate::i18n::t("content.own") }}</h2><div class="row-actions"><a class="btn ghost" href="/admin/content/media">{{ crate::i18n::t("content.media") }}</a><a class="btn" href="/admin/content/courses/new">{{ crate::i18n::t("content.new_module") }}</a></div></div>
+    {% if own_courses.is_empty() %}<p class="muted">{{ crate::i18n::t("content.none_own") }}</p>{% else %}
     <div class="table-wrap"><table class="table">
-      <thead><tr><th scope="col">Module</th><th scope="col">Questions</th><th scope="col">Statut</th><th scope="col"><span class="skip">Actions</span></th></tr></thead>
+      <thead><tr><th scope="col">{{ crate::i18n::t("assign.module") }}</th><th scope="col">{{ crate::i18n::t("content.col_questions") }}</th><th scope="col">{{ crate::i18n::t("users.col_status") }}</th><th scope="col"><span class="skip">{{ crate::i18n::t("common.actions") }}</span></th></tr></thead>
       <tbody>{% for c in own_courses %}<tr>
         <th scope="row"><a href="/admin/content/courses/{{ c.id }}">{{ c.title }}</a></th><td>{{ c.questions }}</td>
-        <td>{% if c.published %}<span class="badge ok">publié</span>{% else %}<span class="badge">brouillon</span>{% endif %}{% if c.shared %} <span class="badge">partagé</span>{% endif %}</td>
-        <td class="row-actions"><a href="/admin/content/courses/{{ c.id }}">Modifier</a>
-          {% if let Some(u) = user %}{% if u.is_reseller_admin %}<form method="post" action="/admin/content/courses/{{ c.id }}/share"><input type="hidden" name="shared" value="{% if c.shared %}0{% else %}1{% endif %}"><button class="link">{% if c.shared %}Ne plus partager{% else %}Partager avec mes clients{% endif %}</button></form>{% endif %}{% endif %}
-          <details class="confirm"><summary class="link danger">Supprimer</summary><div class="confirm-box"><p class="small">La progression des collaborateurs sur ce module sera effacée.</p><form method="post" action="/admin/content/courses/{{ c.id }}/delete"><button class="btn ko">Supprimer définitivement</button></form></div></details></td>
+        <td>{% if c.published %}<span class="badge ok">{{ crate::i18n::t("content.published") }}</span>{% else %}<span class="badge">{{ crate::i18n::t("content.draft") }}</span>{% endif %}{% if c.shared %} <span class="badge">{{ crate::i18n::t("content.shared") }}</span>{% endif %}</td>
+        <td class="row-actions"><a href="/admin/content/courses/{{ c.id }}">{{ crate::i18n::t("common.edit") }}</a>
+          {% if let Some(u) = user %}{% if u.is_reseller_admin %}<form method="post" action="/admin/content/courses/{{ c.id }}/share"><input type="hidden" name="shared" value="{% if c.shared %}0{% else %}1{% endif %}"><button class="link">{% if c.shared %}{{ crate::i18n::t("content.unshare") }}{% else %}{{ crate::i18n::t("content.share") }}{% endif %}</button></form>{% endif %}{% endif %}
+          <details class="confirm"><summary class="link danger">{{ crate::i18n::t("common.delete") }}</summary><div class="confirm-box"><p class="small">{{ crate::i18n::t("content.delete_warn") }}</p><form method="post" action="/admin/content/courses/{{ c.id }}/delete"><button class="btn ko">{{ crate::i18n::t("content.delete_forever") }}</button></form></div></details></td>
       </tr>{% endfor %}</tbody>
     </table></div>
     {% endif %}
   </section>
 
   <section class="section" aria-labelledby="h-catalog">
-    <h2 id="h-catalog">Catalogue</h2>
-    <p class="small muted">Catalogue de Vigie et modules partagés par votre fournisseur. Dupliquez un module pour l'adapter ; masquez-le pour qu'il disparaisse de la formation de vos collaborateurs.</p>
+    <h2 id="h-catalog">{{ crate::i18n::t("content.catalog") }}</h2>
+    <p class="small muted">{{ crate::i18n::t("content.catalog_help") }}</p>
     <div class="table-wrap"><table class="table">
-      <thead><tr><th scope="col">Module</th><th scope="col">Questions</th><th scope="col">Visibilité</th><th scope="col"><span class="skip">Actions</span></th></tr></thead>
+      <thead><tr><th scope="col">{{ crate::i18n::t("assign.module") }}</th><th scope="col">{{ crate::i18n::t("content.col_questions") }}</th><th scope="col">{{ crate::i18n::t("content.visibility") }}</th><th scope="col"><span class="skip">{{ crate::i18n::t("common.actions") }}</span></th></tr></thead>
       <tbody>{% for c in catalog_courses %}<tr{% if c.hidden %} class="inactive"{% endif %}>
         <th scope="row">{{ c.title }}</th><td>{{ c.questions }}</td>
-        <td>{% if c.hidden %}<span class="badge">masqué</span>{% else %}<span class="badge ok">visible</span>{% endif %}</td>
+        <td>{% if c.hidden %}<span class="badge">{{ crate::i18n::t("content.hidden") }}</span>{% else %}<span class="badge ok">{{ crate::i18n::t("content.visible") }}</span>{% endif %}</td>
         <td class="row-actions">
-          <form method="post" action="/admin/content/courses/{{ c.id }}/duplicate"><button class="link">Dupliquer</button></form>
-          <form method="post" action="/admin/content/courses/{{ c.id }}/visibility"><input type="hidden" name="hidden" value="{% if c.hidden %}0{% else %}1{% endif %}"><button class="link">{% if c.hidden %}Afficher{% else %}Masquer{% endif %}</button></form>
+          <form method="post" action="/admin/content/courses/{{ c.id }}/duplicate"><button class="link">{{ crate::i18n::t("content.duplicate") }}</button></form>
+          <form method="post" action="/admin/content/courses/{{ c.id }}/visibility"><input type="hidden" name="hidden" value="{% if c.hidden %}0{% else %}1{% endif %}"><button class="link">{% if c.hidden %}{{ crate::i18n::t("content.show") }}{% else %}{{ crate::i18n::t("content.hide") }}{% endif %}</button></form>
         </td>
       </tr>{% endfor %}</tbody>
     </table></div>
   </section>
 
   <section class="section" aria-labelledby="h-tpl">
-    <div class="section-head"><h2 id="h-tpl">Modèles de simulation</h2><a class="btn" href="/admin/content/templates/new">Nouveau modèle</a></div>
+    <div class="section-head"><h2 id="h-tpl">{{ crate::i18n::t("content.templates") }}</h2><a class="btn" href="/admin/content/templates/new">{{ crate::i18n::t("content.new_template") }}</a></div>
     {% if !own_templates.is_empty() %}
     <div class="table-wrap"><table class="table">
-      <thead><tr><th scope="col">Vos modèles</th><th scope="col">Difficulté</th><th scope="col"><span class="skip">Actions</span></th></tr></thead>
-      <tbody>{% for t in own_templates %}<tr><th scope="row"><a href="/admin/content/templates/{{ t.id }}">{{ t.name }}</a></th><td>{{ t.difficulty }}</td>
-        <td class="row-actions"><a href="/admin/content/templates/{{ t.id }}">Modifier</a>
-          {% if let Some(u) = user %}{% if u.is_reseller_admin %}<form method="post" action="/admin/content/templates/{{ t.id }}/share"><input type="hidden" name="shared" value="{% if t.shared %}0{% else %}1{% endif %}"><button class="link">{% if t.shared %}Ne plus partager{% else %}Partager avec mes clients{% endif %}</button></form>{% endif %}{% endif %}
-          <form method="post" action="/admin/content/templates/{{ t.id }}/delete"><button class="link danger">Supprimer</button></form></td></tr>{% endfor %}</tbody>
+      <thead><tr><th scope="col">{{ crate::i18n::t("content.your_templates") }}</th><th scope="col">{{ crate::i18n::t("content.difficulty") }}</th><th scope="col"><span class="skip">{{ crate::i18n::t("common.actions") }}</span></th></tr></thead>
+      <tbody>{% for t in own_templates %}<tr><th scope="row"><a href="/admin/content/templates/{{ t.id }}">{{ t.name }}</a></th><td>{{ crate::i18n::t_static(format!("difficulty.{}", t.difficulty).as_str()) }}</td>
+        <td class="row-actions"><a href="/admin/content/templates/{{ t.id }}">{{ crate::i18n::t("common.edit") }}</a>
+          {% if let Some(u) = user %}{% if u.is_reseller_admin %}<form method="post" action="/admin/content/templates/{{ t.id }}/share"><input type="hidden" name="shared" value="{% if t.shared %}0{% else %}1{% endif %}"><button class="link">{% if t.shared %}{{ crate::i18n::t("content.unshare") }}{% else %}{{ crate::i18n::t("content.share") }}{% endif %}</button></form>{% endif %}{% endif %}
+          <form method="post" action="/admin/content/templates/{{ t.id }}/delete"><button class="link danger">{{ crate::i18n::t("common.delete") }}</button></form></td></tr>{% endfor %}</tbody>
     </table></div>
     {% endif %}
     <div class="table-wrap"><table class="table">
-      <thead><tr><th scope="col">Catalogue</th><th scope="col">Difficulté</th><th scope="col"><span class="skip">Actions</span></th></tr></thead>
-      <tbody>{% for t in catalog_templates %}<tr><th scope="row">{{ t.name }}</th><td>{{ t.difficulty }}</td>
-        <td><form method="post" action="/admin/content/templates/{{ t.id }}/duplicate"><button class="link">Dupliquer</button></form></td></tr>{% endfor %}</tbody>
+      <thead><tr><th scope="col">{{ crate::i18n::t("content.catalog") }}</th><th scope="col">{{ crate::i18n::t("content.difficulty") }}</th><th scope="col"><span class="skip">{{ crate::i18n::t("common.actions") }}</span></th></tr></thead>
+      <tbody>{% for t in catalog_templates %}<tr><th scope="row">{{ t.name }}</th><td>{{ crate::i18n::t_static(format!("difficulty.{}", t.difficulty).as_str()) }}</td>
+        <td><form method="post" action="/admin/content/templates/{{ t.id }}/duplicate"><button class="link">{{ crate::i18n::t("content.duplicate") }}</button></form></td></tr>{% endfor %}</tbody>
     </table></div>
   </section>
 </div>
