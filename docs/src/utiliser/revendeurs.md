@@ -33,6 +33,12 @@ Chaque espace est strictement séparé : utilisateurs, progression, campagnes et
 
 Dans **Espaces clients**, « Offre » fixe aussi le nombre de **sièges** d'un client : le nombre maximal de comptes actifs. La base de données le fait respecter pour tous les chemins (ajout, import CSV, SCIM, SSO, réactivation) ; l'administrateur du client voit un message clair et peut désactiver des comptes pour libérer des sièges. Vide : illimité. Les comptes désactivés ne comptent pas.
 
+## Licences par module
+
+La vue d'ensemble compte aussi les **licences par module** : pour chaque module actif chez un client, le nombre de comptes actifs qui y ont accès (tous les comptes pour les modules de base ; les rôles déclarés dans `roles` pour un module satellite). Un module désactivé par le client, ou absent de son offre, ne compte pas.
+
+« Exporter les licences (CSV) » produit une ligne par client et par module (`client;identifiant;module;sieges_utilises;sieges_max`), prête pour la facturation. L'export est journalisé (`admin.licences_exported`).
+
 ## Repère anonyme
 
 Le tableau de bord de chaque client affiche la **médiane** des autres clients du même revendeur (formation, taux de clic, risque), sans aucun nom. Le repère n'apparaît que si au moins trois autres clients ont des comptes, pour qu'aucun résultat individuel ne puisse être déduit.

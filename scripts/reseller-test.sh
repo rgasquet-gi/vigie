@@ -54,6 +54,17 @@ page=$(a "$BASE/admin/tenants/overview")
 check "clients et indicateurs consolidés" 'for n in 1 2 3 4; do grep -q "Client $n" <<<"$page" || exit 1; done; grep -q "comptes actifs sur" <<<"$page"'
 check "réservée aux revendeurs" '[ "$(c -o /dev/null -w "%{http_code}" "$BASE/admin/tenants/overview")" = 403 ]'
 
+echo "Licences par module"
+sql "UPDATE tenants SET licensed_modules = '{formation}' WHERE slug='rv2'" >/dev/null
+sql "UPDATE tenants SET name = '=HYPERLINK(1)' WHERE slug='rv3'" >/dev/null
+page=$(a "$BASE/admin/tenants/overview")
+check "licences par module dans la vue d'ensemble" 'grep -q "Licences par module" <<<"$page" && tr -d "\n" <<<"$page" | grep -qE "Formation</th><td class=\"num\">4</td><td class=\"num\">5</td>" && tr -d "\n" <<<"$page" | grep -qE "Simulations</th><td class=\"num\">3</td><td class=\"num\">4</td>"'
+csv=$(a "$BASE/admin/tenants/licences.csv")
+check "export CSV : une ligne par client et par module actif" 'grep -q "^\"Client 1\";\"rv1\";\"formation\";2;" <<<"$csv" && ! grep -q "rv2\";\"simulations" <<<"$csv" && grep -q "rv2\";\"formation\";1;" <<<"$csv"'
+check "export CSV : pas de formule interprétée" 'grep -q "^\"'"'"'=HYPERLINK(1)\"" <<<"$csv"'
+check "export réservé aux revendeurs" '[ "$(c -o /dev/null -w "%{http_code}" "$BASE/admin/tenants/licences.csv")" = 403 ]'
+sql "UPDATE tenants SET licensed_modules = NULL WHERE slug='rv2'; UPDATE tenants SET name = 'Client 3' WHERE slug='rv3'" >/dev/null
+
 echo "Sièges"
 a -o /dev/null "$BASE/admin/tenants/rv1/seats" -d seats=3
 check "plafond enregistré et affiché" '[ "$(sql "SELECT seat_limit FROM tenants WHERE slug='"'"'rv1'"'"'")" = 3 ] && a "$BASE/admin/tenants" | grep -q "2 / 3"'
