@@ -183,6 +183,10 @@ jobs:
             ./target/debug/vigie >> vigie.log 2>&1 &
           for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
           BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" MOCK=ldapdata/mock.json LDAPDB=ldapdata/ldap.db scripts/ldap-test.sh
+      - name: Accessibilité (axe-core, RGAA / WCAG 2.1 AA)
+        run: |
+          npm install --prefix axe axe-core@4 >/dev/null
+          BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" AXE=axe/node_modules/axe-core/axe.min.js python3 scripts/a11y-test.py
       # En dernier : le test redémarre Vigie et laisse les secrets chiffrés.
       - name: Chiffrement des secrets (migration, rotation, mauvaise clé)
         run: BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" VIGIE_BIN=./target/debug/vigie scripts/crypto-test.sh

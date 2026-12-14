@@ -36,6 +36,7 @@
 
 - [Sécurité](reference/securite.md)
 - [Audit de décembre 2026](reference/audit.md)
+- [Accessibilité](reference/accessibilite.md)
 - [Architecture](reference/architecture.md)
 - [Versions et publication](reference/publication.md)
 - [Contribuer](reference/contribuer.md)
