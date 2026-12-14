@@ -189,7 +189,7 @@ async fn set_seats(
             v.parse::<i32>()
                 .ok()
                 .filter(|n| (1..=1_000_000).contains(n))
-                .ok_or_else(|| AppError::BadRequest("Nombre de sièges invalide.".into()))?,
+                .ok_or_else(|| AppError::BadRequest(crate::i18n::t("tenants.err_seats").into()))?,
         ),
     };
     let n = state

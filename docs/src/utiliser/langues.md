@@ -1,6 +1,6 @@
 # Langues
 
-L'espace des collaborateurs existe en **français**, **anglais**, **espagnol** et **allemand** : connexion, double authentification, accueil, progression, grades et badges, pages d'exercice de simulation, vérification des certificats et e-mails (invitation, mot de passe oublié, modules à suivre).
+Vigie existe en **français**, **anglais**, **espagnol** et **allemand** : espace des collaborateurs (connexion, double authentification, accueil, formation, exercices, boîte à outils, progression, certificat, pages d'exercice de simulation, e-mails) comme administration (utilisateurs, contenus, simulations, tableau de bord, intégrations, revendeurs).
 
 ## Langue de l'espace
 
@@ -20,8 +20,8 @@ Les pages d'exercice de simulation n'affichent pas le sélecteur (elles ne conti
 ## Ce qui reste en français
 
 - les **contenus de formation** (modules, quiz, exercices, modèles de simulation) : ils s'affichent dans la langue où ils ont été rédigés. Un espace peut rédiger ses propres modules dans sa langue (voir [Contenus](contenus.md)) ;
-- l'**administration** et le **tableau de bord** des responsables ;
-- les rapports PDF.
+- le rapport de conformité PDF ;
+- les pages des modules satellites.
 
 ## Contribuer à une traduction
 

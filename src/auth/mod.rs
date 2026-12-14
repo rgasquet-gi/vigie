@@ -471,16 +471,16 @@ async fn register_submit(
         }
         if !constant_time_eq(form.token.trim(), expected) {
             throttle::record(&state.pool, &key).await?;
-            return Ok(render_error("Jeton d'installation invalide.".into()));
+            return Ok(render_error(crate::i18n::t("reg.err_token").into()));
         }
     }
     let name = form.name.trim().to_string();
     let email = form.email.trim().to_lowercase();
     if name.is_empty() || !email.contains('@') {
-        return Ok(render_error("Nom et adresse e-mail valides requis.".into()));
+        return Ok(render_error(crate::i18n::t("reg.err_fields").into()));
     }
     if form.password.len() > MAX_PASSWORD_BYTES {
-        return Ok(render_error("Mot de passe trop long.".into()));
+        return Ok(render_error(crate::i18n::t("setpw.err_long").into()));
     }
     if let Err(msg) = password::validate_strength(&form.password) {
         return Ok(render_error(msg));

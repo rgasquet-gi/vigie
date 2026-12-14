@@ -12,7 +12,7 @@
   <ul class="list">
     {% for c in courses %}
     <li>
-      <span class="grow"><a class="title" href="/training/{{ c.id }}">{{ c.title }}</a><br><span class="small muted">{{ c.summary }} {{ c.duration }} min.</span></span>
+      <span class="grow"><a class="title" href="/training/{{ c.id }}">{{ c.title }}</a><br><span class="small muted">{{ c.summary }} {{ c.duration }} {{ crate::i18n::t("unit.min") }}.</span></span>
       <span class="badge {{ c.status_class }}">{{ c.status_label }}</span>
     </li>
     {% endfor %}

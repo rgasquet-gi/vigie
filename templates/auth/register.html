@@ -1,18 +1,18 @@
 {% extends "base.html" %}
-{% block title %}Création de l'espace{% endblock %}
+{% block title %}{{ crate::i18n::t("reg.title") }}{% endblock %}
 {% block content %}
 <div class="auth">
   <section class="panel" aria-labelledby="h-register">
-    <h1 id="h-register">Compte administrateur</h1>
-    <p class="muted">Ce premier compte administre l'espace « {{ brand.name }} ».</p>
+    <h1 id="h-register">{{ crate::i18n::t("reg.h") }}</h1>
+    <p class="muted">{{ crate::i18n::t1("reg.intro", "name", brand.name) }}</p>
     {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
     <form method="post" action="/register" class="form">
-      {% if needs_token %}<label>Jeton d'installation <span class="hint">Fourni par la personne qui a installé Vigie (variable BOOTSTRAP_TOKEN).</span><input name="token" required autocomplete="off"></label>{% endif %}
-      <label>Nom complet <input name="name" required autocomplete="name"></label>
-      <label>Adresse e-mail <input type="email" name="email" required autocomplete="username"></label>
-      <label>Mot de passe <span class="hint">12 caractères minimum. Une phrase de passe est idéale.</span>
+      {% if needs_token %}<label>{{ crate::i18n::t("reg.token") }} <span class="hint">{{ crate::i18n::t("reg.token_hint") }}</span><input name="token" required autocomplete="off"></label>{% endif %}
+      <label>{{ crate::i18n::t("reg.name") }} <input name="name" required autocomplete="name"></label>
+      <label>{{ crate::i18n::t("form.email") }} <input type="email" name="email" required autocomplete="username"></label>
+      <label>{{ crate::i18n::t("form.password") }} <span class="hint">{{ crate::i18n::t("reg.pw_hint") }}</span>
         <input type="password" name="password" minlength="12" required autocomplete="new-password"></label>
-      <div class="actions"><button class="btn">Créer le compte</button></div>
+      <div class="actions"><button class="btn">{{ crate::i18n::t("reg.create") }}</button></div>
     </form>
   </section>
 </div>
