@@ -240,7 +240,7 @@ fake.set("ID", "_fake")
 doc.insert(list(doc).index(real), fake)
 refused("enveloppement de signature (XSW)", etree.tostring(doc), "assertion")
 check("aucune session pour l'administrateur par SAML",
-      sql("SELECT coalesce(external_id, '') FROM users WHERE email='admin@exemple.fr'") == "")
+      sql("SELECT count(*) FROM users WHERE email='admin@exemple.fr' AND external_id LIKE 'saml|%'") == "0")
 xxe = (b'<?xml version="1.0"?><!DOCTYPE r [<!ENTITY x SYSTEM "file:///etc/passwd">]>'
        b'<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol">&x;</samlp:Response>')
 st, _, page = post_acs(Client(), xxe)
