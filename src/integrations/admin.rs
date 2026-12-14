@@ -123,10 +123,10 @@ async fn page_tpl(
                 format: if r.get::<_, String>("format") == "splunk_hec" {
                     "Splunk HEC".into()
                 } else {
-                    "Vigie (signé)".into()
+                    crate::i18n::t("integ.signed").into()
                 },
                 events: if types.is_empty() {
-                    "tous".into()
+                    crate::i18n::t("integ.all").into()
                 } else {
                     types.join(", ")
                 },
@@ -146,7 +146,10 @@ async fn page_tpl(
         webhooks,
         events: EVENT_TYPES
             .iter()
-            .map(|(code, label)| EventOption { code, label })
+            .map(|(code, _)| EventOption {
+                code,
+                label: crate::i18n::t_static(&format!("event.{code}")),
+            })
             .collect(),
         secret_once,
         message,
@@ -208,7 +211,7 @@ async fn token_create(
         &tenant,
         &user,
         &headers,
-        Some(("Jeton d'API".into(), token)),
+        Some((crate::i18n::t("integ.api_token").into(), token)),
         None,
         None,
     )
@@ -255,7 +258,7 @@ async fn token_revoke(
         &user,
         &headers,
         None,
-        Some("Jeton révoqué.".into()),
+        Some(crate::i18n::t("sso.revoked").into()),
         None,
     )
     .await
@@ -292,7 +295,7 @@ async fn webhook_create(
         .collect();
     let fail = |e: String| page_tpl(&state, &tenant, &user, &headers, None, None, Some(e));
     if url.len() > 500 {
-        return fail("Adresse trop longue.".into()).await;
+        return fail(crate::i18n::t("integ.err_long").into()).await;
     }
     if let Err(e) = webhooks::check_url(&state, &url).await {
         return fail(e).await;
@@ -300,14 +303,14 @@ async fn webhook_create(
     let (secret, shown) = if format == "splunk_hec" {
         let hec = get("hec_token");
         if hec.is_empty() || hec.len() > 200 || hec.contains(char::is_whitespace) {
-            return fail("Jeton HEC requis pour le format Splunk.".into()).await;
+            return fail(crate::i18n::t("integ.err_hec").into()).await;
         }
         (hec, None)
     } else {
         let s = session::new_token();
         (
             s.clone(),
-            Some(("Secret de signature du webhook".to_string(), s)),
+            Some((crate::i18n::t("integ.secret").to_string(), s)),
         )
     };
     let client = state.pool.get().await?;
@@ -337,7 +340,7 @@ async fn webhook_create(
         &user,
         &headers,
         shown,
-        Some("Webhook enregistré.".into()),
+        Some(crate::i18n::t("integ.saved").into()),
         None,
     )
     .await
@@ -409,7 +412,7 @@ async fn webhook_delete(
         &user,
         &headers,
         None,
-        Some("Webhook supprimé.".into()),
+        Some(crate::i18n::t("integ.deleted").into()),
         None,
     )
     .await
@@ -447,7 +450,7 @@ async fn webhook_test(
         &user,
         &headers,
         None,
-        Some("Événement de test envoyé : voir la colonne « livrés ».".into()),
+        Some(crate::i18n::t("integ.test_sent").into()),
         None,
     )
     .await
@@ -468,7 +471,7 @@ async fn webhook_retry(
         &user,
         &headers,
         None,
-        Some(format!("{n} livraison(s) relancée(s).")),
+        Some(crate::i18n::t1("integ.retried", "n", n)),
         None,
     )
     .await

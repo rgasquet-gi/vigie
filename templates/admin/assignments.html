@@ -1,46 +1,46 @@
 {% extends "base.html" %}
-{% block title %}Parcours{% endblock %}
+{% block title %}{{ crate::i18n::t("admin.assignments") }}{% endblock %}
 {% block nav_admin %}aria-current="page"{% endblock %}
 {% block content %}
 <div class="page">
   {% let section = "assignments" %}{% include "partials/admin_nav.html" %}
-  <h1>Parcours</h1>
-  <p class="lead muted">Assignez des modules avec une échéance : chaque personne est prévenue par e-mail et relancée si besoin. Après un clic sur une simulation, le module associé au modèle est assigné automatiquement.</p>
+  <h1>{{ crate::i18n::t("admin.assignments") }}</h1>
+  <p class="lead muted">{{ crate::i18n::t("assign.intro") }}</p>
   {% if let Some(m) = message %}<div class="alert success" role="status">{{ m }}</div>{% endif %}
   {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
 
   <form method="post" action="/admin/assignments" class="panel form">
-    <h2>Assigner un module</h2>
+    <h2>{{ crate::i18n::t("assign.assign_one") }}</h2>
     <div class="row">
-      <label class="grow-2">Module
-        <select name="course_id" required><option value="">Choisir…</option>
+      <label class="grow-2">{{ crate::i18n::t("assign.module") }}
+        <select name="course_id" required><option value="">{{ crate::i18n::t("common.choose") }}</option>
           {% for c in courses %}<option value="{{ c.id }}">{{ c.title }}</option>{% endfor %}
         </select></label>
-      <label class="grow-1">Service
-        <select name="department"><option value="">Tout l'espace</option>
+      <label class="grow-1">{{ crate::i18n::t("dash.col_dept") }}
+        <select name="department"><option value="">{{ crate::i18n::t("assign.whole") }}</option>
           {% for d in departments %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
         </select></label>
-      <label class="grow-1">Échéance (jours) <input name="days" type="number" min="1" max="180" value="14"></label>
+      <label class="grow-1">{{ crate::i18n::t("assign.days") }} <input name="days" type="number" min="1" max="180" value="14"></label>
     </div>
-    <p class="small muted">Les personnes qui ont déjà validé le module ne sont pas concernées. Trois relances au plus, espacées de quelques jours.</p>
-    <div class="actions"><button class="btn">Assigner</button></div>
+    <p class="small muted">{{ crate::i18n::t("assign.help") }}</p>
+    <div class="actions"><button class="btn">{{ crate::i18n::t("assign.do") }}</button></div>
   </form>
 
   <section class="section" aria-labelledby="h-seasons">
-    <h2 id="h-seasons">Saisons de défis</h2>
-    <p class="small muted">Pendant une saison, le défi des services ne compte que les points gagnés depuis son début : de quoi relancer l'intérêt chaque trimestre. Les saisons ne se chevauchent pas.</p>
+    <h2 id="h-seasons">{{ crate::i18n::t("season.title") }}</h2>
+    <p class="small muted">{{ crate::i18n::t("season.help") }}</p>
     <div class="row">
       <form method="post" action="/admin/seasons" class="panel form grow-1">
-        <label>Nom <input name="name" required maxlength="80" placeholder="Hiver 2027"></label>
-        <div class="row"><label class="grow-1">Début <input type="date" name="starts_on" required></label><label class="grow-1">Fin <input type="date" name="ends_on" required></label></div>
-        <div class="actions"><button class="btn">Créer la saison</button></div>
+        <label>{{ crate::i18n::t("qr.name") }} <input name="name" required maxlength="80" placeholder="{{ crate::i18n::t("season.ph") }}"></label>
+        <div class="row"><label class="grow-1">{{ crate::i18n::t("season.start") }} <input type="date" name="starts_on" required></label><label class="grow-1">{{ crate::i18n::t("season.end") }} <input type="date" name="ends_on" required></label></div>
+        <div class="actions"><button class="btn">{{ crate::i18n::t("season.create") }}</button></div>
       </form>
       <div class="grow-2">
-        {% if seasons.is_empty() %}<p class="muted">Aucune saison : le défi porte sur tous les points depuis le début.</p>{% else %}
+        {% if seasons.is_empty() %}<p class="muted">{{ crate::i18n::t("season.none") }}</p>{% else %}
         <div class="table-wrap"><table class="table">
-          <thead><tr><th scope="col">Saison</th><th scope="col">Période</th><th scope="col">Service vainqueur</th><th scope="col"><span class="skip">Action</span></th></tr></thead>
-          <tbody>{% for s in seasons %}<tr><th scope="row">{{ s.name }}{% if s.current %} <span class="badge info">en cours</span>{% endif %}</th><td>{{ s.period }}</td><td>{% if let Some(w) = s.winner %}{{ w }}{% else %}—{% endif %}</td>
-            <td><form method="post" action="/admin/seasons/{{ s.id }}/delete"><button class="link danger">Supprimer</button></form></td></tr>{% endfor %}</tbody>
+          <thead><tr><th scope="col">{{ crate::i18n::t("season.col") }}</th><th scope="col">{{ crate::i18n::t("season.period") }}</th><th scope="col">{{ crate::i18n::t("season.winner") }}</th><th scope="col"><span class="skip">{{ crate::i18n::t("mfa.col_action") }}</span></th></tr></thead>
+          <tbody>{% for s in seasons %}<tr><th scope="row">{{ s.name }}{% if s.current %} <span class="badge info">{{ crate::i18n::t("season.current") }}</span>{% endif %}</th><td>{{ s.period }}</td><td>{% if let Some(w) = s.winner %}{{ w }}{% else %}—{% endif %}</td>
+            <td><form method="post" action="/admin/seasons/{{ s.id }}/delete"><button class="link danger">{{ crate::i18n::t("common.delete") }}</button></form></td></tr>{% endfor %}</tbody>
         </table></div>
         {% endif %}
       </div>
@@ -48,14 +48,14 @@
   </section>
 
   <section class="section" aria-labelledby="h-stats">
-    <h2 id="h-stats">Suivi</h2>
-    {% if stats.is_empty() %}<p class="muted">Aucun module assigné pour l'instant.</p>{% else %}
+    <h2 id="h-stats">{{ crate::i18n::t("assign.follow") }}</h2>
+    {% if stats.is_empty() %}<p class="muted">{{ crate::i18n::t("assign.none") }}</p>{% else %}
     <div class="table-wrap"><table class="table">
-      <thead><tr><th scope="col">Module</th><th scope="col">Assignés</th><th scope="col">Validés</th><th scope="col">En retard</th><th scope="col">Après une simulation</th><th scope="col"><span class="skip">Action</span></th></tr></thead>
+      <thead><tr><th scope="col">{{ crate::i18n::t("assign.module") }}</th><th scope="col">{{ crate::i18n::t("assign.col_assigned") }}</th><th scope="col">{{ crate::i18n::t("assign.col_done") }}</th><th scope="col">{{ crate::i18n::t("assign.col_late") }}</th><th scope="col">{{ crate::i18n::t("assign.col_after") }}</th><th scope="col"><span class="skip">{{ crate::i18n::t("mfa.col_action") }}</span></th></tr></thead>
       <tbody>{% for s in stats %}<tr>
         <th scope="row">{{ s.title }}</th><td>{{ s.assigned }}</td><td>{{ s.completed }} ({{ s.percent }} %)</td>
         <td>{% if s.overdue > 0 %}<span class="badge ko">{{ s.overdue }}</span>{% else %}0{% endif %}</td><td>{{ s.after_simulation }}</td>
-        <td>{% if s.open > 0 %}<form method="post" action="/admin/assignments/{{ s.course_id }}/cancel"><button class="link danger">Annuler les {{ s.open }} en cours</button></form>{% endif %}</td>
+        <td>{% if s.open > 0 %}<form method="post" action="/admin/assignments/{{ s.course_id }}/cancel"><button class="link danger">{{ crate::i18n::t1("assign.cancel", "n", s.open) }}</button></form>{% endif %}</td>
       </tr>{% endfor %}</tbody>
     </table></div>
     {% endif %}

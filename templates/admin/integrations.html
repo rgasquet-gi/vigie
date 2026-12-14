@@ -1,36 +1,36 @@
 {% extends "base.html" %}
-{% block title %}Intégrations{% endblock %}
+{% block title %}{{ crate::i18n::t("admin.integrations") }}{% endblock %}
 {% block nav_admin %}aria-current="page"{% endblock %}
 {% block content %}
 <div class="page">
   {% let section = "integrations" %}{% include "partials/admin_nav.html" %}
-  <h1>Intégrations</h1>
-  <p class="lead muted">Reliez Vigie à vos outils : API REST pour lire les résultats et assigner des modules, webhooks pour réagir aux événements, Splunk et autres SIEM.</p>
+  <h1>{{ crate::i18n::t("admin.integrations") }}</h1>
+  <p class="lead muted">{{ crate::i18n::t("integ.intro") }}</p>
   {% if let Some(m) = message %}<div class="alert success" role="status">{{ m }}</div>{% endif %}
   {% if let Some(e) = error %}<div class="alert error" role="alert">{{ e }}</div>{% endif %}
   {% if let Some((label, value)) = secret_once %}
-  <div class="alert warn"><p><strong>{{ label }}.</strong> Copiez-le maintenant : il ne sera plus affiché.</p><p><code class="break">{{ value }}</code></p></div>
+  <div class="alert warn"><p><strong>{{ label }}.</strong> {{ crate::i18n::t("integ.copy") }}</p><p><code class="break">{{ value }}</code></p></div>
   {% endif %}
 
   <section class="section" aria-labelledby="h-api">
     <h2 id="h-api">API REST</h2>
     <div class="row">
       <div class="panel grow-1">
-        <p>Adresse : <code class="break">{{ api_base }}</code></p>
-        <p class="small muted">En-tête <code>Authorization: Bearer &lt;jeton&gt;</code>. Lecture : <code>/users</code>, <code>/courses</code>, <code>/progress</code>, <code>/campaigns</code>, <code>/stats</code>, <code>/events?after=&lt;id&gt;</code>. Écriture : <code>POST /assignments</code>.</p>
+        <p>{{ crate::i18n::t("integ.address") }} <code class="break">{{ api_base }}</code></p>
+        <p class="small muted">{{ crate::i18n::t("integ.api_help")|safe }}</p>
         <form method="post" action="/admin/integrations/tokens" class="form">
-          <label>Nom du jeton <input name="label" maxlength="80" placeholder="Power BI"></label>
-          <label class="check"><input type="checkbox" name="write" value="on"> Autoriser l'écriture (affectation de modules)</label>
-          <div class="actions"><button class="btn">Créer un jeton</button></div>
+          <label>{{ crate::i18n::t("sso.token_name") }} <input name="label" maxlength="80" placeholder="Power BI"></label>
+          <label class="check"><input type="checkbox" name="write" value="on"> {{ crate::i18n::t("integ.write") }}</label>
+          <div class="actions"><button class="btn">{{ crate::i18n::t("sso.create_token") }}</button></div>
         </form>
       </div>
       <div class="panel grow-1">
-        <h3>Jetons</h3>
-        {% if tokens.is_empty() %}<p class="muted">Aucun jeton.</p>{% else %}
+        <h3>{{ crate::i18n::t("integ.tokens") }}</h3>
+        {% if tokens.is_empty() %}<p class="muted">{{ crate::i18n::t("integ.no_token") }}</p>{% else %}
         <div class="table-wrap"><table class="table">
-          <thead><tr><th scope="col">Nom</th><th scope="col">Droits</th><th scope="col">Dernier usage</th><th scope="col"><span class="skip">Action</span></th></tr></thead>
-          <tbody>{% for t in tokens %}<tr><th scope="row">{{ t.label }}</th><td>{% if t.write %}lecture et écriture{% else %}lecture{% endif %}</td><td>{{ t.last_used }}</td>
-            <td><form method="post" action="/admin/integrations/tokens/revoke"><input type="hidden" name="prefix" value="{{ t.prefix }}"><button class="link danger">Révoquer</button></form></td></tr>{% endfor %}</tbody>
+          <thead><tr><th scope="col">{{ crate::i18n::t("qr.name") }}</th><th scope="col">{{ crate::i18n::t("integ.rights") }}</th><th scope="col">{{ crate::i18n::t("mfa.col_used") }}</th><th scope="col"><span class="skip">{{ crate::i18n::t("mfa.col_action") }}</span></th></tr></thead>
+          <tbody>{% for t in tokens %}<tr><th scope="row">{{ t.label }}</th><td>{% if t.write %}{{ crate::i18n::t("integ.rw") }}{% else %}{{ crate::i18n::t("integ.r") }}{% endif %}</td><td>{{ t.last_used }}</td>
+            <td><form method="post" action="/admin/integrations/tokens/revoke"><input type="hidden" name="prefix" value="{{ t.prefix }}"><button class="link danger">{{ crate::i18n::t("common.revoke") }}</button></form></td></tr>{% endfor %}</tbody>
         </table></div>
         {% endif %}
       </div>
@@ -41,30 +41,30 @@
     <h2 id="h-hooks">Webhooks</h2>
     <form method="post" action="/admin/integrations/webhooks" class="panel form">
       <div class="row">
-        <label class="grow-2">Adresse de réception <span class="hint">HTTPS, adresse publique.</span><input name="url" type="url" required placeholder="https://exemple.fr/vigie"></label>
-        <label class="grow-1">Format
-          <select name="format"><option value="vigie">Vigie (JSON signé HMAC)</option><option value="splunk_hec">Splunk HTTP Event Collector</option></select></label>
-        <label class="grow-1">Jeton HEC <span class="hint">Format Splunk seulement.</span><input name="hec_token" autocomplete="off"></label>
+        <label class="grow-2">{{ crate::i18n::t("integ.url") }} <span class="hint">{{ crate::i18n::t("integ.url_hint") }}</span><input name="url" type="url" required placeholder="https://exemple.fr/vigie"></label>
+        <label class="grow-1">{{ crate::i18n::t("integ.format") }}
+          <select name="format"><option value="vigie">{{ crate::i18n::t("integ.vigie_fmt") }}</option><option value="splunk_hec">Splunk HTTP Event Collector</option></select></label>
+        <label class="grow-1">{{ crate::i18n::t("integ.hec") }} <span class="hint">{{ crate::i18n::t("integ.hec_hint") }}</span><input name="hec_token" autocomplete="off"></label>
       </div>
-      <fieldset><legend>Événements <span class="hint">Aucune case cochée : tous.</span></legend>
+      <fieldset><legend>{{ crate::i18n::t("integ.events") }} <span class="hint">{{ crate::i18n::t("integ.events_hint") }}</span></legend>
         <div class="checks">{% for e in events %}<label class="check"><input type="checkbox" name="event" value="{{ e.code }}"> <span><code>{{ e.code }}</code> <span class="small muted">{{ e.label }}</span></span></label>{% endfor %}</div>
       </fieldset>
-      <div class="actions"><button class="btn">Ajouter le webhook</button></div>
+      <div class="actions"><button class="btn">{{ crate::i18n::t("integ.add") }}</button></div>
     </form>
     {% if !webhooks.is_empty() %}
     <div class="table-wrap"><table class="table">
-      <thead><tr><th scope="col">Adresse</th><th scope="col">Format</th><th scope="col">Événements</th><th scope="col" class="num">Livrés</th><th scope="col" class="num">En attente</th><th scope="col" class="num">Abandonnés</th><th scope="col"><span class="skip">Actions</span></th></tr></thead>
+      <thead><tr><th scope="col">{{ crate::i18n::t("integ.col_addr") }}</th><th scope="col">{{ crate::i18n::t("integ.format") }}</th><th scope="col">{{ crate::i18n::t("integ.events") }}</th><th scope="col" class="num">{{ crate::i18n::t("integ.col_delivered") }}</th><th scope="col" class="num">{{ crate::i18n::t("integ.col_pending") }}</th><th scope="col" class="num">{{ crate::i18n::t("integ.col_failed") }}</th><th scope="col"><span class="skip">{{ crate::i18n::t("common.actions") }}</span></th></tr></thead>
       <tbody>{% for w in webhooks %}<tr>
         <th scope="row"><code class="break">{{ w.url }}</code>{% if let Some(e) = w.last_error %}<br><span class="small overdue">{{ e }}</span>{% endif %}</th>
         <td>{{ w.format }}</td><td class="small">{{ w.events }}</td><td class="num">{{ w.delivered }}</td><td class="num">{{ w.pending }}</td><td class="num">{{ w.failed }}</td>
         <td class="row-actions">
-          <form method="post" action="/admin/integrations/webhooks/{{ w.id }}/test"><button class="link">Tester</button></form>
-          {% if w.pending > 0 || w.failed > 0 %}<form method="post" action="/admin/integrations/webhooks/{{ w.id }}/retry"><button class="link">Relancer</button></form>{% endif %}
-          <form method="post" action="/admin/integrations/webhooks/{{ w.id }}/delete"><button class="link danger">Supprimer</button></form>
+          <form method="post" action="/admin/integrations/webhooks/{{ w.id }}/test"><button class="link">{{ crate::i18n::t("mailset.test") }}</button></form>
+          {% if w.pending > 0 || w.failed > 0 %}<form method="post" action="/admin/integrations/webhooks/{{ w.id }}/retry"><button class="link">{{ crate::i18n::t("integ.retry") }}</button></form>{% endif %}
+          <form method="post" action="/admin/integrations/webhooks/{{ w.id }}/delete"><button class="link danger">{{ crate::i18n::t("common.delete") }}</button></form>
         </td></tr>{% endfor %}</tbody>
     </table></div>
     {% endif %}
-    <p class="small muted">Signature (format Vigie) : en-tête <code>X-Vigie-Signature: t=&lt;horodatage&gt;,v1=&lt;HMAC-SHA256&gt;</code> calculé sur <code>&lt;horodatage&gt;.&lt;corps&gt;</code> avec le secret du webhook. Six tentatives au plus, avec un délai croissant.</p>
+    <p class="small muted">{{ crate::i18n::t("integ.sig_help")|safe }}</p>
   </section>
 </div>
 {% endblock %}

@@ -89,8 +89,12 @@ async fn certificate_pdf(
 ) -> AppResult<Response> {
     let (done, total) = progress(&state, tenant.id, user.id).await?;
     if total == 0 || done < total {
-        return Err(AppError::BadRequest(format!(
-            "Le certificat est délivré une fois tous les modules validés ({done} sur {total} pour l'instant)."
+        return Err(AppError::BadRequest(crate::i18n::t2(
+            "cert.not_ready",
+            "done",
+            done,
+            "total",
+            total,
         )));
     }
     // Un certificat par étape franchie : réutilisé tant que le parcours n'a pas grandi.
@@ -136,29 +140,21 @@ async fn certificate_pdf(
     l.space(70.0);
     l.paragraph(&tenant.name, 14.0, true, MUTED);
     l.space(10.0);
-    l.paragraph(
-        "Certificat de sensibilisation à la cybersécurité",
-        28.0,
-        true,
-        INK,
-    );
+    l.paragraph(crate::i18n::t("cert.pdf_title"), 28.0, true, INK);
     l.space(36.0);
-    l.paragraph("décerné à", 13.0, false, MUTED);
+    l.paragraph(crate::i18n::t("cert.awarded"), 13.0, false, MUTED);
     l.space(4.0);
     l.paragraph(&user.name, 26.0, true, INK);
     l.space(24.0);
     l.paragraph(
-        &format!(
-            "pour avoir validé les {total} modules du parcours de sensibilisation de {}, chacun conclu par un quiz réussi à 80 % au moins.",
-            tenant.name
-        ),
+        &crate::i18n::t2("cert.reason", "total", total, "org", &tenant.name),
         13.0,
         false,
         INK,
     );
     l.space(10.0);
     l.paragraph(
-        &format!("Grade atteint : {grade}. Délivré le {day}."),
+        &crate::i18n::t2("cert.grade", "grade", grade, "day", &day),
         13.0,
         false,
         INK,
@@ -167,17 +163,18 @@ async fn certificate_pdf(
     l.rect(pdf::MARGIN, l.y(), pdf::CONTENT_W, 0.5, MUTED);
     l.space(8.0);
     l.paragraph(
-        &format!(
-            "Code de vérification : {code}. Authenticité vérifiable sur {base}/certificat/{code}"
+        &crate::i18n::t2(
+            "cert.code",
+            "code",
+            &code,
+            "url",
+            format!("{base}/certificat/{code}"),
         ),
         9.5,
         false,
         MUTED,
     );
-    let pdf = l.render(
-        "Certificat de sensibilisation à la cybersécurité",
-        &tenant.name,
-    )?;
+    let pdf = l.render(crate::i18n::t("cert.pdf_title"), &tenant.name)?;
     let mut res = pdf.into_response();
     let h = res.headers_mut();
     h.insert(
@@ -329,7 +326,9 @@ async fn season_create(
     require_admin(&user, &state)?;
     let name: String = form.name.trim().chars().take(80).collect();
     if name.is_empty() || !valid_date(&form.starts_on) || !valid_date(&form.ends_on) {
-        return Err(AppError::BadRequest("Nom et dates requis.".into()));
+        return Err(AppError::BadRequest(
+            crate::i18n::t("season.err_required").into(),
+        ));
     }
     let client = state.pool.get().await?;
     // Pas de chevauchement : une seule saison à la fois.
@@ -344,10 +343,10 @@ async fn season_create(
             &[&tenant.id, &name, &form.starts_on, &form.ends_on],
         )
         .await
-        .map_err(|_| AppError::BadRequest("Dates invalides.".into()))?;
+        .map_err(|_| AppError::BadRequest(crate::i18n::t("season.err_dates").into()))?;
     if inserted.is_none() {
         return Err(AppError::BadRequest(
-            "Dates invalides, ou chevauchement avec une autre saison.".into(),
+            crate::i18n::t("season.err_overlap").into(),
         ));
     }
     db::audit(
