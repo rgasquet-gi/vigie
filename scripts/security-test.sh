@@ -168,5 +168,32 @@ check "aucun code accepté pendant l'attaque" '[[ "$CODES" != *" 303"*429* ]]'
 check "la session en attente n'existe plus" '[ "$(code "$M" "$BASE/login/mfa")" = 303 ]'
 check "échecs MFA journalisés" '[ "$(sql "SELECT count(*) FROM audit_log WHERE action='"'"'auth.mfa_locked'"'"'")" -ge 1 ]'
 
+echo "Audit de décembre 2026 (2) · Fonctionnalités récentes"
+CLAIRE=$(sql "SELECT id FROM users WHERE email='claire@client.test'")
+check "S1 export des données d'un compte d'un autre espace : 404" '[ "$(code "$ADMIN" "$BASE/admin/users/$CLAIRE/export.json")" = 404 ]'
+check "S1 effacement d'un compte d'un autre espace : 404" '[ "$(code "$ADMIN" "$BASE/admin/users/$CLAIRE/erase" -d confirm=on)" = 404 ] && [ "$(sql "SELECT count(*) FROM users WHERE id='"'"'$CLAIRE'"'"'")" = 1 ]'
+check "S1 réinitialisation MFA d'un compte d'un autre espace : 404" '[ "$(code "$ADMIN" -X POST "$BASE/admin/users/$CLAIRE/mfa-reset")" = 404 ]'
+CTID=$(sql "SELECT id FROM tenants WHERE slug='client'")
+RID=$(sql "INSERT INTO suspicious_reports (tenant_id, source, subject) VALUES ('$CTID', 'outlook', 'x') RETURNING id" | head -1)
+c "$ADMIN" -X POST "$BASE/phishing/reports/$RID/handled" -o /dev/null
+check "S1 signalement d'un autre espace non modifiable" '[ -z "$(sql "SELECT handled_at FROM suspicious_reports WHERE id=$RID")" ]'
+CODES=""; for i in $(seq 1 61); do CODES="$CODES $(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{}' "$BASE/addin/report/cle-$i")"; done
+check "S2 force brute sur la clé du bouton « Signaler » : 429" '[[ "$CODES" == *429* ]] && [[ "$CODES" != *200* ]]'
+check "S3 relais SMTP vers l'adresse de métadonnées du cloud refusé" 'c "$ADMIN" "$BASE/admin/mail" -d from_address=a@b.fr --data-urlencode "smtp_url=smtps://169.254.169.254:465" | grep -q "adresse privée : refusé"'
+check "S3 relais SMTP vers une boucle locale refusé" 'c "$ADMIN" "$BASE/admin/mail" -d from_address=a@b.fr --data-urlencode "smtp_url=smtp://localhost:25" | grep -q "adresse privée : refusé"'
+check "S4 signature de satellite forgée refusée par SCIM et l'API" '[ "$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Extension sms:$(date +%s):$(printf 0%.0s $(seq 64))" "$BASE/scim/v2/Users")" = 401 ] && [ "$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Extension sms:$(date +%s):$(printf 0%.0s $(seq 64))" "$BASE/api/v1/users")" = 401 ]'
+check "S4 passerelle sans satellite déclaré : 404" '[ "$(code "$ADMIN" "$BASE/m/sms/")" = 404 ]'
+c "$ADMIN" "$BASE/admin/users" -d email=apprenant2@exemple.fr -d name=Apprenant2 -o /dev/null
+sql "UPDATE users SET password_hash = (SELECT password_hash FROM users WHERE email='apprenant@exemple.fr') WHERE email='apprenant2@exemple.fr'" >/dev/null
+L2="$TMP/learner2"; c "$L2" "$BASE/login" -d email=apprenant2@exemple.fr -d "password=$LPW" -o /dev/null
+check "S5 passkey : ajout refusé sans double authentification par code" '[ "$(code "$L2" -X POST "$BASE/account/passkeys/options")" = 400 ]'
+check "S5 passkey : connexion sans session en attente refusée" '[ "$(curl -s -o /dev/null -w "%{http_code}" -H "Origin: $BASE" -H "Content-Type: application/json" -d "{}" "$BASE/login/mfa/passkey/options")" != 200 ]'
+check "S6 réglages RGPD réservés aux administrateurs" '[ "$(code "$L2" "$BASE/admin/privacy")" = 403 ]'
+CL="$TMP/claire"; curl -s -o /dev/null -b "$CL" -c "$CL" -H "Host: $CH" -H "Origin: http://$CH" "$BASE/login" -d email=claire@client.test -d "password=$CPW"
+CODE_SEATS=$(curl -s -o /dev/null -w '%{http_code}' -b "$CL" -H "Host: $CH" -H "Origin: http://$CH" "$BASE/admin/tenants/client/seats" -d seats=999)
+check "S7 un client ne fixe pas ses propres sièges" '[[ "$CODE_SEATS" =~ ^(303|403)$ ]] && [ -z "$(sql "SELECT seat_limit FROM tenants WHERE slug='"'"'client'"'"'")" ]'
+check "S8 métriques absentes du port de l'application" '[ "$(curl -s -o /dev/null -w "%{http_code}" "$BASE/metrics")" = 404 ]'
+check "S9 page du complément Outlook : clé requise, pas d'affichage en cadre ailleurs" '[ "$(curl -s -o /dev/null -w "%{http_code}" "$BASE/addin/outlook/0/commands.html")" = 404 ] && curl -sI "$BASE/login" | grep -qi "x-frame-options: DENY"'
+
 echo
 if [ "$FAILED" = 0 ]; then echo "Tous les tests de sécurité sont passés."; else echo "Des tests de sécurité ont échoué."; exit 1; fi
