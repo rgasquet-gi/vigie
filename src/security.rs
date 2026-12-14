@@ -101,6 +101,11 @@ pub async fn same_origin_writes(req: Request, next: Next) -> Result<Response, Ap
     if matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS) {
         return Ok(next.run(req).await);
     }
+    // Chemins publics d'un satellite (retour d'un fournisseur SAML…) : la
+    // passerelle n'y transmet ni identité ni cookie, l'origine importe peu.
+    if is_public_satellite_path(req.uri().path()) {
+        return Ok(next.run(req).await);
+    }
     let headers = req.headers();
     if let Some(site) = headers.get("sec-fetch-site").and_then(|v| v.to_str().ok()) {
         if site != "same-origin" && site != "none" {
@@ -119,6 +124,15 @@ pub async fn same_origin_writes(req: Request, next: Next) -> Result<Response, Ap
         }
     }
     Ok(next.run(req).await)
+}
+
+/// `/m/<slug>/public/…`
+pub fn is_public_satellite_path(path: &str) -> bool {
+    path.strip_prefix("/m/")
+        .and_then(|r| r.split_once('/'))
+        .is_some_and(|(slug, rest)| {
+            !slug.is_empty() && (rest == "public" || rest.starts_with("public/"))
+        })
 }
 
 /// `https://exemple.fr:8443` correspond-il à l'en-tête Host `exemple.fr:8443` ?
@@ -215,6 +229,16 @@ pub fn constant_time_eq(a: &str, b: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn public_satellite_paths() {
+        assert!(is_public_satellite_path("/m/saml/public/acs"));
+        assert!(is_public_satellite_path("/m/saml/public"));
+        assert!(!is_public_satellite_path("/m/saml/publicx"));
+        assert!(!is_public_satellite_path("/m/saml/admin"));
+        assert!(!is_public_satellite_path("/m//public/acs"));
+        assert!(!is_public_satellite_path("/login"));
+    }
 
     #[test]
     fn origin_checks() {

@@ -16,6 +16,7 @@
 //! - **API** : le satellite appelle `/api/v1` avec
 //!   `Authorization: Extension <slug>:<horodatage>:<HMAC("<slug>:<espace>:<horodatage>")>`.
 
+pub mod bridge;
 pub mod gateway;
 
 use std::sync::OnceLock;
@@ -39,6 +40,8 @@ pub struct Extension {
     pub frame_origins: Vec<String>,
     /// Taille maximale d'une requête relayée, en octets.
     pub max_body: usize,
+    /// Fournisseur de connexion (SAML…) : libellé du bouton de connexion.
+    pub login_label: Option<String>,
 }
 
 impl Extension {
@@ -62,6 +65,8 @@ struct Declared {
     frame_origins: Vec<String>,
     #[serde(default)]
     max_body_mb: Option<usize>,
+    #[serde(default)]
+    login_label: Option<String>,
 }
 
 /// Origine `http(s)://hôte[:port]`, sans chemin ni caractère de politique.
@@ -166,6 +171,10 @@ pub fn parse(
             events: d.events,
             frame_origins: d.frame_origins,
             max_body: max_body_mb * 1024 * 1024,
+            login_label: d
+                .login_label
+                .map(|l| l.trim().chars().take(60).collect::<String>())
+                .filter(|l| !l.is_empty()),
         });
     }
     Ok(out)

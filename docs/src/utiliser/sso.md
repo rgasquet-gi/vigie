@@ -99,4 +99,4 @@ Opérations prises en charge : liste (filtres `displayName eq` et `externalId eq
 
 ## SAML
 
-Vigie ne parle pas encore SAML 2.0. Si votre annuaire n'expose que SAML (ADFS, par exemple), placez un fournisseur intermédiaire comme Keycloak : il accepte votre SAML et présente de l'OpenID Connect à Vigie.
+Si votre annuaire n'expose que SAML 2.0 (ADFS, Shibboleth…), installez le satellite [Connexion SAML](saml.md). Le provisionnement reste possible par SCIM ou par la [synchronisation LDAP](ldap.md).
