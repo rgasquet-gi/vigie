@@ -73,6 +73,8 @@ jobs:
           BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" IDP=http://127.0.0.1:9000 scripts/sso-test.sh
       - name: Double authentification (QR, codes de secours, réinitialisation)
         run: BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" scripts/mfa-test.sh
+      - name: Passkeys (WebAuthn, authentificateur virtuel de Chromium)
+        run: BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" python3 scripts/passkey-test.py
       - name: Provisionnement SCIM 2.0
         run: BASE=http://localhost:8080 PSQL="psql $DATABASE_URL" scripts/scim-test.sh
       - name: Éditeur de contenus

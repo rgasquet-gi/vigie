@@ -363,3 +363,4 @@ form.inline { display: inline; }
 details.inline-confirm { display: inline-block; }
 details.inline-confirm[open] { display: block; margin-top: .4rem; }
 details.inline-confirm summary { cursor: pointer; list-style: none; display: inline; }
+.passkey-box { margin: 0 0 1rem; display: grid; gap: .5rem; }
