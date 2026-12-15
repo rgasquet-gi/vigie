@@ -450,7 +450,9 @@ mod tests {
             let extra: Vec<_> = c.keys().filter(|k| !sources.contains_key(*k)).collect();
             assert!(extra.is_empty(), "{lang} : empreintes inconnues {extra:?}");
         }
-        let fr = sources.values().next().unwrap();
+        // Texte le plus long : choix stable (l'ordre d'une table de hachage varie
+        // d'une exécution à l'autre) et forcément traduit, contrairement à un numéro.
+        let fr = sources.values().max_by_key(|v| v.len()).unwrap();
         assert_eq!(with("fr", || content(fr)), *fr);
         assert_ne!(with("en", || content(fr)), *fr);
         assert_eq!(
