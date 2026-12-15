@@ -16,7 +16,7 @@ use axum::{
     routing::get,
     Extension as Ext, Router,
 };
-use axum_extra::extract::CookieJar;
+use axum_extra::extract::{cookie::Cookie, CookieJar};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use serde::Deserialize;
 
@@ -55,7 +55,17 @@ struct Payload {
     iat: u64,
     exp: u64,
     jti: String,
+    /// Connexion lancée depuis Vigie : nonce du cookie `vigie_login_nonce`,
+    /// posé par la passerelle sur `/m/<slug>/public/login`. Absent pour une
+    /// connexion lancée depuis le portail du fournisseur.
+    #[serde(default)]
+    nonce: Option<String>,
 }
+
+/// Cookie qui lie la connexion au navigateur qui l'a lancée (contre la
+/// « connexion forcée » : une réponse SAML d'un autre compte rejouée dans le
+/// navigateur de la victime).
+pub const NONCE_COOKIE: &str = "vigie_login_nonce";
 
 /// Retour à la page de connexion avec un code d'erreur fixe.
 fn refused(reason: &str) -> Response {
@@ -102,6 +112,23 @@ async fn bridge(
         .await;
         return Ok(refused("echec"));
     };
+    if let Some(nonce) = &p.nonce {
+        let bound = jar
+            .get(NONCE_COOKIE)
+            .is_some_and(|c| crate::security::constant_time_eq(c.value(), nonce));
+        if !bound {
+            db::audit(
+                &state.pool,
+                tenant.id,
+                None,
+                "auth.sso_rejected",
+                serde_json::json!({ "via": slug, "reason": "navigateur" }),
+            )
+            .await;
+            return Ok(refused("echec"));
+        }
+    }
+    let jar = jar.remove(Cookie::build(NONCE_COOKIE).path("/sso/bridge"));
     let client = state.pool.get().await?;
     client
         .execute("DELETE FROM sso_bridge_jti WHERE expires_at < now()", &[])

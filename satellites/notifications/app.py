@@ -287,10 +287,21 @@ def quiz_stats(post_id):
     return (n, round(100 * good / n) if n else 0)
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Les redirections ne sont jamais suivies : une adresse autorisée ne doit
+    pas pouvoir renvoyer la requête vers le réseau interne."""
+
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+OPENER = urllib.request.build_opener(_NoRedirect)
+
+
 def post(url, body):
     req = urllib.request.Request(url, data=json.dumps(body, ensure_ascii=False).encode(), method="POST",
                                  headers={"Content-Type": "application/json; charset=utf-8"})
-    with urllib.request.urlopen(req, timeout=8) as r:
+    with OPENER.open(req, timeout=8) as r:
         r.read()
 
 

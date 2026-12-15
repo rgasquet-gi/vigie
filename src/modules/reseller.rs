@@ -136,7 +136,7 @@ async fn licences_csv(
     }
     let field = |s: &str| {
         // Pas de formule interprétée par un tableur (injection CSV).
-        let s = if s.starts_with(['=', '+', '-', '@']) {
+        let s = if s.starts_with(['=', '+', '-', '@', '\t', '\r']) {
             format!("'{s}")
         } else {
             s.to_string()

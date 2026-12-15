@@ -101,6 +101,10 @@ check "question inconnue" '[ "$(code -b "$B" "$BASE/m/notifications/quiz/inconnu
 check "accès réservé aux personnes connectées" '[ "$(code "$QURL")" = 303 ]'
 
 echo "Panne et droits"
+a -o /dev/null "$BASE/m/notifications/" -d kind=slack --data-urlencode "url=http://127.0.0.1:9151/redirect" -d events=report.suspicious
+n=$(count); r=$(a "$BASE/m/notifications/test" -X POST)
+sleep 1
+check "redirection du webhook jamais suivie (pas de rebond vers le réseau interne)" '[ "$(count)" -gt "$n" ] && [ ! -e "$SINK/followed-get.txt" ] && grep -q "chec" <<<"$r"'
 a -o /dev/null "$BASE/m/notifications/" -d kind=slack --data-urlencode "url=http://127.0.0.1:9151/fail" -d events=report.suspicious
 curl -s -o /dev/null -H 'Content-Type: application/json' -d '{"source":"gmail","subject":"Autre"}' "$BASE/addin/report/$KEY"
 sleep 3

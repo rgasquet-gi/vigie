@@ -202,7 +202,7 @@ async fn index(
 
 fn csv_field(s: &str) -> String {
     // Échappement CSV + neutralisation des injections de formules tableur.
-    let s = if s.starts_with(['=', '+', '-', '@']) {
+    let s = if s.starts_with(['=', '+', '-', '@', '\t', '\r']) {
         format!("'{s}")
     } else {
         s.to_string()

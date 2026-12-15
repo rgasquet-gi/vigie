@@ -195,6 +195,7 @@ async fn test(
             subject: "E-mail de test",
             html: &html,
             simulation: None,
+            ephemeral: false,
         },
     )
     .await;

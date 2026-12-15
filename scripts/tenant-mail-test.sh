@@ -81,6 +81,12 @@ a -o /dev/null -X POST "$BASE/phishing/$CID2/launch"
 for _ in $(seq 1 30); do [ "$(sql "SELECT min(send_attempts) FROM phishing_targets WHERE campaign_id='$CID2'")" -ge 5 ] && break; sleep 0.5; done
 check "échec enregistré, campagne non bloquée" '[ "$(sql "SELECT count(*) FROM phishing_targets WHERE campaign_id='"'"'$CID2'"'"' AND send_error IS NOT NULL AND sent_at IS NULL")" = 2 ]'
 check "cinq tentatives au plus" 'sleep 3; [ "$(sql "SELECT max(send_attempts) FROM phishing_targets WHERE campaign_id='"'"'$CID2'"'"'")" = 5 ]'
+t0=$(date +%s%N)
+r=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/password/forgot" -d email=admin@exemple.fr)
+t1=$(date +%s%N)
+r2=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/password/forgot" -d email=personne@exemple.fr)
+check "mot de passe oublié pendant la panne : même réponse qu'une adresse inconnue" '[ "$r" = 200 ] && [ "$r2" = 200 ] && [ $(( (t1 - t0) / 1000000 )) -lt 1000 ]'
+check "lien de réinitialisation jamais placé dans la file" 'sleep 2; [ "$(sql "SELECT count(*) FROM mail_outbox WHERE to_address='"'"'admin@exemple.fr'"'"'")" = 0 ]'
 echo "File d'envoi"
 r=$(a "$BASE/admin/users" -d email=file.envoi@exemple.fr -d name=FileEnvoi -d role=learner)
 check "invitation en échec signalée" 'grep -q "Invitation non envoyée" <<<"$r"'

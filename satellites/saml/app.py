@@ -76,6 +76,10 @@ def migrate():
             idp_initiated INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)""")
         c.execute("""CREATE TABLE IF NOT EXISTS requests (
             id TEXT PRIMARY KEY, tenant TEXT NOT NULL, expires_at INTEGER NOT NULL)""")
+        try:
+            c.execute("ALTER TABLE requests ADD COLUMN nonce TEXT")
+        except sqlite3.OperationalError:
+            pass  # colonne déjà présente
         c.execute("""CREATE TABLE IF NOT EXISTS seen (
             id TEXT PRIMARY KEY, expires_at INTEGER NOT NULL)""")
 
@@ -101,13 +105,17 @@ def verify_identity(header):
     return data
 
 
-def bridge_token(tenant, sub, email, name, s):
+def bridge_token(tenant, sub, email, name, s, nonce):
     now = int(time.time())
-    body = b64url(json.dumps({
+    payload = {
         "ext": SLUG, "tenant": tenant, "sub": sub, "email": email, "name": name,
         "create": bool(s["auto_create"]), "domains": s["domains"],
         "iat": now, "exp": now + 60, "jti": secrets.token_urlsafe(18),
-    }).encode())
+    }
+    if nonce:
+        # Lie la connexion au navigateur qui l'a lancée (cookie posé par Vigie).
+        payload["nonce"] = nonce
+    body = b64url(json.dumps(payload).encode())
     return "%s.%s" % (body, sign(body))
 
 
@@ -135,7 +143,7 @@ class SamlError(Exception):
 
 
 def validate(xml_b64, s, acs_url, sp_entity, tenant):
-    """Réponse SAML vérifiée → (sujet, adresse, nom). Lève SamlError."""
+    """Réponse SAML vérifiée → (sujet, adresse, nom, nonce). Lève SamlError."""
     try:
         raw = base64.b64decode(xml_b64, validate=False)
         if len(raw) > 200_000:
@@ -203,10 +211,14 @@ def validate(xml_b64, s, acs_url, sp_entity, tenant):
     with db() as c:
         c.execute("DELETE FROM requests WHERE expires_at < ?", (int(now),))
         c.execute("DELETE FROM seen WHERE expires_at < ?", (int(now),))
+        nonce = None
         if in_response_to:
+            req = c.execute("SELECT nonce FROM requests WHERE id = ? AND tenant = ?",
+                            (in_response_to, tenant)).fetchone()
             gone = c.execute("DELETE FROM requests WHERE id = ? AND tenant = ?", (in_response_to, tenant)).rowcount
-            if gone != 1:
+            if gone != 1 or req is None:
                 raise SamlError("requête inconnue ou déjà utilisée")
+            nonce = req["nonce"]
         elif not s["idp_initiated"]:
             raise SamlError("connexion initiée par le fournisseur non autorisée")
         aid = assertion.get("ID") or ""
@@ -230,10 +242,10 @@ def validate(xml_b64, s, acs_url, sp_entity, tenant):
     if not name:
         given, sn = attrs.get("givenname", ""), attrs.get("sn", "") or attrs.get("surname", "")
         name = ("%s %s" % (given, sn)).strip() or None
-    return name_id.strip()[:255], email.lower(), (name or "")[:200]
+    return name_id.strip()[:255], email.lower(), (name or "")[:200], nonce
 
 
-def authn_request(s, acs_url, sp_entity, tenant):
+def authn_request(s, acs_url, sp_entity, tenant, nonce=None):
     rid = "_" + secrets.token_hex(20)
     instant = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     xml = ('<samlp:AuthnRequest xmlns:samlp="%s" xmlns:saml="%s" ID="%s" Version="2.0" IssueInstant="%s" '
@@ -245,8 +257,8 @@ def authn_request(s, acs_url, sp_entity, tenant):
         html.escape(sp_entity))
     deflated = zlib.compress(xml.encode())[2:-4]
     with db() as c:
-        c.execute("INSERT INTO requests (id, tenant, expires_at) VALUES (?, ?, ?)",
-                  (rid, tenant, int(time.time()) + 600))
+        c.execute("INSERT INTO requests (id, tenant, expires_at, nonce) VALUES (?, ?, ?, ?)",
+                  (rid, tenant, int(time.time()) + 600, nonce))
     sep = "&" if "?" in s["idp_sso_url"] else "?"
     return s["idp_sso_url"] + sep + urllib.parse.urlencode({"SAMLRequest": base64.b64encode(deflated).decode()})
 
@@ -384,7 +396,8 @@ class Handler(BaseHTTPRequestHandler):
             s = self.settings(self.tenant)
             if not s or not self.base_url:
                 return self.html(error_page("La connexion SAML n'est pas configurée pour cet espace."), 404)
-            return self.redirect(authn_request(s, acs, sp_entity, self.tenant))
+            nonce = self.headers.get("X-Vigie-Login-Nonce") or None
+            return self.redirect(authn_request(s, acs, sp_entity, self.tenant, nonce))
         if path in ("/", ""):
             who = self.admin()
             if who:
@@ -451,12 +464,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.html(error_page("La connexion SAML n'est pas configurée pour cet espace."), 404)
         sp_entity, acs = sp_urls(self.base_url)
         try:
-            sub, email, name = validate((form.get("SAMLResponse") or [""])[0], s, acs, sp_entity, tenant)
+            sub, email, name, nonce = validate((form.get("SAMLResponse") or [""])[0], s, acs, sp_entity, tenant)
         except SamlError as err:
             log("saml_rejected", tenant=tenant, reason=str(err))
             return self.html(error_page("La réponse du fournisseur d'identité a été refusée (%s)." % err), 400)
         log("saml_accepted", tenant=tenant, email=email)
-        return self.redirect("/sso/bridge/%s?t=%s" % (SLUG, bridge_token(tenant, sub, email, name, s)))
+        return self.redirect("/sso/bridge/%s?t=%s" % (SLUG, bridge_token(tenant, sub, email, name, s, nonce)))
 
 
 def main():
