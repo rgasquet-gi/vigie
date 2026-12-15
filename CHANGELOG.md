@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/rgasquet-gi/vigie/compare/v0.5.0...v0.5.1) (2026-12-15)
+
+
+### Corrections
+
+* **securite:** corriger les constats de la troisième passe d'audit ([5919507](https://github.com/rgasquet-gi/vigie/commit/5919507ee676c25ab31d651c803fbf4c2e2b4bad))
+
 ## [0.5.0](https://github.com/rgasquet-gi/vigie/compare/v0.4.0...v0.5.0) (2026-12-14)
 
 
