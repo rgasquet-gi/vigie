@@ -166,4 +166,50 @@ Ces contrôles s'ajoutent aux tests de bout en bout de chaque fonctionnalité, p
 - adresses de notification limitées à Slack et Microsoft ;
 - défi WebAuthn à usage unique et vérification de l'utilisateur.
 
-Un **audit de sécurité externe** reste prévu avant la version 1.0.
+## Troisième passe (15 décembre 2026)
+
+Périmètre : la version 0.5.0 et tout ce qui a changé depuis la deuxième passe :
+
+- connexion SAML par satellite et pont de connexion vers le cœur ;
+- notifications Google Chat et micro-quiz ;
+- file d'envoi des messages et relais SMTP par espace ;
+- tableau consolidé et exports CSV du revendeur ;
+- choix de la langue et traduction des contenus fournis.
+
+Méthode : revue du code (cœur et satellites), sondes manuelles sur une instance de test, puis un test de bout en bout pour chaque constat.
+
+### Constats
+
+| N° | Gravité | Constat | État |
+|---|---|---|---|
+| A3-1 | Moyenne | Connexion forcée par SAML : un attaquant pouvait faire poster dans le navigateur d'une victime sa propre réponse SAML, valide et liée à une demande qu'il avait lui-même lancée. La victime se retrouvait connectée au compte de l'attaquant (*login CSRF*). | **Corrigé** : chaque connexion reçoit un nonce, posé en cookie par la passerelle au départ et repris dans le jeton du pont. Si le cookie ne correspond pas, le pont refuse la connexion (`auth.sso_rejected`, raison « navigateur »). |
+| A3-2 | Moyenne | Le paramètre `back` du choix de langue acceptait les caractères de contrôle et les caractères non ASCII. Une tabulation donnait une redirection ouverte (`/\t/site.example`, que les navigateurs lisent `//site.example`). Un caractère accentué faisait paniquer le traitement de la requête. | **Corrigé** : seul un chemin local en ASCII imprimable est accepté. Sinon, retour à l'accueil. |
+| A3-3 | Moyenne | Les satellites de notifications et de SMS suivaient les redirections HTTP. Un hôte autorisé (Logic App, Slack…) qui redirige pouvait faire appeler une adresse interne (SSRF aveugle). | **Corrigé** : ces satellites ne suivent plus aucune redirection, comme le cœur. |
+| A3-4 | Faible | Quand le relais était en panne, le lien de réinitialisation du mot de passe entrait dans la file d'envoi. Sans `SECRETS_KEY`, il restait lisible dans la base pendant une heure. Par ailleurs, l'envoi se faisait avant la réponse : sa durée, ou une erreur du relais, révélait qu'un compte existait. | **Corrigé** : ce message n'est jamais mis en file, et il part en tâche de fond. La réponse est la même pour une adresse connue ou inconnue. |
+| A3-5 | Faible | L'échappement des exports CSV (tableau de bord, tableau consolidé) ne traitait pas la tabulation ni le retour chariot en tête de cellule. | **Corrigé** : ces deux caractères sont neutralisés, comme `= + - @`. |
+
+### Points vérifiés sans constat
+
+- La passerelle refuse les remontées de dossier, même encodées (`..`, `%2e`, `%2f`, `%5c`).
+- Elle ne relaie au satellite ni cookie ni identité forgée, et elle ne renvoie pas au navigateur les cookies posés par le satellite.
+- Le pont de connexion n'accepte qu'un jeton signé, récent et à usage unique.
+- Les adresses Google Chat sont vérifiées sur l'hôte exact et sur le chemin `/v1/spaces/`.
+- Le micro-quiz reste cloisonné par espace.
+- Les erreurs SMTP n'affichent jamais d'identifiants.
+- Le HTML non échappé des modèles ne reçoit que des valeurs déjà échappées.
+
+### Risques acceptés
+
+- **Satellite de connexion compromis** : son secret suffit à ouvrir une session sur n'importe quel compte de l'espace qui l'a activé, administrateurs compris. La double authentification est alors déléguée au fournisseur d'identité, comme en OIDC. Ce secret se protège donc comme une clé d'administration.
+- **Connexion initiée par le fournisseur d'identité** : désactivée par défaut. Quand un espace l'active, la réponse SAML n'est liée à aucun navigateur, et la connexion forcée de A3-1 redevient possible. C'est le prix de l'accès depuis le portail du fournisseur.
+- **Pages complètes d'un satellite** : elles sont servies sous l'origine de Vigie. La politique de sécurité du contenu (CSP) stricte du cœur reste le garde-fou.
+
+### Tests ajoutés
+
+- `saml-test.py` : connexion forcée refusée dans un autre navigateur, mais acceptée dans le bon ; jeton sans nonce accepté une seule fois.
+- `notifications-test.sh` : redirection d'un webhook jamais suivie.
+- `i18n-test.sh` : retour contenant une tabulation, un retour chariot ou un caractère accentué.
+- `tenant-mail-test.sh` : mot de passe oublié pendant une panne du relais (réponse identique, rien dans la file).
+- Tests unitaires : validation du retour du choix de langue.
+
+Cette passe est **interne**. Elle ne remplace pas un **audit de sécurité externe**, qui reste prévu avant la version 1.0.

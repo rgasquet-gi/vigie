@@ -169,6 +169,17 @@ def all_users(tenant, base_url):
 
 # --- Envoi des SMS -----------------------------------------------------------
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Les redirections ne sont jamais suivies : une adresse autorisée ne doit
+    pas pouvoir renvoyer la requête vers le réseau interne."""
+
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+OPENER = urllib.request.build_opener(_NoRedirect)
+
+
 def send_sms(phone, text):
     if PROVIDER == "log":
         log("sms", to=phone, text=text)
@@ -195,7 +206,7 @@ def send_sms(phone, text):
         )
     else:
         raise RuntimeError("SMS_PROVIDER inconnu : %s" % PROVIDER)
-    with urllib.request.urlopen(req, timeout=15) as r:
+    with OPENER.open(req, timeout=15) as r:
         r.read()
 
 

@@ -260,6 +260,14 @@ async fn relay(
     if let Some(u) = &user {
         request = request.header("X-Vigie-Identity", identity(&tenant, u, ext));
     }
+    // Fournisseur de connexion : nonce lié au navigateur, vérifié par le pont.
+    let login_nonce = (public
+        && ext.login_label.is_some()
+        && (path == "/public/login" || path.starts_with("/public/login?")))
+    .then(crate::auth::session::new_token);
+    if let Some(n) = &login_nonce {
+        request = request.header("X-Vigie-Login-Nonce", n);
+    }
     let mut resp = match request.body(body).send().await {
         Ok(r) => r,
         Err(e) => {
@@ -339,6 +347,20 @@ async fn relay(
     if let Some(loc) = upstream.get(header::LOCATION).and_then(|v| v.to_str().ok()) {
         if let Ok(v) = HeaderValue::from_str(&safe_location(loc, ext)) {
             out = out.header(header::LOCATION, v);
+        }
+    }
+    if let Some(n) = login_nonce {
+        let cookie = format!(
+            "{}={n}; Path=/sso/bridge; Max-Age=600; HttpOnly; SameSite=Lax{}",
+            super::bridge::NONCE_COOKIE,
+            if state.config.secure_cookies {
+                "; Secure"
+            } else {
+                ""
+            }
+        );
+        if let Ok(v) = HeaderValue::from_str(&cookie) {
+            out = out.header(header::SET_COOKIE, v);
         }
     }
     out.body(axum::body::Body::from(data))

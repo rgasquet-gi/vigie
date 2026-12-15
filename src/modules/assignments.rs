@@ -191,6 +191,7 @@ pub async fn notify(
         tenant.id,
         OutgoingEmail {
             simulation: None,
+            ephemeral: false,
             to: email,
             to_name: name,
             from_name: &brand.name,

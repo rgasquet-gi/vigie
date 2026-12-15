@@ -148,6 +148,7 @@ pub async fn invite(
         tenant.id,
         OutgoingEmail {
             simulation: None,
+            ephemeral: false,
             to: email,
             to_name: name,
             from_name: &brand.name,
@@ -235,19 +236,30 @@ async fn forgot_submit(
         )
     });
     let html = html?;
-    crate::mailer::send_for(
-        &state,
-        tenant.id,
-        OutgoingEmail {
-            simulation: None,
-            to: &email,
-            to_name: &name,
-            from_name: &brand.name,
-            subject: &subject,
-            html: &html,
-        },
-    )
-    .await?;
+    // Envoi détaché : ni sa durée ni un échec du relais ne doivent révéler
+    // qu'un compte existe (même réponse, même délai que pour une adresse inconnue).
+    let tenant_id = tenant.id;
+    let from_name = brand.name.clone();
+    let st = state.clone();
+    tokio::spawn(async move {
+        let sent = crate::mailer::send_for(
+            &st,
+            tenant_id,
+            OutgoingEmail {
+                simulation: None,
+                ephemeral: true,
+                to: &email,
+                to_name: &name,
+                from_name: &from_name,
+                subject: &subject,
+                html: &html,
+            },
+        )
+        .await;
+        if let Err(e) = sent {
+            tracing::warn!(error = ?e, "lien de réinitialisation non envoyé");
+        }
+    });
     db::audit(
         &state.pool,
         tenant.id,

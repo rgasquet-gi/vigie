@@ -26,6 +26,14 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def do_GET(self):
+        # Trace d'une redirection suivie (ne doit pas arriver).
+        (folder / "followed-get.txt").write_text(self.path)
+        self.send_response(200)
+        self.send_header("Content-Length", "2")
+        self.end_headers()
+        self.wfile.write(b"ok")
+
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode()
         with lock:
@@ -35,6 +43,14 @@ class Handler(BaseHTTPRequestHandler):
             "path": self.path, "headers": {k.lower(): v for k, v in self.headers.items()}, "body": body,
         }))
         status = 500 if self.path.startswith("/fail") else 200
+        if self.path.startswith("/redirect"):
+            # Redirection vers une « adresse interne » : ne doit jamais être suivie.
+            self.send_response(302)
+            self.send_header("Location", "/interne")
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"ok")
+            return
         self.send_response(status)
         self.send_header("Content-Length", "2")
         self.end_headers()

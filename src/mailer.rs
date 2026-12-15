@@ -26,6 +26,9 @@ pub struct OutgoingEmail<'a> {
     /// Jeton d'une simulation : en-tête `X-Vigie-Simulation`, lu par le bouton
     /// « Signaler » d'Outlook et de Gmail (et par les filtres anti-spam).
     pub simulation: Option<&'a str>,
+    /// Message à durée de vie courte (lien de réinitialisation valable une
+    /// heure) : jamais placé dans la file d'envoi.
+    pub ephemeral: bool,
 }
 
 /// En-tête `X-Vigie-Simulation`.
@@ -337,7 +340,7 @@ pub async fn send_for(
 ) -> AppResult<()> {
     let result = deliver(state, tenant_id, mail).await;
     if let Err(e) = &result {
-        if mail.simulation.is_none() {
+        if mail.simulation.is_none() && !mail.ephemeral {
             if let Err(q) = enqueue(state, tenant_id, mail, &format!("{e:?}")).await {
                 tracing::error!(error = ?q, "file d'envoi : message perdu");
             }
@@ -420,6 +423,7 @@ pub async fn deliver_queued(state: &crate::state::AppState) -> anyhow::Result<()
             subject: &subject,
             html: &html,
             simulation: None,
+            ephemeral: false,
         };
         match deliver(state, tenant_id, mail).await {
             Ok(()) => {
@@ -552,6 +556,7 @@ mod tests {
             subject: "Objet",
             html: "<p>x</p>",
             simulation,
+            ephemeral: false,
         };
         let raw =
             String::from_utf8(mailer.build(&mail(Some("jeton123"))).unwrap().formatted()).unwrap();

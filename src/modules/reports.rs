@@ -204,6 +204,7 @@ async fn report(
                 subject: "Message suspect signalé",
                 html: &html,
                 simulation: None,
+                ephemeral: false,
             },
         )
         .await;

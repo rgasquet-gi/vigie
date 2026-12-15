@@ -330,6 +330,19 @@ pub fn routes() -> Router<AppState> {
     Router::new().route("/lang", post(set_lang))
 }
 
+/// Adresse de retour du sélecteur : chemin local, en ASCII imprimable.
+/// Les navigateurs retirent tabulations et sauts de ligne d'une adresse
+/// (« /\t/site.example » deviendrait « //site.example ») : tout caractère de
+/// contrôle, espace ou non-ASCII ramène à l'accueil.
+fn safe_back(back: &str) -> String {
+    let printable = back.bytes().all(|b| (0x21..0x7f).contains(&b));
+    if printable && back.starts_with('/') && !back.starts_with("//") && !back.contains('\\') {
+        back.to_string()
+    } else {
+        "/".to_string()
+    }
+}
+
 #[derive(Deserialize)]
 struct LangForm {
     lang: String,
@@ -345,11 +358,7 @@ async fn set_lang(
     jar: CookieJar,
     Form(f): Form<LangForm>,
 ) -> AppResult<Response> {
-    let back = if f.back.starts_with('/') && !f.back.starts_with("//") && !f.back.contains('\\') {
-        f.back
-    } else {
-        "/".to_string()
-    };
+    let back = safe_back(&f.back);
     let Some(lang) = supported(&f.lang) else {
         return Ok(Redirect::to(&back).into_response());
     };
@@ -381,6 +390,23 @@ async fn set_lang(
 mod tests {
     use super::*;
     use std::collections::BTreeSet;
+
+    #[test]
+    fn language_switch_return() {
+        assert_eq!(safe_back("/training?x=1"), "/training?x=1");
+        for bad in [
+            "//evil.example",
+            "/\t/evil.example",
+            "/x\r\nSet-Cookie: a=b",
+            "/\\evil",
+            "https://evil",
+            "/é",
+            "/a b",
+            "",
+        ] {
+            assert_eq!(safe_back(bad), "/", "{bad:?}");
+        }
+    }
 
     #[test]
     fn negotiation() {

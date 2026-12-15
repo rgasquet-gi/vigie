@@ -742,6 +742,7 @@ pub async fn send_due(state: &AppState, campaign: Option<Uuid>) -> AppResult<u32
                 subject: &subject,
                 html: &html,
                 simulation: Some(&token),
+                ephemeral: false,
             },
         )
         .await;
